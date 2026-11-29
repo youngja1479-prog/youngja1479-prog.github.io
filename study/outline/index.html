@@ -3997,7 +3997,7 @@ const ZOOM_MIN = 0.3;
 const ZOOM_MAX = 3;
 const ZOOM_STEP = 0.25;
 /* 핀치(두 손가락 확대/축소)는 '일부러 두 손가락을 벌리는' 동작에서만 움직여야 한다.
-   기기를 쥔 손/손바닥/두 손가락 탭처럼 우연히 두 접촉이 잡히면, 시작 간격이 아주 좁아
+   기기를 쥔 손/손바닥처럼 우연히 두 접촉이 잡히면, 시작 간격이 아주 좁아
    ratio = dist / dist0 이 폭발해 그림을 한 번 건드리기만 해도 화면이 30%~300%로 튄다.
    그래서 ① 시작 간격·접촉면 크기·펜 접촉은 핀치에서 제외하고 ② 데드존을 넘은 뒤에만
    확대/축소를 시작하며 ③ 매 move 마다 현재 위치를 기준으로 다시 잡아(rebasing)
@@ -4021,9 +4021,19 @@ let inkCtxCanvas = null;
 let liveRaf = 0;
 let liveDrawnCount = 0;
 let smoothPrev = null; /* {x,y} EMA state for light stabilization */
+let smoothHist = []; /* 최근 raw 샘플 몇 개 — '제자리 떨림'과 '빠른 필기'를 구분하는 속도 측정용 */
+let lastRawPt = null; /* 직전 raw 샘플 — 획 시작점이 stale한지 판단 */
 let activePenPointerId = null;
 let palmBlockUntil = 0; /* ignore touch briefly after pen lifts */
-const SMOOTH_ALPHA = 0.42; /* 0..1 — higher = closer to raw, less lag */
+/* 손떨림 보정은 '느린 구간'에서만 세게 건다. 빠르게 긋는 구간까지 같은 α로 따라가면 잉크가
+   손끝보다 뒤처져(빠른 획에서 수십 px) 필기 지연처럼 느겨지므로, 최근 몇 샘플의 순 이동량
+   (속도)에 따라 α를 올려 빠른 구간은 손끝을 그대로 따라가고 느린 구간은 부드럽게 눌러 준다.
+   샘플 간 '거리'가 아니라 '창(window) 순이동'을 보므로, 제자리에서 떨리는 손은 여전히 느리게
+   판정되어 보정이 풀리지 않는다. */
+const SMOOTH_ALPHA = 0.42;        /* 정지·저속 구간 기준 보정 (0..1, 높을수록 raw에 가깝다) */
+const SMOOTH_SPEED_WINDOW = 4;    /* 속도 측정에 쓰는 샘플 간격 */
+const SMOOTH_SPEED_GAIN = 0.05;   /* 샘플당 이동량 1px당 α 증가폭 */
+const SMOOTH_ALPHA_MAX = 0.9;     /* 빠른 구간 상한 — 완전 raw까지는 가지 않음(잔떨림 방지) */
 const MIN_POINT_DIST2 = 0.35 * 0.35;
 
 const FINGER_KEY = 'gkc-finger-mode';
@@ -4187,7 +4197,7 @@ function onPinchTouchStart(e) {
     pinchState.dist0 = dist0; pinchState.zoom0 = drawZoom; pinchState.engaged = false;
     return;
   }
-  if (dist0 < PINCH_MIN_START) return; // 너무 가까운 두 접촉 → 두 손가락 탭/쥔 손, 확대·축소 아님
+  if (dist0 < PINCH_MIN_START) return; // 너무 가까운 두 접촉 → 쥔 손, 확대·축소 아님
   panDrag = null;
   cancelDrawingForPinch();
   pinchState = {
@@ -4228,41 +4238,6 @@ function onPinchTouchEnd(e) {
   if (e.touches.length < 2) {
     endPinch();
   }
-}
-
-/* Two-finger tap = 실행취소 (touch counterpart of the ↩ button, like common note apps).
-   Only a quick, still tap with exactly two fingers on the drawing page; never while a pen is
-   writing/hovering (palm), in 자판 mode, or when the fingers moved (pinch zoom / scroll). */
-const TWO_TAP_MS = 320, TWO_TAP_MOVE = 14;
-let twoTap = null; /* { t0, start: Map(id → {x,y}), max, bad } */
-function twoTapBlocked() {
-  return state.view !== 'draw' || state.inputMode === 'keyboard' || activePenPointerId != null ||
-    performance.now() < palmBlockUntil || !!document.querySelector('#modal-root > *');
-}
-function onTwoTapTouchStart(e) {
-  const now = performance.now();
-  if (!twoTap) twoTap = { t0: now, start: new Map(), max: 0, bad: false };
-  for (const t of e.changedTouches) twoTap.start.set(t.identifier, { x: t.clientX, y: t.clientY });
-  twoTap.max = Math.max(twoTap.max, e.touches.length);
-  if (twoTap.max > 2 || now - twoTap.t0 > TWO_TAP_MS || twoTapBlocked()) twoTap.bad = true;
-}
-function twoTapCheckMove(e) {
-  if (!twoTap || twoTap.bad) return;
-  for (const t of e.changedTouches) {
-    const s0 = twoTap.start.get(t.identifier);
-    if (!s0 || Math.hypot(t.clientX - s0.x, t.clientY - s0.y) > TWO_TAP_MOVE) { twoTap.bad = true; return; }
-  }
-}
-function onTwoTapTouchEnd(e) {
-  if (!twoTap) return;
-  if (e.type === 'touchcancel') twoTap.bad = true;
-  twoTapCheckMove(e);
-  if (e.touches.length) return;
-  const t = twoTap; twoTap = null;
-  if (t.bad || t.max !== 2 || performance.now() - t.t0 > TWO_TAP_MS || twoTapBlocked()) return;
-  if (!state.undoStack.length) return;
-  doUndo();
-  toast('↩ 실행취소 (두 손가락 탭)');
 }
 
 function ensurePage() {
@@ -4740,8 +4715,8 @@ function segWidth(stroke, i, n, final) {
   if (!stroke.pr || stroke.tool !== 'pen') return base;
   const pt = stroke.points[i] || {};
   const pr = (typeof pt.p === 'number' && pt.p > 0) ? Math.min(1, pt.p) : 0.5;
-  let f = 0.72 + 0.56 * pr;              // subtle: 0.72x .. 1.28x
-  if (i < 3) f *= 0.7 + 0.1 * i;         // start taper
+  let f = 0.68 + 0.64 * pr;              // 0.68x .. 1.32x — 필압이 조금 더 살아나게
+  if (i < 3) f *= 0.72 + 0.09 * i;       // start taper (첫 점은 가늘게 시작)
   return Math.max(0.6, base * f);
 }
 
@@ -4897,12 +4872,19 @@ function canvasPos(e) {
 function stabilizePoint(raw) {
   if (!smoothPrev) {
     smoothPrev = { x: raw.x, y: raw.y, p: raw.p };
+    smoothHist = [{ x: raw.x, y: raw.y }];
     return { x: raw.x, y: raw.y, p: raw.p };
   }
-  const a = SMOOTH_ALPHA;
+  /* 최근 창의 '순 이동량'으로 속도 추정 → 빠를수록 α↑ (손끝 추종), 제자리 떨림은 α↓ */
+  smoothHist.push({ x: raw.x, y: raw.y });
+  if (smoothHist.length > SMOOTH_SPEED_WINDOW + 1) smoothHist.shift();
+  const ref = smoothHist[0];
+  const span = Math.max(1, smoothHist.length - 1);
+  const speed = Math.hypot(raw.x - ref.x, raw.y - ref.y) / span;
+  const a = Math.min(SMOOTH_ALPHA_MAX, SMOOTH_ALPHA + speed * SMOOTH_SPEED_GAIN);
   const x = smoothPrev.x + a * (raw.x - smoothPrev.x);
   const y = smoothPrev.y + a * (raw.y - smoothPrev.y);
-  const pp = (typeof smoothPrev.p === 'number' ? smoothPrev.p : raw.p) * 0.7 + raw.p * 0.3;
+  const pp = (typeof smoothPrev.p === 'number' ? smoothPrev.p : raw.p) * 0.65 + raw.p * 0.35;
   smoothPrev = { x, y, p: pp };
   return { x: Math.round(x * 100) / 100, y: Math.round(y * 100) / 100, p: Math.round(pp * 1000) / 1000 };
 }
@@ -4915,6 +4897,7 @@ function isPalmRejectedTouch(e) {
 }
 
 let liveSnap = null, liveSnapValid = false, liveNeedsRedraw = false;
+let strokeRectCache = null; /* 획을 긋는 동안 고정한 #page-stage rect (null = 다시 읽기) */
 function scheduleLiveInk() {
   // Opaque pen/eraser segments are incremental: submit them in the input task,
   // before a queued notebook save can occupy the next animation frame. Keep the
@@ -4969,8 +4952,10 @@ function flushLiveInk() {
   ctx.lineJoin = 'round';
 
   if (pts.length === 1 && liveDrawnCount < 1) {
+    // 첫 점도 필압 폭으로 — 다시 그릴 때(redrawInk)와 굵기가 같아야 한다
+    const dotW = stroke.pr ? segWidth(stroke, 0, 1, false) : lineW;
     ctx.beginPath();
-    ctx.arc(pts[0].x, pts[0].y, Math.max(lineW / 2, 0.5), 0, Math.PI * 2);
+    ctx.arc(pts[0].x, pts[0].y, Math.max(dotW / 2, 0.5), 0, Math.PI * 2);
     ctx.fill();
     liveDrawnCount = 1;
     ctx.restore();
@@ -5009,6 +4994,8 @@ function flushLiveInk() {
 
 function appendStrokePoint(raw) {
   if (!state.currentStroke) return false;
+  const rawPrev = lastRawPt;
+  lastRawPt = { x: raw.x, y: raw.y };
   const p = stabilizePoint(raw);
   const pts = state.currentStroke.points;
   if (pts.length) {
@@ -5016,10 +5003,14 @@ function appendStrokePoint(raw) {
     const dx = p.x - last.x, dy = p.y - last.y;
     if (dx * dx + dy * dy < MIN_POINT_DIST2) return false;
     const z = (typeof drawZoom === 'number') ? drawZoom : 1;
-    const lim = 25 / Math.max(0.5, z);
-    if (pts.length <= 3 && dx * dx + dy * dy > lim * lim) {
+    /* 시작점이 stale한 경우(포인터업 유실 등)만 획을 다시 시작한다. 판단은 '보정된 점'이 아니라
+       실제 펜의 이동(raw)으로 한다 — 손떨림 보정이 점 간격을 줄여 주기 때문에 보정된 거리로
+       보면 빠른 필기의 정상적인 이동이 stale로 오판되기 쉽다. 한 샘플 60px는 실제 펜 속도로
+       거의 나오지 않으므로 진짜 튄 시작점은 그대로 걸러진다. */
+    const lim = 60 / Math.max(0.5, z);
+    if (pts.length <= 3 && rawPrev && Math.hypot(raw.x - rawPrev.x, raw.y - rawPrev.y) > lim) {
       // stale/stray start point: restart stroke from the real tip
-      pts.length = 0; smoothPrev = { x: raw.x, y: raw.y }; liveNeedsRedraw = true;
+      pts.length = 0; smoothPrev = { x: raw.x, y: raw.y }; smoothHist = [{ x: raw.x, y: raw.y }]; liveNeedsRedraw = true;
       pts.push({ x: raw.x, y: raw.y, p: raw.p });
       return true;
     }
@@ -5031,7 +5022,10 @@ function appendStrokePoint(raw) {
 
 function resetStrokeSmoothing() {
   smoothPrev = null;
+  smoothHist = [];
+  lastRawPt = null;
   liveSnapValid = false;
+  strokeRectCache = null;
   if (liveSnap) { freeCanvas(liveSnap); liveSnap = null; } // never keep a page snapshot around
   liveDrawnCount = 0;
   if (liveRaf) {
@@ -5095,6 +5089,7 @@ function onPointerDown(e) {
   state.pointers.clear();
   state.pointers.set(e.pointerId, true);
   resetStrokeSmoothing();
+  strokeRectCache = stageRect(); // 획이 끝날 때까지 rect 고정 — 샘플마다 layout 읽지 않는다
 
   const raw = canvasPosFromEvent(e);
   const p = stabilizePoint(raw);
@@ -5123,7 +5118,7 @@ function filterEraseMove(e) {
   const fe = state.filterErase;
   if (!fe || fe.pid !== e.pointerId) return;
   if ((e.pointerType === 'pen' || e.pointerType === 'mouse') && e.buttons === 0) { onPointerUp(e); return; }
-  const rect = stageRect();
+  const rect = strokeRectCache || (strokeRectCache = stageRect());
   let evs;
   try { evs = (typeof e.getCoalescedEvents === 'function') ? e.getCoalescedEvents() : null; } catch (_) { evs = null; }
   if (!evs || !evs.length) evs = [e];
@@ -5165,7 +5160,7 @@ function onPointerMove(e) {
     return;
   }
 
-  const rect = stageRect();
+  const rect = strokeRectCache || (strokeRectCache = stageRect());
   let events;
   try {
     events = (typeof e.getCoalescedEvents === 'function') ? e.getCoalescedEvents() : null;
@@ -5183,6 +5178,11 @@ function onPointerMove(e) {
   if (added) scheduleLiveInk();
   e.preventDefault();
 }
+
+/* 고주사율 펜 입력은 기존 pointermove + getCoalescedEvents 경로가 이미 한 프레임 분량을 모아
+   처리하고 있다. pointerrawupdate 를 따로 듣면 브라우저가 raw 샘플을 개별 이벤트로 나누어
+   보내면서 pointermove 의 coalesced 목록이 줄어드는 것이 헤드리스 검증에서 관측됐다
+   (획 샘플 수 26 → 12). 지연 이득이 불확실한 반면 입력 해상도가 낮아질 위험이 있어 넣지 않는다. */
 
 function onPointerUp(e) {
   if (lasso.mode && lasso.pid === e.pointerId) {
@@ -5211,7 +5211,7 @@ function onPointerUp(e) {
 
   // Include final coalesced samples if any
   if (state.currentStroke && e.type === 'pointerup') {
-    const rect = stageRect();
+    const rect = strokeRectCache || (strokeRectCache = stageRect());
     let events;
     try {
       events = (typeof e.getCoalescedEvents === 'function') ? e.getCoalescedEvents() : null;
@@ -6896,10 +6896,6 @@ function wireEvents() {
     wrapEl.addEventListener('touchmove', onPinchTouchMove, { passive: false });
     wrapEl.addEventListener('touchend', onPinchTouchEnd, { passive: false });
     wrapEl.addEventListener('touchcancel', onPinchTouchEnd, { passive: false });
-    wrapEl.addEventListener('touchstart', onTwoTapTouchStart, { passive: true });
-    wrapEl.addEventListener('touchmove', twoTapCheckMove, { passive: true });
-    wrapEl.addEventListener('touchend', onTwoTapTouchEnd, { passive: true });
-    wrapEl.addEventListener('touchcancel', onTwoTapTouchEnd, { passive: true });
   }
 
   // iOS Safari: 페이지 자체 제스처 확대(핀치·두 번 탭)를 막는다 — 확대/축소는 앱이 직접 다룬다.
@@ -7014,8 +7010,12 @@ window.__gkcFinger = {
 };
 window.__gkcInk = {
   strokeLineWidth,
+  segWidth,
   getInkCtx,
   SMOOTH_ALPHA,
+  SMOOTH_ALPHA_MAX,
+  SMOOTH_SPEED_GAIN,
+  stabilizePoint,
   drawStroke,
   getActivePenId: () => activePenPointerId,
   isPalmRejectedTouch

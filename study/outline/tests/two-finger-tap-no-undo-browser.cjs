@@ -1,4 +1,7 @@
-// 두 손가락 탭 = 실행취소 on the drawing page (real CDP touch events, tablet viewport), in headless Chrome.
+// 두 손가락 탭은 아무 일도 하지 않는다(2026-11-29 제거) — 실기기 터치(CDP)로 확인, headless Chrome.
+//  · 두 손가락 탭으로 실행취소되지 않고, 토스트도 뜨지 않는다
+//  · 핀치 확대/축소·한 손가락 팬은 그대로 동작한다
+//  · ↩ 버튼과 Ctrl/⌘+Z 실행취소는 그대로 동작한다
 // Synthetic notebook in a throwaway profile; no real vault, password or notes.
 // Needs Chrome + puppeteer-core (PT_MODULES=/tmp/pt/node_modules).
 const path = require('node:path'), fs = require('node:fs'), os = require('node:os'), http = require('node:http'), assert = require('node:assert/strict');
@@ -8,7 +11,7 @@ const CHROME = process.env.CHROME || '/usr/bin/google-chrome';
 if (!fs.existsSync(CHROME)) { console.log('SKIP: no Chrome'); process.exit(0); }
 const ROOT = path.join(__dirname, '../../..');
 (async () => {
-  const tmp = fs.mkdtempSync(path.join(os.tmpdir(), 'twotap-'));
+  const tmp = fs.mkdtempSync(path.join(os.tmpdir(), 'notwotap-'));
   const srv = http.createServer((req, res) => {
     const u = decodeURIComponent(new URL(req.url, 'http://x').pathname);
     let f = path.join(ROOT, u); if (u.endsWith('/')) f = path.join(f, 'index.html');
@@ -22,6 +25,7 @@ const ROOT = path.join(__dirname, '../../..');
     const page = await browser.newPage();
     await page.setViewport({ width: 800, height: 1100, hasTouch: true, isMobile: true, deviceScaleFactor: 2 });
     const errors = []; page.on('pageerror', e => errors.push(e.message));
+    page.on('console', m => { if (m.type() === 'error') errors.push('console: ' + m.text()); });
     await page.goto(base, { waitUntil: 'networkidle0' });
     await page.evaluate(() => {
       __gkcSync.setData({ version: 1, updatedAt: Date.now(), notebooks: [{ id: 'nb1', title: 'T', mokchas: [{ id: 'm1', title: 'M', sebus: [{ id: 's1', title: 'S', pageHeight: 1200,
@@ -41,7 +45,6 @@ const ROOT = path.join(__dirname, '../../..');
     const sleep = (ms) => new Promise(r => setTimeout(r, ms));
     const box = await page.evaluate(() => { const r = document.querySelector('#canvas-wrap').getBoundingClientRect(); return { x: r.left + r.width / 2, y: r.top + 300 }; });
     const pts = (k, dx = 0) => Array.from({ length: k }, (_, i) => ({ x: box.x - 60 + i * 60 + dx * (i ? 1 : -1), y: box.y, id: i + 1 }));
-    // tap with k fingers; hold ms; optional spread (pinch) px
     const tap = async (k, { hold = 60, spread = 0, stagger = 0 } = {}) => {
       const p = pts(k);
       for (let i = 0; i < k; i++) { await cdp.send('Input.dispatchTouchEvent', { type: 'touchStart', touchPoints: p.slice(0, i + 1) }); if (stagger) await sleep(stagger); }
@@ -50,42 +53,48 @@ const ROOT = path.join(__dirname, '../../..');
       await cdp.send('Input.dispatchTouchEvent', { type: 'touchEnd', touchPoints: [] });
       await sleep(80);
     };
+    const toasts = () => page.evaluate(() => document.getElementById('toast') ? document.getElementById('toast').textContent : '');
+    // 소스에 두 손가락 탭 로직이 남아 있지 않다
+    assert.equal(await page.evaluate(() => typeof window.twoTap), 'undefined', 'twoTap state is gone');
+    assert.equal(await page.evaluate(() => typeof window.onTwoTapTouchEnd), 'undefined', 'two-finger tap handler is gone');
+
     await page.evaluate(() => document.activeElement && document.activeElement.blur());
     await draw(300); await draw(400); await draw(500);
     assert.equal(await n(), 4, 'three strokes drawn');
-    await tap(2); assert.equal(await n(), 3, 'two-finger tap undoes one stroke');
-    assert.match(await page.$eval('#toast', t => t.textContent), /실행취소/, 'toast tells what happened');
-    await tap(2, { stagger: 40 }); assert.equal(await n(), 2, 'second finger slightly later still counts');
-    await page.$eval('#btn-redo', b => b.click()); assert.equal(await n(), 3, 'redo button restores it');
-    await tap(1); assert.equal(await n(), 3, 'one-finger tap ignored');
-    await tap(3); assert.equal(await n(), 3, 'three-finger tap ignored');
-    await tap(2, { hold: 600 }); assert.equal(await n(), 3, 'long two-finger hold ignored');
+
+    for (const [label, opt] of [['two fingers', {}], ['second finger 40ms later', { stagger: 40 }], ['long hold', { hold: 600 }], ['three fingers', { k: 3 }]]) {
+      const before = await n();
+      await tap(opt.k || 2, opt);
+      assert.equal(await n(), before, `no undo: ${label}`);
+      assert.doesNotMatch(await toasts(), /실행취소/, `no undo toast: ${label}`);
+    }
+    await tap(1); assert.equal(await n(), 4, 'one-finger tap leaves the strokes alone');
+
     const z0 = await page.$eval('#btn-zoom-reset', b => b.textContent);
-    await tap(2, { spread: 60 }); assert.equal(await n(), 3, 'pinch zoom does not undo');
+    await tap(2, { spread: 60 });
+    assert.equal(await n(), 4, 'pinch zoom does not undo');
     assert.notEqual(await page.$eval('#btn-zoom-reset', b => b.textContent), z0, 'pinch still zooms');
-    await page.$eval('#btn-zoom-reset', b => b.click()); await sleep(100);
-    // pen hovering / just lifted → palm, ignored
-    await page.evaluate(() => document.dispatchEvent(new PointerEvent('pointermove', { pointerType: 'pen', bubbles: true })));
-    await tap(2); assert.equal(await n(), 3, 'ignored right after pen activity (palm)');
-    await sleep(800);
-    // 손가락: 쓰기 mode: the two touches draw nothing and undo exactly one
+    await page.$eval('#btn-zoom-reset', b => b.click()); await sleep(120);
+    assert.equal(await page.evaluate(() => __gkcNav.getState().view), 'draw', 'still on the drawing page');
+
+    // ↩ 버튼 / Ctrl+Z 실행취소는 그대로
+    await page.$eval('#btn-undo', b => b.click()); await sleep(60);
+    assert.equal(await n(), 3, 'undo button still works');
+    await page.$eval('#btn-redo', b => b.click()); await sleep(60);
+    assert.equal(await n(), 4, 'redo button still works');
+    await page.keyboard.down('Control'); await page.keyboard.press('z'); await page.keyboard.up('Control'); await sleep(80);
+    assert.equal(await n(), 3, 'Ctrl+Z still works');
+
+    // 손가락 쓰기 모드에서도 두 손가락 탭은 점도, 실행취소도 만들지 않는다
     await page.$eval('#btn-finger-mode', b => b.click());
-    assert.equal(await page.evaluate(() => __gkcFinger ? __gkcFinger.get ? __gkcFinger.get() : '' : ''), 'draw');
-    await tap(2); assert.equal(await n(), 2, 'finger-draw mode: tap leaves no dot, undoes one');
+    assert.equal(await page.evaluate(() => __gkcFinger.get()), 'draw');
+    await tap(2); assert.equal(await n(), 3, 'finger-draw mode: two-finger tap adds nothing and undoes nothing');
     await page.$eval('#btn-finger-mode', b => b.click());
-    // dialog open / 자판 mode → ignored
-    await page.evaluate(() => { document.getElementById('modal-root').innerHTML = '<div class="modal">x</div>'; });
-    await tap(2); assert.equal(await n(), 2, 'ignored with dialog open');
-    await page.evaluate(() => { document.getElementById('modal-root').innerHTML = ''; });
-    await page.$eval('#btn-mode-kb', b => b.click()); await sleep(50);
-    await tap(2); assert.equal(await n(), 2, 'ignored in 자판 mode');
-    await page.$eval('#btn-mode-pen', b => b.click()); await sleep(50);
-    await tap(2); assert.equal(await n(), 1, 'works again in 펜 mode');
-    await tap(2); assert.equal(await n(), 1, 'empty undo stack → original stroke kept');
+
     await sleep(1500);
     await page.reload({ waitUntil: 'networkidle0' });
-    assert.equal(await n(), 1, 'state persisted');
+    assert.equal(await n(), 3, 'state persisted');
     assert.deepEqual(errors, []);
-    console.log('PASS: 두 손가락 탭 → 실행취소 (one step, toast); ignored for 1/3 fingers, long hold, pinch zoom, pen/palm, dialog, 자판 mode; finger-draw leaves no dot; saved after reload');
+    console.log('PASS: 두 손가락 탭이 실행취소하지 않음(2/3손가락·늦은 두번째 손가락·길게 누르기·쓰기 모드) · 핀치 확대는 그대로 · ↩ 버튼·Ctrl+Z 실행취소 정상 · 두 손가락 탭 로직 제거 확인');
   } finally { await browser.close(); srv.close(); }
 })().catch(e => { console.error(e); process.exit(1); });
