@@ -1,6 +1,20 @@
 {
-  "updatedAt": "2026-11-29T01:50:10Z",
+  "updatedAt": "2026-11-29T11:25:18Z",
   "videos": [
+    {
+      "id": "9lF7uoIMbEY",
+      "title": "선생님 눈엔 머리 날아갈 학생이 보여",
+      "channelId": "UChvD-OcXLp7em-mu4LpWw_A",
+      "published": "2026-11-29T09:00:05+00:00",
+      "isShort": true
+    },
+    {
+      "id": "9DHSFQCkx2U",
+      "title": "밴드 잔나비가 '잔나비'인 이유",
+      "channelId": "UChvD-OcXLp7em-mu4LpWw_A",
+      "published": "2026-11-29T03:00:34+00:00",
+      "isShort": true
+    },
     {
       "id": "tWxZMXwdJh0",
       "title": "내신 문제 출제의 비밀? 교사 출신이 다 알려드림!",
@@ -24,7 +38,7 @@
     },
     {
       "id": "zl91hykEiLU",
-      "title": "국어 노베이스, 뭐부터 해야 할지 딱 정해드립니다.",
+      "title": "시간 낭비 그만하고 바로 시작하세요.",
       "channelId": "UC-JSzYAYzGI19jPtanJ3mEQ",
       "published": "2026-11-28T05:48:36+00:00",
       "isShort": false
@@ -541,13 +555,6 @@
       "isShort": false
     },
     {
-      "id": "0AgnNVZM-XA",
-      "title": "마음만 먹으면 나도 1타 강사야",
-      "channelId": "UChvD-OcXLp7em-mu4LpWw_A",
-      "published": "2026-11-22T09:00:05+00:00",
-      "isShort": true
-    },
-    {
       "id": "7PevGBm9bqw",
       "title": "2028 수능 이승후 선생님 이투스 통합과학 커리큘럼",
       "channelId": "UCEZgS-_4GOwLfK_UyPs-OPQ",
@@ -559,13 +566,6 @@
       "title": "물질의 세포막 통과 원리 가장 정확한 설명입니다!",
       "channelId": "UCEZgS-_4GOwLfK_UyPs-OPQ",
       "published": "2026-11-22T04:00:30+00:00",
-      "isShort": true
-    },
-    {
-      "id": "dqlsSPOPTCw",
-      "title": "3등급 이하는 이렇게만 해라",
-      "channelId": "UChvD-OcXLp7em-mu4LpWw_A",
-      "published": "2026-11-22T03:00:03+00:00",
       "isShort": true
     },
     {
