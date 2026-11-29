@@ -1,5 +1,5 @@
 {
-  "updatedAt": "2026-11-29T11:26:05Z",
+  "updatedAt": "2026-11-29T19:52:55Z",
   "channels": [
     {
       "id": "UC-JSzYAYzGI19jPtanJ3mEQ",
@@ -29,7 +29,7 @@
       "id": "UCul_vrsVKqanG_vsLMkMPHg",
       "name": "제니 사탐",
       "file": "UCul_vrsVKqanG_vsLMkMPHg.json",
-      "count": 165
+      "count": 166
     },
     {
       "id": "UCEZgS-_4GOwLfK_UyPs-OPQ",
@@ -56,5 +56,5 @@
       "count": 5312
     }
   ],
-  "total": 28383
+  "total": 28384
 }

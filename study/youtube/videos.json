@@ -1,6 +1,13 @@
 {
-  "updatedAt": "2026-11-29T11:25:18Z",
+  "updatedAt": "2026-11-29T19:52:10Z",
   "videos": [
+    {
+      "id": "JXhhYBqAGHQ",
+      "title": "[09 필수시청🔥] 2028 첫 수능, 여기서 출제됩니다 | 통합사회 김제니T",
+      "channelId": "UCul_vrsVKqanG_vsLMkMPHg",
+      "published": "2026-11-29T11:53:34+00:00",
+      "isShort": false
+    },
     {
       "id": "9lF7uoIMbEY",
       "title": "선생님 눈엔 머리 날아갈 학생이 보여",
@@ -938,13 +945,6 @@
       "channelId": "UCul_vrsVKqanG_vsLMkMPHg",
       "published": "2026-09-13T09:42:58+00:00",
       "isShort": true
-    },
-    {
-      "id": "A6Gg_uMANLs",
-      "title": "서울대 입시 독기 월드컵 | 스타강사 연습생 김제니 [EP.4-1]",
-      "channelId": "UCul_vrsVKqanG_vsLMkMPHg",
-      "published": "2026-09-12T10:00:04+00:00",
-      "isShort": false
     }
   ],
   "errors": []
