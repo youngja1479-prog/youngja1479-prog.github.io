@@ -411,3 +411,38 @@ The test builds sample 과목/수준/노트/목차/세부목차 (same sebu title
 rows, walks the back path, checks Ctrl/⌘+K·`/`·Esc·clear, no-match, empty-query restore, overflow and
 console errors on both viewports, then checks blind toggle, per-row reveal, 열기, normal one-click open,
 mode memory, and that `DATA`/device keys are unchanged.
+
+## 두 손가락 탭 실행취소 제거 + 필기감 (2026-11-29)
+
+```
+CHROME=/path/to/chrome node study/outline/tests/two-finger-tap-no-undo-browser.cjs
+CHROME=/path/to/chrome node study/outline/tests/pen-feel-browser.cjs
+```
+
+두 손가락 탭 실행취소(`TWO_TAP_MS`, `twoTap`, `onTwoTapTouch*`, `twoTapCheckMove`)를 완전히 지웠다.
+실수로 두 손가락이 닿기만 해도 획이 사라지던 문제 때문이다. 실행취소는 상단 ↩ 버튼과
+`Ctrl/⌘+Z`(다시실행 `Ctrl/⌘+Shift+Z`, `Ctrl+Y`)만 남는다. 핀치 확대/축소와 한 손가락 팬은
+그대로다. 테스트는 2·3손가락 탭, 늦게 닿는 두 번째 손가락, 길게 누르기, 손가락 쓰기 모드에서
+획 수가 변하지 않고 토스트도 뜨지 않음을 확인하고, 같은 화면에서 핀치 확대·↩ 버튼·`Ctrl+Z`가
+여전히 동작하는지, 새로고침 뒤 데이터가 남는지 본다.
+
+필기감 쪽 변경(저장 형식은 그대로 — `strokes[].points[{x,y,p,t}]`, `pr` 플래그만 그대로 쓴다):
+
+- 손떨림 보정 α를 고정 0.42에서 **속도 적응형**으로. 최근 4샘플의 순 이동량(창 이동)으로 속도를
+  재서 α = 0.42 + 0.05×속도 (상한 0.9). 샘플 간 거리가 아니라 창 순이동을 쓰므로 제자리에서
+  떨리는 펜은 여전히 느리게 판정된다. 빠른 획은 손끝을 따라가 잉크가 뒤처지지 않고, 느린 획은
+  예전처럼 부드럽다.
+- 시작점 stale 판정을 보정된 점이 아니라 **raw 이동 거리(60px)** 기준으로 바꿨다. 보정이 점 간격을
+  줄여 주기 때문에 보정 거리로 판정하면 빠른 필기가 stale로 오판되어 획이 시작 지점으로 되감겼다
+  (고정 α 0.42에서 25px는 raw로 약 60px에 해당해 실제 감도는 그대로다).
+- 필압 폭 범위 0.72~1.28 → 0.68~1.32, 필압 EMA 0.3 → 0.35, 첫 점(도트)도 필압 폭으로.
+- 획을 긋는 동안 `#page-stage` rect를 한 번만 읽어 샘플마다 layout을 읽지 않는다.
+- `desynchronized` 캔버스는 다시 넣지 않았다(2026-11-08 안드로이드 검은 화면 수정 `2ff9d03`).
+- `pointerrawupdate` 도 넣지 않았다: 헤드리스 CDP 검증에서 raw 샘플을 개별 이벤트로 듣는 순간
+  `pointermove`의 coalesced 샘플이 줄어 획 점 수가 26 → 12로 떨어졌다(입력 해상도 손실 위험).
+
+`pen-feel-browser.cjs`는 필압 램프가 `p`와 폭으로 살아나는지, 빠른 획의 끝이 손끝에서 8px 안에
+오는지(고정 α면 ~28px), 느린 떨림이 눌리는지, 20px 간격 샘플이 하나도 버려지지 않는지, 형광펜·
+지우개·↩·`Ctrl+Z`·재로드 뒤 그림 일치, 예전 형식(`pr`·`p` 없는) 획 렌더링, pageerror 0건을 본다.
+이 검증은 헤드리스 Chromium의 합성/CDP 펜 입력 기준이고, 실기기(안드로이드 태블릿 + S펜)의
+체감 지연은 여전히 실기기 확인이 필요하다.
