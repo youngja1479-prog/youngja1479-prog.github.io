@@ -4,7 +4,7 @@
  * 캐시 버전을 올리면 activate 때 예전 캐시를 지웁니다.
  */
 
-const VERSION = "2";
+const VERSION = "3";
 const SHELL_CACHE = "sy-shell-v" + VERSION;
 const DATA_CACHE = "sy-data-v" + VERSION;
 
