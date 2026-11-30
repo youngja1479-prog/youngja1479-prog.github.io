@@ -1,6 +1,20 @@
 {
-  "updatedAt": "2026-11-29T23:31:56Z",
+  "updatedAt": "2026-11-30T02:24:29Z",
   "videos": [
+    {
+      "id": "g6OBvNLRbv4",
+      "title": "[메가스터디] 수학 현우진쌤 - 예비 고1, 고2를 위한 학습 커리큘럼 및 로드맵",
+      "channelId": "UCma37fJBlF718VRgGlx4yGA",
+      "published": "2026-11-30T01:42:32+00:00",
+      "isShort": false
+    },
+    {
+      "id": "w4TXNbbZ_9o",
+      "title": "[메가스터디] 수학 현우진쌤 - 예비 고3, N수 학습법 Welcome & Farewelcome",
+      "channelId": "UCma37fJBlF718VRgGlx4yGA",
+      "published": "2026-11-30T01:39:27+00:00",
+      "isShort": false
+    },
     {
       "id": "JXhhYBqAGHQ",
       "title": "[09 필수시청🔥] 2028 첫 수능, 여기서 출제됩니다 | 통합사회 김제니T",
@@ -317,13 +331,6 @@
       "isShort": false
     },
     {
-      "id": "K3i61bCZUnU",
-      "title": "[메가스터디] 수학 현우진쌤 - 입문 N제, 드릴제로 시즌2 OT",
-      "channelId": "UCma37fJBlF718VRgGlx4yGA",
-      "published": "2026-11-27T01:56:50+00:00",
-      "isShort": false
-    },
-    {
       "id": "74U1s7zTck4",
       "title": "올해 영어는 적게 공부하는 사람이 이깁니다.",
       "channelId": "UCGwOGZs0aoxMLhtY9q1WGRw",
@@ -385,13 +392,6 @@
       "channelId": "UChvD-OcXLp7em-mu4LpWw_A",
       "published": "2026-11-26T03:00:14+00:00",
       "isShort": true
-    },
-    {
-      "id": "4FWA-vND7Mg",
-      "title": "[메가스터디] 수학 김성은쌤 - N수 벌써 생각한다면!",
-      "channelId": "UCma37fJBlF718VRgGlx4yGA",
-      "published": "2026-11-26T02:20:07+00:00",
-      "isShort": false
     },
     {
       "id": "Z9odtsAwY6Y",
