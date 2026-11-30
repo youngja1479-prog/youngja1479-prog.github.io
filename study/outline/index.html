@@ -606,9 +606,53 @@ button:focus-visible, .cr-link:focus-visible { outline: 2px solid var(--text); o
   border-radius: 2px;
   background: rgba(24,24,27,.4);
 }
-#text-layer.kb-active .text-box .tb-resize { display: block; }
-#text-layer:not(.kb-active) .text-box .tb-resize { display: none !important; pointer-events: none !important; }
-.text-box.selected { border-color: var(--text); box-shadow: 0 0 0 2px rgba(24,24,27,.08); }
+/* 아래 가장자리(높이 조절) — 태블릿·S펜으로도 잡히도록 히트 영역을 넉넉히 */
+.text-box .tb-resize-b {
+  display: none;
+  position: absolute;
+  left: 0; right: 14px; bottom: -20px;
+  height: 20px;
+  cursor: ns-resize;
+  touch-action: none;
+  z-index: 4;
+  user-select: none; -webkit-user-select: none;
+}
+.text-box .tb-resize-b::after {
+  content: '';
+  position: absolute;
+  top: 50%; left: 50%;
+  transform: translate(-50%, -50%);
+  width: 24px; height: 3px;
+  border-radius: 2px;
+  background: rgba(24,24,27,.4);
+}
+/* 오른쪽 아래 모서리(너비+높이 동시 조절) */
+.text-box .tb-resize-br {
+  display: none;
+  position: absolute;
+  right: -12px; bottom: -12px;
+  width: 22px; height: 22px;
+  cursor: nwse-resize;
+  touch-action: none;
+  z-index: 5;
+  user-select: none; -webkit-user-select: none;
+}
+.text-box .tb-resize-br::after {
+  content: '';
+  position: absolute;
+  right: 4px; bottom: 4px;
+  width: 8px; height: 8px;
+  border-right: 2.5px solid rgba(24,24,27,.4);
+  border-bottom: 2.5px solid rgba(24,24,27,.4);
+  border-radius: 0 0 2px 0;
+}
+#text-layer.kb-active .text-box .tb-resize,
+#text-layer.kb-active .text-box .tb-resize-b,
+#text-layer.kb-active .text-box .tb-resize-br { display: block; }
+#text-layer:not(.kb-active) .text-box .tb-resize,
+#text-layer:not(.kb-active) .text-box .tb-resize-b,
+#text-layer:not(.kb-active) .text-box .tb-resize-br { display: none !important; pointer-events: none !important; }
+.text-box.selected { border-color: var(--text); box-shadow: 0 0 0 2px rgba(24,24,27,.08); z-index: 6; }
 .text-box .tb-bar {
   display: none; align-items: center; gap: 4px;
   padding: 2px 4px; background: rgba(24,24,27,.04);
@@ -623,8 +667,9 @@ button:focus-visible, .cr-link:focus-visible { outline: 2px solid var(--text); o
 }
 .text-box .tb-bar button:hover { background: var(--danger-soft); color: var(--danger); }
 .text-box textarea {
-  flex: 1; width: 100%; min-height: 32px; border: none; outline: none;
-  background: transparent; resize: both; padding: 6px 8px;
+  flex: 1; width: 100%; min-height: 0; border: none; outline: none;
+  /* 네이티브 리사이저는 터치에서 동작하지 않고 테두리 핸들과 겹치므로 직접 만든 핸들을 씁니다. */
+  background: transparent; resize: none; padding: 6px 8px;
   font-size: 16px; line-height: 1.45; font-family: var(--font);
   color: var(--text); overflow: auto;
   -webkit-user-select: text; user-select: text;
@@ -638,7 +683,9 @@ button:focus-visible, .cr-link:focus-visible { outline: 2px solid var(--text); o
 @media print {
   .text-box { border: none !important; background: transparent !important; box-shadow: none !important; }
   .text-box .tb-bar { display: none !important; }
-  .text-box .tb-resize { display: none !important; }
+  .text-box .tb-resize,
+  .text-box .tb-resize-b,
+  .text-box .tb-resize-br { display: none !important; pointer-events: none !important; }
   .text-box textarea { resize: none !important; }
 }
 
@@ -809,7 +856,9 @@ button:focus-visible, .cr-link:focus-visible { outline: 2px solid var(--text); o
   #page-stage { transform: none !important; }
   #zoom-sizer { width: auto !important; height: auto !important; }
   .text-box .tb-bar { display: none !important; }
-  .text-box .tb-resize { display: none !important; }
+  .text-box .tb-resize,
+  .text-box .tb-resize-b,
+  .text-box .tb-resize-br { display: none !important; pointer-events: none !important; }
 }
 
 /* Landscape tweaks */
@@ -4303,13 +4352,15 @@ function renderTextLayer() {
   const selected = state.selectedTextId;
   layer.innerHTML = texts.map(t => `
     <div class="text-box${t.id === selected ? ' selected' : ''}" data-id="${esc(t.id)}"
-         style="left:${t.x}px;top:${t.y}px;width:${t.w || 200}px;height:${t.h || 48}px;">
+         style="left:${t.x}px;top:${t.y}px;width:${t.w || 200}px;height:${t.h || 68}px;">
       <div class="tb-bar">
         <span class="tb-drag">⋮⋮ 이동</span>
         <button type="button" class="tb-del" title="삭제">✕</button>
       </div>
       <textarea placeholder="내용을 입력하세요…">${esc(t.text || '')}</textarea>
       <div class="tb-resize" title="너비 조절" aria-hidden="true"></div>
+      <div class="tb-resize-b" title="높이 조절" aria-hidden="true"></div>
+      <div class="tb-resize-br" title="크기 조절" aria-hidden="true"></div>
     </div>`).join('');
 
   layer.querySelectorAll('.text-box').forEach(box => {
@@ -4328,10 +4379,25 @@ function renderTextLayer() {
       e.stopPropagation();
       try { ta.focus(); } catch (_) {}
     });
+    // 여러 줄 입력으로 내용이 상자보다 길어지면 높이를 자동으로 늘림 (줄이는 일은 하지 않음)
+    const growToFit = () => {
+      const item = getTexts().find(x => x.id === id);
+      if (!item) return;
+      const chrome = Math.max(0, box.offsetHeight - ta.offsetHeight); // 상단 바 + 테두리
+      const need = Math.ceil(ta.scrollHeight + chrome);
+      const cur = parseFloat(box.style.height) || box.offsetHeight;
+      if (need <= cur + 1) return;
+      const top = parseFloat(box.style.top) || 0;
+      const nh = Math.max(40, Math.min(need, Math.max(40, CSS_H - top)));
+      box.style.height = nh + 'px';
+      item.h = nh;
+      scheduleSave();
+    };
     ta.addEventListener('input', () => {
       const texts = getTexts();
       const item = texts.find(x => x.id === id);
       if (item) { item.text = ta.value; scheduleSave(); }
+      growToFit();
     });
     // persist size on resize (mouseup / blur)
     const saveSize = () => {
@@ -4339,7 +4405,7 @@ function renderTextLayer() {
       const item = texts.find(x => x.id === id);
       if (!item) return;
       item.w = Math.max(60, box.offsetWidth);
-      item.h = Math.max(36, box.offsetHeight);
+      item.h = Math.max(40, box.offsetHeight);
       scheduleSave();
     };
     ta.addEventListener('mouseup', saveSize);
@@ -4397,18 +4463,27 @@ function renderTextLayer() {
       document.addEventListener('pointerup', onUp);
     });
 
-    // Right-edge drag handle: widen text box (keyboard mode only)
-    const resizeHandle = box.querySelector('.tb-resize');
-    if (resizeHandle) {
-      let resizing = false, rx0 = 0, rw0 = 0;
+    // Resize handles (keyboard mode only): 오른쪽 가장자리=너비, 아래 가장자리=높이, 오른쪽 아래 모서리=둘 다
+    const bindResize = (handle, axes) => {
+      if (!handle) return;
+      let resizing = false, rx0 = 0, ry0 = 0, rw0 = 0, rh0 = 0;
       const onRMove = (e) => {
         if (!resizing) return;
         const cx = e.clientX != null ? e.clientX : (e.touches && e.touches[0].clientX);
+        const cy = e.clientY != null ? e.clientY : (e.touches && e.touches[0].clientY);
         const z = drawZoom || 1;
         const left = parseFloat(box.style.left) || 0;
-        let nw = rw0 + (cx - rx0) / z;
-        nw = Math.max(60, Math.min(CSS_W - left, nw));
-        box.style.width = nw + 'px';
+        const top = parseFloat(box.style.top) || 0;
+        if (axes.w) {
+          let nw = rw0 + ((cx || 0) - rx0) / z;
+          nw = Math.max(60, Math.min(CSS_W - left, nw));
+          box.style.width = nw + 'px';
+        }
+        if (axes.h) {
+          let nh = rh0 + ((cy || 0) - ry0) / z;
+          nh = Math.max(40, Math.min(CSS_H - top, nh));
+          box.style.height = nh + 'px';
+        }
       };
       const onRUp = () => {
         if (!resizing) return;
@@ -4419,23 +4494,34 @@ function renderTextLayer() {
         const texts = getTexts();
         const item = texts.find(x => x.id === id);
         if (item) {
-          item.w = Math.max(60, parseFloat(box.style.width) || box.offsetWidth);
+          if (axes.w) item.w = Math.max(60, Math.round(parseFloat(box.style.width) || box.offsetWidth));
+          if (axes.h) item.h = Math.max(40, Math.round(parseFloat(box.style.height) || box.offsetHeight));
           scheduleSave();
         }
       };
-      resizeHandle.addEventListener('pointerdown', (e) => {
+      handle.addEventListener('pointerdown', (e) => {
         if (state.inputMode !== 'keyboard') return;
         e.preventDefault();
         e.stopPropagation();
         resizing = true;
         state.selectedTextId = id;
-        rx0 = e.clientX;
+        layer.querySelectorAll('.text-box').forEach(b => b.classList.toggle('selected', b.dataset.id === id));
+        rx0 = e.clientX; ry0 = e.clientY;
         rw0 = parseFloat(box.style.width) || box.offsetWidth || 200;
-        try { resizeHandle.setPointerCapture(e.pointerId); } catch (_) {}
+        rh0 = parseFloat(box.style.height) || box.offsetHeight || 48;
+        try { handle.setPointerCapture(e.pointerId); } catch (_) {}
         document.addEventListener('pointermove', onRMove);
         document.addEventListener('pointerup', onRUp);
         document.addEventListener('pointercancel', onRUp);
       });
+    };
+    bindResize(box.querySelector('.tb-resize'), { w: true });
+    bindResize(box.querySelector('.tb-resize-b'), { h: true });
+    bindResize(box.querySelector('.tb-resize-br'), { w: true, h: true });
+
+    // 자판 모드로 열 때, 저장된 높이가 글자를 다 담지 못하면(예: 예전 48px 상자) 내용이 잘리지 않게 늘려 둠
+    if (state.inputMode === 'keyboard' && ta.value) {
+      requestAnimationFrame(() => { if (box.isConnected) growToFit(); });
     }
   });
 }
@@ -4443,7 +4529,7 @@ function renderTextLayer() {
 function overlapsExisting(x, y, w, h, texts) {
   const pad = 8;
   return texts.some(t => {
-    const tw = t.w || 200, th = t.h || 56;
+    const tw = t.w || 200, th = t.h || 68;
     return !(x + w + pad < t.x || t.x + tw + pad < x || y + h + pad < t.y || t.y + th + pad < y);
   });
 }
@@ -4464,7 +4550,7 @@ function createTextBoxFromButton() {
   const scaleX = CSS_W / Math.max(1, stageRect.width);
   const scaleY = CSS_H / Math.max(1, stageRect.height);
   const boxW = Math.min(240, CSS_W - 40);
-  const boxH = 56;
+  const boxH = 68;
   let x = (viewCx - stageRect.left) * scaleX - boxW / 2;
   let y = (viewCy - stageRect.top) * scaleY - boxH / 2;
   x = Math.max(8, Math.min(CSS_W - boxW - 8, x));
