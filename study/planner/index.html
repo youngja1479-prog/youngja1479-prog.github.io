@@ -749,7 +749,7 @@ function taskRow(t) {
     '<div class="task-body"><span class="task-title">' + esc(t.title) + '</span>' +
     '<span class="task-meta"><span class="tag">' + esc(t.subject) + '</span>' +
     (carry ? '<span class="tag warn">이월</span>' : '') +
-    (isRoutine && t.checks ? '<span class="tag line">' + Object.keys(t.checks).length + '일째</span>' : '') +
+    (isRoutine && t.checks && Object.keys(t.checks).length ? '<span class="tag line">' + Object.keys(t.checks).length + '일째</span>' : '') +
     '</span></div>' +
     '<button class="del" data-act="del-task" data-id="' + t.id + '" aria-label="삭제">×</button>' +
     '</li>';
