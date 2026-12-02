@@ -1,6 +1,104 @@
 {
-  "updatedAt": "2026-12-01T05:27:16Z",
+  "updatedAt": "2026-12-02T01:01:59Z",
   "videos": [
+    {
+      "id": "j0YNzjh-CQc",
+      "title": "정답률 50% 넘는 문제도 틀린다면",
+      "channelId": "UChvD-OcXLp7em-mu4LpWw_A",
+      "published": "2026-12-01T09:00:32+00:00",
+      "isShort": true
+    },
+    {
+      "id": "TRh3N_V0EnY",
+      "title": "'유베 가는 길'에서 봅시다!",
+      "channelId": "UCGwOGZs0aoxMLhtY9q1WGRw",
+      "published": "2026-12-01T09:00:02+00:00",
+      "isShort": true
+    },
+    {
+      "id": "IoEod3KWVBM",
+      "title": "2028 개정 한완수 (상) 4~5등급 추천 /무료나눔 🎉🐊📖👍",
+      "channelId": "UCm6DJzDbULepAlByJP5Pyvg",
+      "published": "2026-12-01T08:48:27+00:00",
+      "isShort": false
+    },
+    {
+      "id": "gT0ccIj67Ss",
+      "title": "쎈 더쎈...",
+      "channelId": "UCm6DJzDbULepAlByJP5Pyvg",
+      "published": "2026-12-01T08:03:07+00:00",
+      "isShort": true
+    },
+    {
+      "id": "vyXSkFbukmQ",
+      "title": "[메가스터디] 통합사회 NEXtUS 선생님 - [통합사회] 2028 NEXtUS 기초특강_윤리, 하나도 모르겠는 사람 손! OT",
+      "channelId": "UCma37fJBlF718VRgGlx4yGA",
+      "published": "2026-12-01T07:44:25+00:00",
+      "isShort": false
+    },
+    {
+      "id": "UcAFzvt00Zg",
+      "title": "[메가스터디] 통합사회 NEXtUS 선생님 - [통합사회] 2028 NEXtUS 기초특강_경제, 하나도 모르겠는 사람 손! OT",
+      "channelId": "UCma37fJBlF718VRgGlx4yGA",
+      "published": "2026-12-01T07:41:57+00:00",
+      "isShort": false
+    },
+    {
+      "id": "wlfTMKCdCfw",
+      "title": "[메가스터디] 통합사회 NEXtUS 선생님 - [통합사회] 2028 NEXtUS 기초특강_지리, 하나도 모르겠는 사람 손! OT",
+      "channelId": "UCma37fJBlF718VRgGlx4yGA",
+      "published": "2026-12-01T07:39:26+00:00",
+      "isShort": false
+    },
+    {
+      "id": "sPRSE_0U5Lg",
+      "title": "[메가스터디] 통합사회 김용택 선생님 - [통합사회] 2028 통합사회는 역시용택신 OT",
+      "channelId": "UCma37fJBlF718VRgGlx4yGA",
+      "published": "2026-12-01T07:07:52+00:00",
+      "isShort": false
+    },
+    {
+      "id": "GUTkbwEScqA",
+      "title": "[메가스터디] 통합사회 김종익 선생님 - [통합사회] 스피드 33한 개념 OT",
+      "channelId": "UCma37fJBlF718VRgGlx4yGA",
+      "published": "2026-12-01T07:04:08+00:00",
+      "isShort": false
+    },
+    {
+      "id": "I08gN8qD3Eg",
+      "title": "[대성마이맥] 2028 이명학의 수능루틴",
+      "channelId": "UCKziRqbw2AvmAJ5wcYXRaMw",
+      "published": "2026-12-01T07:00:20+00:00",
+      "isShort": false
+    },
+    {
+      "id": "pngflutOSqk",
+      "title": "[메가스터디] 제2외국어 민병필쌤 - 2027학년도 수능 독일어 총평",
+      "channelId": "UCma37fJBlF718VRgGlx4yGA",
+      "published": "2026-12-01T06:18:23+00:00",
+      "isShort": false
+    },
+    {
+      "id": "iENgu_R2gxA",
+      "title": "[메가스터디] 영어 고수현쌤 - 2028 수능 영어 시작이 어디든, 1등급으로 엔딩",
+      "channelId": "UCma37fJBlF718VRgGlx4yGA",
+      "published": "2026-12-01T06:13:13+00:00",
+      "isShort": false
+    },
+    {
+      "id": "11CwA4YpK_Y",
+      "title": "[대성마이맥] 영어 션티T - 2028 Frequency OT",
+      "channelId": "UCKziRqbw2AvmAJ5wcYXRaMw",
+      "published": "2026-12-01T06:00:37+00:00",
+      "isShort": false
+    },
+    {
+      "id": "QZDWJCrzzqs",
+      "title": "[대성마이맥] 사회 손고운T - [2028] 수능 TRINITY 통합사회 OT",
+      "channelId": "UCKziRqbw2AvmAJ5wcYXRaMw",
+      "published": "2026-12-01T06:00:13+00:00",
+      "isShort": false
+    },
     {
       "id": "LJNpjgRRT9U",
       "title": "2028 한완수 전면개정🎉📖🐊👍",
@@ -150,7 +248,7 @@
     },
     {
       "id": "nC8LLOl_20M",
-      "title": "독학 재수생들은 무조건 보세요. (2028 독학 재수 가이드)",
+      "title": "아무도 안 알려주는 독학 재수 현실 가이드 (2028 Ver.)",
       "channelId": "UC-JSzYAYzGI19jPtanJ3mEQ",
       "published": "2026-11-30T09:04:28+00:00",
       "isShort": false
@@ -177,13 +275,6 @@
       "isShort": false
     },
     {
-      "id": "v3X9tQPSDxY",
-      "title": "[메가스터디] deep pockets? 깊은 주머니? ㅣ 실전 문해력",
-      "channelId": "UCma37fJBlF718VRgGlx4yGA",
-      "published": "2026-11-30T08:24:33+00:00",
-      "isShort": true
-    },
-    {
       "id": "d7oXGG4ru5E",
       "title": "[대성마이맥] 사회 손고운T - 2028학년도 수능 통합사회 연간 커리큘럼",
       "channelId": "UCKziRqbw2AvmAJ5wcYXRaMw",
@@ -191,52 +282,10 @@
       "isShort": false
     },
     {
-      "id": "xVOm1ouXJWk",
-      "title": "[메가스터디] 과학 이동휘쌤 - [예비고1] 통합과학1,2 겨울방학 학습 전략",
-      "channelId": "UCma37fJBlF718VRgGlx4yGA",
-      "published": "2026-11-30T07:55:52+00:00",
-      "isShort": false
-    },
-    {
       "id": "H0_L8c-GTGI",
       "title": "[이투스 통합사회 최진기 시리즈] 우리의 수능은 왜 '통합사회'로 바뀌었는가(2탄)",
       "channelId": "UCEv0kqq3WYMjCnJ6AMKYCpg",
       "published": "2026-11-30T07:54:54+00:00",
-      "isShort": false
-    },
-    {
-      "id": "mF8OZ2mgPQA",
-      "title": "[메가스터디] 과학 우마리아쌤 - [예비고1] 겨울방학 통합과학 학습은 이렇게!",
-      "channelId": "UCma37fJBlF718VRgGlx4yGA",
-      "published": "2026-11-30T07:53:25+00:00",
-      "isShort": false
-    },
-    {
-      "id": "-FYDokIcIZk",
-      "title": "[메가스터디] 과학 오준석쌤 - [예비고1] 고등학교 과학, 이렇게 학습하세요",
-      "channelId": "UCma37fJBlF718VRgGlx4yGA",
-      "published": "2026-11-30T07:51:10+00:00",
-      "isShort": false
-    },
-    {
-      "id": "sUSGLU1Zji4",
-      "title": "[메가스터디] 통합과학 함석진쌤 - [원소 사건부] 2화: 이온 위 숫자의 비밀!",
-      "channelId": "UCma37fJBlF718VRgGlx4yGA",
-      "published": "2026-11-30T07:48:52+00:00",
-      "isShort": false
-    },
-    {
-      "id": "lSpIB6FQJWA",
-      "title": "[메가스터디] 통합과학 강민웅쌤 - [2028 수능 통합과학] N수생 맞춤 학습 전략!",
-      "channelId": "UCma37fJBlF718VRgGlx4yGA",
-      "published": "2026-11-30T07:46:20+00:00",
-      "isShort": false
-    },
-    {
-      "id": "37dlmxk6ZAE",
-      "title": "[메가스터디] 통합과학 박지향쌤 - [과학지향] 2. 그림으로 분석하는 통합과학",
-      "channelId": "UCma37fJBlF718VRgGlx4yGA",
-      "published": "2026-11-30T07:42:01+00:00",
       "isShort": false
     },
     {
@@ -450,13 +499,6 @@
       "isShort": false
     },
     {
-      "id": "GRSHvOv17uU",
-      "title": "[대성마이맥] 사회 임정환T - 2027 SUPREME 사회와 문화 · 현대사회와 윤리 공통 OT",
-      "channelId": "UCKziRqbw2AvmAJ5wcYXRaMw",
-      "published": "2026-11-27T04:00:01+00:00",
-      "isShort": false
-    },
-    {
       "id": "Mm1Qd7ePHZw",
       "title": "피카츄 말고 그 있잖아?",
       "channelId": "UChvD-OcXLp7em-mu4LpWw_A",
@@ -469,13 +511,6 @@
       "channelId": "UCm6DJzDbULepAlByJP5Pyvg",
       "published": "2026-11-27T02:40:13+00:00",
       "isShort": true
-    },
-    {
-      "id": "aAujU8fXNA0",
-      "title": "2028 통합과학 JB (실모 N제 등장)📖",
-      "channelId": "UCm6DJzDbULepAlByJP5Pyvg",
-      "published": "2026-11-27T02:31:29+00:00",
-      "isShort": false
     },
     {
       "id": "74U1s7zTck4",
@@ -499,13 +534,6 @@
       "isShort": true
     },
     {
-      "id": "t1mpSSrBu8U",
-      "title": "[대성마이맥] 영어 고연승T - 2028학년도 수능 영어 연간 커리큘럼",
-      "channelId": "UCKziRqbw2AvmAJ5wcYXRaMw",
-      "published": "2026-11-26T07:30:34+00:00",
-      "isShort": false
-    },
-    {
       "id": "iWogs59e2ts",
       "title": "[과탐영역 홍인왕선생님] 2026년 대학수학능력시험 지구과학Ⅰ 해설강의",
       "channelId": "UCEv0kqq3WYMjCnJ6AMKYCpg",
@@ -520,13 +548,6 @@
       "isShort": true
     },
     {
-      "id": "dLBF_Xz_aY4",
-      "title": "[대성마이맥] SPECIALIST CAREER, 수능 영어 고연승",
-      "channelId": "UCKziRqbw2AvmAJ5wcYXRaMw",
-      "published": "2026-11-26T06:20:42+00:00",
-      "isShort": false
-    },
-    {
       "id": "Z1pFVlHPin8",
       "title": "[제2외국어영역 진나라선생님] 2026년 대학수학능력시험 일본어 해설강의",
       "channelId": "UCEv0kqq3WYMjCnJ6AMKYCpg",
@@ -538,13 +559,6 @@
       "title": "그때 삼성을 샀어야 하는데..",
       "channelId": "UChvD-OcXLp7em-mu4LpWw_A",
       "published": "2026-11-26T03:00:14+00:00",
-      "isShort": true
-    },
-    {
-      "id": "Z9odtsAwY6Y",
-      "title": "2028 통합과학 JB",
-      "channelId": "UCm6DJzDbULepAlByJP5Pyvg",
-      "published": "2026-11-26T02:11:26+00:00",
       "isShort": true
     },
     {
@@ -664,13 +678,6 @@
       "title": "2028 강윤구 커리큘럼",
       "channelId": "UCwpzqlsnZOOswsRE0xSKhpw",
       "published": "2026-11-23T11:35:41+00:00",
-      "isShort": true
-    },
-    {
-      "id": "j6S6JHNzJzY",
-      "title": "수능 만점자도 이건 못 해",
-      "channelId": "UChvD-OcXLp7em-mu4LpWw_A",
-      "published": "2026-11-23T09:00:04+00:00",
       "isShort": true
     },
     {
@@ -1015,13 +1022,6 @@
       "channelId": "UCul_vrsVKqanG_vsLMkMPHg",
       "published": "2026-09-29T13:40:39+00:00",
       "isShort": false
-    },
-    {
-      "id": "EYJqckHOevQ",
-      "title": "제 마지막 강의입니다.",
-      "channelId": "UCGwOGZs0aoxMLhtY9q1WGRw",
-      "published": "2026-09-29T10:30:11+00:00",
-      "isShort": true
     },
     {
       "id": "KDN9xs4ZLKE",
