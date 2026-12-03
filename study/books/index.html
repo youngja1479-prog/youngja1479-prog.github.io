@@ -104,6 +104,9 @@ h1 { font-size: 15px; font-weight: 650; letter-spacing: -.025em; white-space: no
 .btn.ghost:hover { background: var(--surface2); border-color: transparent; color: var(--text); }
 .btn.danger { color: var(--danger); border-color: #e8d5d2; background: var(--paper); }
 .btn.danger:hover { background: var(--danger-soft); border-color: var(--danger); }
+.btn.install { padding: 0 10px; font-size: 12px; color: var(--text2); border-color: var(--border); }
+.btn.install:hover { color: var(--text); border-color: var(--text3); }
+.btn.install svg { flex-shrink: 0; }
 .menu-wrap { position: relative; flex-shrink: 0; }
 .menu {
   position: absolute; right: 0; top: calc(100% + 6px); min-width: 172px; z-index: 40;
@@ -339,6 +342,10 @@ blockquote.quote {
         <button type="button" role="menuitem" data-act="import">JSON 가져오기</button>
       </div>
     </div>
+    <button class="btn install" id="btn-install" type="button" hidden>
+      <svg width="12" height="12" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M12 4v10"></path><path d="M7.5 9.5 12 14l4.5-4.5"></path><path d="M5 19h14"></path></svg>
+      앱 설치
+    </button>
   </div>
 </header>
 
@@ -580,6 +587,59 @@ blockquote.quote {
   function getBook(id) {
     for (var i = 0; i < state.books.length; i++) if (state.books[i].id === id) return state.books[i];
     return null;
+  }
+
+  /* ---------- 앱 설치 (PWA) ---------- */
+  var deferredPrompt = null;
+  var installBtn = null;
+  var installDoneShown = false;
+
+  function isStandalone() {
+    try {
+      if (window.matchMedia && window.matchMedia('(display-mode: standalone)').matches) return true;
+    } catch (err) { /* 구형 브라우저 */ }
+    return window.navigator.standalone === true;
+  }
+
+  function showInstallBtn(show) {
+    if (installBtn) installBtn.hidden = !show;
+  }
+
+  function markInstalled() {
+    deferredPrompt = null;
+    showInstallBtn(false);
+    if (installDoneShown) return;
+    installDoneShown = true;
+    toast('홈 화면에 설치했어요');
+  }
+
+  function initInstall() {
+    installBtn = $('btn-install');
+    if (!installBtn) return;
+
+    // 브라우저가 설치를 제안할 수 있을 때만 버튼을 띄운다. iOS Safari처럼 이 이벤트가 없는 환경에서는 계속 숨김.
+    window.addEventListener('beforeinstallprompt', function (e) {
+      e.preventDefault();
+      deferredPrompt = e;
+      if (!isStandalone()) showInstallBtn(true);
+    });
+
+    installBtn.addEventListener('click', function () {
+      var p = deferredPrompt;
+      if (!p) { showInstallBtn(false); return; }
+      deferredPrompt = null;      // 프롬프트 하나는 한 번만 쓸 수 있다
+      showInstallBtn(false);
+      try { p.prompt(); } catch (err) { return; }
+      if (p.userChoice && typeof p.userChoice.then === 'function') {
+        p.userChoice.then(function (choice) {
+          if (choice && choice.outcome === 'accepted') markInstalled();
+        }).catch(function () {});
+      }
+    });
+
+    window.addEventListener('appinstalled', markInstalled);
+
+    if (isStandalone()) showInstallBtn(false);
   }
 
   /* ---------- toast / modal ---------- */
@@ -1095,6 +1155,7 @@ blockquote.quote {
   state.books = load();
   bind();
   route();
+  initInstall();
   if ('serviceWorker' in navigator) {
     window.addEventListener('load', function () {
       navigator.serviceWorker.register('./sw.js').catch(function () {});
