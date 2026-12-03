@@ -7,7 +7,7 @@
  * 캐시 버전을 올리면 activate 때 예전 books- 캐시를 지웁니다.
  */
 
-const VERSION = "1";
+const VERSION = "2";
 const CACHE_PREFIX = "books-";
 const SHELL_CACHE = CACHE_PREFIX + "v" + VERSION;
 
