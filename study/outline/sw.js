@@ -6,7 +6,7 @@
  * 캐시 버전을 올리면 activate 때 예전 캐시를 지웁니다.
  */
 
-const VERSION = "4";
+const VERSION = "5";
 const SHELL_CACHE = "outline-shell-v" + VERSION;
 const RUNTIME_CACHE = "outline-runtime-v" + VERSION;
 

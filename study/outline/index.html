@@ -2778,25 +2778,13 @@ const TEMPLATES = {
   thought: {
     label: '사고 과정',
     icon: '🧠',
-    guides: [
-      { y: 48, text: '① 문제 상황 / 목표' },
-      { y: 160, text: '② 핵심 아이디어 · 접근' },
-      { y: 280, text: '③ 단계별 사고 (1 → 2 → 3…)' },
-      { y: 480, text: '④ 왜? · 근거 · 주의점' },
-      { y: 640, text: '⑤ 결론 · 점검' }
-    ],
+    guides: [], // 백지/줄노트: 노트 위에 템플릿 안내 문구를 그리지 않는다
     sebuHint: '사고 흐름의 한 단계'
   },
   concept: {
     label: '개념 정리',
     icon: '📖',
-    guides: [
-      { y: 48, text: '📌 정의' },
-      { y: 160, text: '⭐ 핵심 포인트' },
-      { y: 300, text: '✏️ 예시' },
-      { y: 460, text: '⚠ 헷갈리는 점 / 비교' },
-      { y: 620, text: '🔗 관련 개념' }
-    ],
+    guides: [], // 백지/줄노트: 노트 위에 템플릿 안내 문구를 그리지 않는다
     sebuHint: '개념의 한 부분'
   }
 };
@@ -4923,11 +4911,12 @@ function updateGuideOverlay() {
   const nb = getNb();
   const sebu = getSebu();
   if (!ov || !nb || !sebu) return;
-  if (!state.showGuides) {
+  const guides = (TEMPLATES[nb.type] || TEMPLATES.thought).guides || [];
+  if (!state.showGuides || !guides.length) {
     ov.classList.add('hidden');
+    ov.innerHTML = '';
     return;
   }
-  const guides = (TEMPLATES[nb.type] || TEMPLATES.thought).guides;
   ov.classList.remove('hidden');
   ov.style.width = CSS_W + 'px';
   ov.style.height = CSS_H + 'px';
