@@ -1,23 +1,23 @@
 {
-  "updatedAt": "2026-12-02T01:02:57Z",
+  "updatedAt": "2026-12-03T01:32:24Z",
   "channels": [
     {
       "id": "UC-JSzYAYzGI19jPtanJ3mEQ",
       "name": "이현호(미친국어)",
       "file": "UC-JSzYAYzGI19jPtanJ3mEQ.json",
-      "count": 531
+      "count": 532
     },
     {
       "id": "UChvD-OcXLp7em-mu4LpWw_A",
       "name": "신영균 국어",
       "file": "UChvD-OcXLp7em-mu4LpWw_A.json",
-      "count": 1764
+      "count": 1766
     },
     {
       "id": "UCwpzqlsnZOOswsRE0xSKhpw",
       "name": "수학강사 강윤구",
       "file": "UCwpzqlsnZOOswsRE0xSKhpw.json",
-      "count": 213
+      "count": 214
     },
     {
       "id": "UCGwOGZs0aoxMLhtY9q1WGRw",
@@ -41,26 +41,26 @@
       "id": "UCEv0kqq3WYMjCnJ6AMKYCpg",
       "name": "이투스 채널",
       "file": "UCEv0kqq3WYMjCnJ6AMKYCpg.json",
-      "count": 4810
+      "count": 4816
     },
     {
       "id": "UCma37fJBlF718VRgGlx4yGA",
       "name": "theMEGASTUDY",
       "file": "UCma37fJBlF718VRgGlx4yGA.json",
-      "count": 15067
+      "count": 15071
     },
     {
       "id": "UCKziRqbw2AvmAJ5wcYXRaMw",
       "name": "대성마이맥",
       "file": "UCKziRqbw2AvmAJ5wcYXRaMw.json",
-      "count": 5321
+      "count": 5325
     },
     {
       "id": "UCm6DJzDbULepAlByJP5Pyvg",
       "name": "악어오름",
       "file": "UCm6DJzDbULepAlByJP5Pyvg.json",
-      "count": 2280
+      "count": 2289
     }
   ],
-  "total": 30720
+  "total": 30747
 }
