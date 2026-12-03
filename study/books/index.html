@@ -1054,6 +1054,27 @@ blockquote.quote {
       setRating(editor && editor.rating === n ? 0 : n);
     });
 
+    // leaving the app with unsaved writing
+    document.querySelector('.head .back').addEventListener('click', function (e) {
+      if ($('view-edit').hidden || !isDirty()) return;
+      e.preventDefault();
+      openModal({
+        title: '저장하지 않고 학습 허브로 갈까요?',
+        msg: '적은 내용이 사라집니다.',
+        actions: [
+          { label: '계속 쓰기', value: false, kind: 'ghost' },
+          { label: '나가기', value: true, kind: 'danger' }
+        ]
+      }).then(function (go) {
+        if (!go) return;
+        editor.snapshot = snapshot();
+        location.href = '../';
+      });
+    });
+    window.addEventListener('beforeunload', function (e) {
+      if (!$('view-edit').hidden && isDirty()) { e.preventDefault(); e.returnValue = ''; }
+    });
+
     // keyboard
     document.addEventListener('keydown', function (e) {
       if ((e.metaKey || e.ctrlKey) && (e.key === 's' || e.key === 'S')) {
