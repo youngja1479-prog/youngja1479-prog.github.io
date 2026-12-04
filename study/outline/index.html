@@ -4328,6 +4328,7 @@ function setInputMode(mode) {
   if (w) w.classList.toggle('kb-mode', kb);
   const addBtn = $('#btn-add-text');
   if (addBtn) addBtn.classList.toggle('visible', kb);
+  if (kb) lassoClear(); // 자판 모드로 돌아가면 올가미 선택은 풀어 준다
   if (kb) toast('자판 모드 — 「생성하기」로 텍스트 추가');
   else toast('펜 모드');
   renderTextLayer();
@@ -4578,24 +4579,10 @@ function drawTextsOnCtx(ctx) {
   ctx.textBaseline = 'top';
   for (const t of texts) {
     if (!t.text) continue;
-    const fontSize = 15;
+    const fontSize = TEXT_FONT_SIZE;
     ctx.font = fontSize + 'px ' + getComputedStyle(document.body).fontFamily;
     ctx.fillStyle = '#18181b';
-    const maxW = (t.w || 200) - 16;
-    const lines = [];
-    const paragraphs = String(t.text).split('\n');
-    for (const para of paragraphs) {
-      if (!para) { lines.push(''); continue; }
-      let line = '';
-      for (const ch of para) {
-        const test = line + ch;
-        if (ctx.measureText(test).width > maxW && line) {
-          lines.push(line);
-          line = ch;
-        } else line = test;
-      }
-      lines.push(line);
-    }
+    const lines = textBoxLines(t, s => ctx.measureText(s).width);
     let yy = t.y + 8;
     // if bar was shown in kb mode we don't draw bar in export
     for (const line of lines) {
@@ -5366,9 +5353,10 @@ function onPointerUp(e) {
 }
 
 /* ========== 올가미 (lasso) selection ========== */
-const lasso = { mode: null, pid: null, path: [], sel: [], box: null, start: null, orig: null, moved: false, vis: null, baked: false };
+const lasso = { mode: null, pid: null, path: [], sel: [], selT: [], box: null, start: null, orig: null, origT: null, tEls: null, moved: false, vis: null, baked: false };
 function lassoPushUndo() {
-  state.undoStack.push(getStrokes().slice());
+  // 필기·이미지·포스트잇·자판 텍스트를 한 번에 되돌리도록 페이지 전체 스냅숏을 쌓는다.
+  state.undoStack.push(snapEntry());
   if (state.undoStack.length > 50) state.undoStack.shift();
   state.redoStack = [];
 }
@@ -5379,6 +5367,81 @@ function pointInPoly(x, y, poly) {
     if (((yi > y) !== (yj > y)) && (x < (xj - xi) * (y - yi) / ((yj - yi) || 1e-9) + xi)) inside = !inside;
   }
   return inside;
+}
+/* ========== 올가미 + 자판 텍스트 상자 ==========
+   올가미는 필기 획과 같은 기준(영역 안 점 30% 이상, 또는 중심이 안)으로 자판으로 쓴 글도 고른다.
+   상자 전체가 아니라 실제 글자가 보이는 부분으로 판정해서, 옆에 있는 큰 상자가 딸려 오지 않게 한다. */
+const TEXT_FONT_SIZE = 15;                 // 내보내기·판정에 쓰는 글자 크기 (화면 textarea는 16px)
+const TEXT_LINE_H = TEXT_FONT_SIZE * 1.45;
+/** 텍스트 상자의 글줄 배치 — 내보내기(drawTextsOnCtx)와 올가미 판정이 같은 줄바꿈을 쓴다. */
+function textBoxLines(t, measure) {
+  const maxW = Math.max(1, (t.w || 200) - 16);
+  const lines = [];
+  String(t.text || '').split('\n').forEach(para => {
+    if (!para) { lines.push(''); return; }
+    let line = '';
+    for (const ch of para) {
+      const test = line + ch;
+      if (measure(test) > maxW && line) { lines.push(line); line = ch; } else line = test;
+    }
+    lines.push(line);
+  });
+  return lines;
+}
+let textMeasureFn = null;
+/** 15px 기준 글자 폭 재는 함수 (한 번만 만든다) */
+function textMeasure() {
+  if (!textMeasureFn) {
+    const ctx = document.createElement('canvas').getContext('2d');
+    ctx.font = TEXT_FONT_SIZE + 'px ' + getComputedStyle(document.body).fontFamily;
+    textMeasureFn = s => ctx.measureText(s).width;
+  }
+  return textMeasureFn;
+}
+/** 상자 전체 영역 (페이지 좌표) — 선택 표시·이동 기준 */
+function textBoxRect(t) {
+  const w = t.w || 200, h = t.h || 68;
+  return { x0: t.x || 0, y0: t.y || 0, x1: (t.x || 0) + w, y1: (t.y || 0) + h };
+}
+/** 실제 글자가 보이는 영역 (빈 상자는 null — 화면에 안 보이는 것은 올가미가 잡지 않는다) */
+function textBoxInkRect(t) {
+  if (!String(t.text || '').trim()) return null;
+  const measure = textMeasure();
+  const lines = textBoxLines(t, measure);
+  let cw = 0;
+  lines.forEach(l => { const w = measure(l); if (w > cw) cw = w; });
+  const b = textBoxRect(t);
+  const x0 = b.x0 + 8, y0 = b.y0 + 8;
+  return {
+    x0: x0, y0: y0,
+    x1: Math.min(x0 + Math.max(2, cw), b.x1 - 4),
+    y1: Math.min(y0 + Math.max(1, lines.length) * TEXT_LINE_H, b.y1 - 2)
+  };
+}
+/** 영역의 30% 이상이 올가미 안이거나 중심이 안 — 획 판정과 같은 기준 */
+function rectInLasso(r, poly) {
+  let n = 0;
+  for (let iy = 0; iy < 5; iy++) for (let ix = 0; ix < 5; ix++) {
+    if (pointInPoly(r.x0 + (r.x1 - r.x0) * ix / 4, r.y0 + (r.y1 - r.y0) * iy / 4, poly)) n++;
+  }
+  return n / 25 >= 0.3 || pointInPoly((r.x0 + r.x1) / 2, (r.y0 + r.y1) / 2, poly);
+}
+/** 지금 올가미에 잡힌 자판 텍스트 상자 (id가 사라진 것은 건너뜀) */
+function lassoSelTexts() {
+  const texts = getTexts();
+  return lasso.selT.map(id => texts.find(t => t && t.id === id)).filter(Boolean);
+}
+/** 잡힌 텍스트 상자를 (dx, dy)만큼 옮긴다 — 데이터와 화면 위치를 함께 옮겨 좌표가 어긋나지 않게 */
+function lassoMoveTexts(dx, dy) {
+  if (!lasso.origT || !lasso.origT.length) return;
+  const texts = getTexts();
+  lasso.origT.forEach(o => {
+    const t = texts.find(x => x && x.id === o.id);
+    if (!t) return;
+    t.x = o.x + dx; t.y = o.y + dy;
+    const el = lasso.tEls && lasso.tEls.get(o.id);
+    if (el) { el.style.left = t.x + 'px'; el.style.top = t.y + 'px'; }
+  });
 }
 /* Erased ink stays in data (eraser = destination-out stroke drawn later), so lasso must
    use what is actually visible: fully erased strokes are not selectable/highlighted and
@@ -5812,6 +5875,11 @@ function lassoBBox() {
     const pad = (st.width || 2) / 2 + 2;
     st.points.forEach((p, k) => { if (vis && !vis[k]) return; x0 = Math.min(x0, p.x - pad); y0 = Math.min(y0, p.y - pad); x1 = Math.max(x1, p.x + pad); y1 = Math.max(y1, p.y + pad); });
   });
+  lassoSelTexts().forEach(t => {
+    const r = textBoxRect(t);
+    x0 = Math.min(x0, r.x0); y0 = Math.min(y0, r.y0);
+    x1 = Math.max(x1, r.x1); y1 = Math.max(y1, r.y1);
+  });
   lasso.box = isFinite(x0) ? { x0: x0 - 6, y0: y0 - 6, x1: x1 + 6, y1: y1 + 6 } : null;
 }
 function lassoRender() {
@@ -5822,7 +5890,7 @@ function lassoRender() {
   if (lasso.mode === 'draw' && lasso.path.length > 1) {
     h += `<polygon points="${lasso.path.map(p => p.x.toFixed(1) + ',' + p.y.toFixed(1)).join(' ')}" fill="rgba(37,99,235,0.06)" stroke="#2563eb" stroke-width="1.5" stroke-dasharray="6 4" vector-effect="non-scaling-stroke"/>`;
   }
-  if (lasso.sel.length && lasso.box) {
+  if ((lasso.sel.length || lasso.selT.length) && lasso.box) {
     const strokes = getStrokes();
     lasso.sel.forEach(i => {
       const st = strokes[i]; if (!st || !st.points.length || st.tool === 'eraser') return;
@@ -5840,6 +5908,11 @@ function lassoRender() {
         h += `<polyline points="${pts.map(p => p.x.toFixed(1) + ',' + p.y.toFixed(1)).join(' ')}" fill="none" stroke="rgba(37,99,235,0.28)" stroke-width="${(st.width || 2) + 6}" stroke-linecap="round" stroke-linejoin="round"/>`;
       });
     });
+    // 자판 텍스트 상자는 상자 전체를 점선으로 (글자는 그대로 보이게 테두리만)
+    lassoSelTexts().forEach(t => {
+      const r = textBoxRect(t);
+      h += `<rect x="${r.x0.toFixed(1)}" y="${r.y0.toFixed(1)}" width="${(r.x1 - r.x0).toFixed(1)}" height="${(r.y1 - r.y0).toFixed(1)}" fill="none" stroke="rgba(37,99,235,0.75)" stroke-width="1.5" stroke-dasharray="4 3" vector-effect="non-scaling-stroke"/>`;
+    });
     const b = lasso.box;
     h += `<rect x="${b.x0}" y="${b.y0}" width="${b.x1 - b.x0}" height="${b.y1 - b.y0}" fill="rgba(37,99,235,0.04)" stroke="#2563eb" stroke-width="1.5" stroke-dasharray="6 4" vector-effect="non-scaling-stroke"/>`;
     menu.style.left = ((b.x0 + b.x1) / 2 / CSS_W * 100) + '%';
@@ -5849,7 +5922,8 @@ function lassoRender() {
   svg.innerHTML = h;
 }
 function lassoClear() {
-  lasso.mode = null; lasso.pid = null; lasso.path = []; lasso.sel = []; lasso.box = null; lasso.vis = null;
+  lasso.mode = null; lasso.pid = null; lasso.path = []; lasso.sel = []; lasso.selT = []; lasso.box = null; lasso.vis = null;
+  lasso.origT = null; lasso.tEls = null;
   lassoRender();
 }
 function lassoDown(e) {
@@ -5859,14 +5933,17 @@ function lassoDown(e) {
   wrap().classList.add('drawing');
   lasso.pid = e.pointerId;
   const b = lasso.box;
-  if (lasso.sel.length && b && pt.x >= b.x0 && pt.x <= b.x1 && pt.y >= b.y0 && pt.y <= b.y1) {
+  if ((lasso.sel.length || lasso.selT.length) && b && pt.x >= b.x0 && pt.x <= b.x1 && pt.y >= b.y0 && pt.y <= b.y1) {
     lasso.mode = 'move'; lasso.start = pt; lasso.moved = false; lasso.baked = false;
     const strokes = getStrokes();
     lasso.orig = lasso.sel.map(i => strokes[i]);
+    // 자판 텍스트 상자: 원래 위치와 화면 요소를 기억해 두고 같이 움직인다
+    lasso.origT = lassoSelTexts().map(t => ({ id: t.id, x: t.x || 0, y: t.y || 0 }));
+    lasso.tEls = new Map(lasso.origT.map(o => [o.id, $('#text-layer .text-box[data-id="' + o.id + '"]')]));
     lasso.origBox = Object.assign({}, b);
     lassoBuildBase();
   } else {
-    lasso.sel = []; lasso.box = null; lasso.vis = null;
+    lasso.sel = []; lasso.selT = []; lasso.box = null; lasso.vis = null;
     lasso.mode = 'draw'; lasso.path = [pt];
   }
   lassoRender();
@@ -5897,6 +5974,7 @@ function lassoMove(e) {
     });
     const ob = lasso.origBox;
     lasso.box = { x0: ob.x0 + dx, y0: ob.y0 + dy, x1: ob.x1 + dx, y1: ob.y1 + dy };
+    lassoMoveTexts(dx, dy);
     lassoDrawMoving();
   }
   lassoRender();
@@ -5908,6 +5986,7 @@ function lassoUp(e) {
   if (lasso.mode === 'draw') {
     const poly = lasso.path;
     lasso.sel = [];
+    lasso.selT = [];
     lasso.vis = new Map();
     if (poly.length >= 3) {
       // Inclusive: >=30% of visible points inside, or visible bbox center inside.
@@ -5933,14 +6012,22 @@ function lassoUp(e) {
         const vpts = st.points.filter((_, k) => vis[k]);
         if (vpts.length && hit(vpts)) { lasso.sel.push(i); lasso.vis.set(i, vis); }
       });
+      // 자판 텍스트 상자: 보이는 글자 영역이 올가미 기준(30% 또는 중심)을 넘으면 함께 선택
+      getTexts().forEach(t => {
+        if (!t || !t.id) return;
+        const r = textBoxInkRect(t);
+        if (!r) return;
+        if (r.x1 < px0 || r.x0 > px1 || r.y1 < py0 || r.y0 > py1) return;
+        if (rectInLasso(r, poly)) lasso.selT.push(t.id);
+      });
     }
     lasso.path = [];
     lassoBBox();
-    if (!lasso.sel.length && poly.length >= 6) toast('선택된 필기가 없습니다');
+    if (!lasso.sel.length && !lasso.selT.length && poly.length >= 6) toast('선택된 내용이 없습니다');
   } else if (lasso.mode === 'move') {
-    if (lasso.moved) { scheduleSave(); updateUndoBtns(); }
+    if (lasso.moved) { scheduleSave(); updateUndoBtns(); if (lasso.selT.length) renderTextLayer(); }
     redrawInk(); // exact z-order once at the end
-    lasso.orig = null; freeCanvas(lasso.base); lasso.base = null;
+    lasso.orig = null; lasso.origT = null; lasso.tEls = null; freeCanvas(lasso.base); lasso.base = null;
   }
   lasso.mode = null; lasso.pid = null;
   lassoRender();
@@ -5972,29 +6059,38 @@ function lassoCancelMove() {
   if (lasso.baked) {
     // whole page snapshot was taken before baking: restore it (sync tombstones are undone too)
     const prev = state.undoStack.pop();
-    if (prev) setStrokes(prev);
-    lasso.sel = []; lasso.vis = null; lasso.box = null; lasso.baked = false;
-    lasso.moved = false;
+    if (prev) applyEntry(prev); // 필기·텍스트 위치가 함께 되돌아간다
+    lasso.sel = []; lasso.selT = []; lasso.vis = null; lasso.box = null; lasso.baked = false;
+    lasso.moved = false; lasso.origT = null; lasso.tEls = null;
     redrawInk(); updateUndoBtns();
     return;
   }
   const strokes = getStrokes();
   lasso.sel.forEach((idx, k) => { strokes[idx] = lasso.orig[k]; });
+  lassoMoveTexts(0, 0); // 자판 텍스트 상자도 원래 자리로
   lasso.box = lasso.origBox;
   state.undoStack.pop();
   lasso.moved = false;
   redrawInk(); updateUndoBtns();
 }
 function lassoDelete() {
-  if (!lasso.sel.length) return;
+  if (!lasso.sel.length && !lasso.selT.length) return;
   lassoPushUndo();
-  const del = new Set(lasso.sel);
-  setStrokes(getStrokes().filter((_, i) => !del.has(i)));
+  if (lasso.sel.length) {
+    const del = new Set(lasso.sel);
+    setStrokes(getStrokes().filter((_, i) => !del.has(i)));
+  }
+  if (lasso.selT.length) {
+    const delT = new Set(lasso.selT);
+    setTexts(getTexts().filter(t => !(t && delT.has(t.id))));
+    state.selectedTextId = null;
+    renderTextLayer();
+  }
   lassoClear(); scheduleSave(); updateUndoBtns(); redrawAll();
   toast('삭제했습니다');
 }
 function lassoCopy() {
-  if (!lasso.sel.length) return;
+  if (!lasso.sel.length && !lasso.selT.length) return;
   lassoPushUndo();
   const strokes = getStrokes();
   const off = 24, start = strokes.length, bc = new Map();
@@ -6008,6 +6104,11 @@ function lassoCopy() {
   add.forEach(o => strokes.push(o));
   lasso.vis = null;
   lasso.sel = add.map((_, k) => start + k);
+  // 자판 텍스트 상자도 같은 간격만큼 옮겨 복사하고, 복사본이 선택된 채로 남는다
+  const texts = getTexts(), tAdd = [];
+  lassoSelTexts().forEach(o => tAdd.push(Object.assign({}, o, { id: uid(), x: (o.x || 0) + off, y: (o.y || 0) + off })));
+  tAdd.forEach(o => texts.push(o));
+  if (tAdd.length) { setTexts(texts); lasso.selT = tAdd.map(o => o.id); renderTextLayer(); }
   lassoBBox(); lassoRender(); scheduleSave(); updateUndoBtns(); redrawAll();
   toast('복사했습니다');
 }
@@ -6026,11 +6127,13 @@ function updateUndoBtns() {
   $('#btn-redo').disabled = state.redoStack.length === 0;
 }
 
-function snapEntry() { return { s: getStrokes().slice(), im: getImages().map(o => Object.assign({}, o)), n: getNotes().map(o => Object.assign({}, o)) }; }
+function snapEntry() { return { s: getStrokes().slice(), im: getImages().map(o => Object.assign({}, o)), n: getNotes().map(o => Object.assign({}, o)), t: getTexts().map(o => Object.assign({}, o)) }; }
 function applyEntry(en) {
-  // Array = legacy strokes-only snapshot; object = strokes + images
+  // Array = legacy strokes-only snapshot; object = strokes + images (+ notes, texts)
   if (Array.isArray(en)) { const cur = getStrokes().slice(); setStrokes(en); return cur; }
-  const cur = snapEntry(); setStrokes(en.s); setImagesArr(en.im); if (en.n) setNotesArr(en.n); imgSel = null; renderImages(); return cur;
+  const cur = snapEntry(); setStrokes(en.s); setImagesArr(en.im); if (en.n) setNotesArr(en.n);
+  if (en.t) { setTexts(en.t); state.selectedTextId = null; renderTextLayer(); } // 실행 취소로 자판 글도 제자리로
+  imgSel = null; renderImages(); return cur;
 }
 function doUndo() {
   if (!state.undoStack.length) return;
@@ -6835,7 +6938,7 @@ function wireEvents() {
       state.tool = btn.dataset.tool;
       if (btn.dataset.color) state.color = btn.dataset.color;
       if (state.tool !== 'lasso') lassoClear();
-      else toast('올가미 — 필기를 둘러싸서 선택하세요');
+      else { if (state.inputMode === 'keyboard') setInputMode('pen'); toast('올가미 — 필기·텍스트를 둘러싸서 선택하세요'); }
       applyImgMode();
       $$('.tool-btn[data-tool]').forEach(b => b.classList.remove('active'));
       btn.classList.add('active');
@@ -7094,6 +7197,11 @@ window.__gkcInk = {
   drawStroke,
   getActivePenId: () => activePenPointerId,
   isPalmRejectedTouch
+};
+window.__gkcLasso = {
+  getState: () => ({ mode: lasso.mode, sel: lasso.sel.slice(), selT: lasso.selT.slice(),
+    box: lasso.box ? Object.assign({}, lasso.box) : null }),
+  textBoxInkRect, textBoxRect
 };
 window.__gkcNav = {
   goHome, goLevels, goCats, goMokcha, goSebu, goTree, goDraw, getState: () => ({ ...state }),
