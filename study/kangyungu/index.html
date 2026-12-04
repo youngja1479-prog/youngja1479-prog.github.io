@@ -1,0 +1,214 @@
+<!DOCTYPE html>
+<html lang="ko">
+<head>
+<meta charset="UTF-8">
+<meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover">
+<meta name="description" content="강윤구 수학 2028 — 개념공략법 · 필수유형공략법 · 4점공략법 커리큘럼과 강좌별 공부법을 앱 화면으로 바로 봅니다.">
+<meta name="theme-color" content="#fafafa">
+<meta name="apple-mobile-web-app-capable" content="yes">
+<meta name="mobile-web-app-capable" content="yes">
+<meta name="apple-mobile-web-app-status-bar-style" content="default">
+<meta name="apple-mobile-web-app-title" content="강윤구 수학">
+<link rel="manifest" href="./manifest.json">
+<link rel="icon" type="image/png" sizes="192x192" href="./icons/icon-192.png">
+<link rel="apple-touch-icon" sizes="180x180" href="./icons/apple-touch-icon.png">
+<title>강윤구 수학 2028 — 2028 커리큘럼과 공부법</title>
+<style>
+:root {
+  /* Monotone Minimal — paper, ink, hairline (학습 허브와 같은 결) */
+  --bg: #fafafa;
+  --paper: #ffffff;
+  --surface2: #f4f4f5;
+  --border: #e4e4e7;
+  --border2: #d4d4d8;
+  --text: #18181b;
+  --text2: #52525b;
+  --text3: #71717a;
+  --text4: #a1a1aa;
+  --bar-h: 50px;
+  --radius: 6px;
+  --font: -apple-system, BlinkMacSystemFont, "Apple SD Gothic Neo", "Noto Sans KR", "Segoe UI", sans-serif;
+  --mono: ui-monospace, SFMono-Regular, "SF Mono", Menlo, Consolas, "Roboto Mono", monospace;
+}
+* { box-sizing: border-box; margin: 0; padding: 0; -webkit-tap-highlight-color: transparent; }
+html { -webkit-text-size-adjust: 100%; }
+html, body { height: 100%; }
+body {
+  font-family: var(--font); background: var(--paper); color: var(--text);
+  font-size: 14px; line-height: 1.5; letter-spacing: -.005em;
+  overflow: hidden; -webkit-font-smoothing: antialiased;
+}
+[hidden] { display: none !important; }
+:focus-visible { outline: 2px solid var(--text); outline-offset: 2px; }
+
+/* ===== 위쪽 유틸리티 바 ===== */
+.bar {
+  position: relative; z-index: 2;
+  height: var(--bar-h); display: flex; align-items: center; gap: 7px;
+  padding: 0 10px;
+  background: rgba(250,250,250,.96);
+  -webkit-backdrop-filter: saturate(1.4) blur(10px);
+  backdrop-filter: saturate(1.4) blur(10px);
+  border-bottom: 1px solid var(--border);
+}
+.back {
+  display: inline-flex; align-items: center; gap: 3px; flex-shrink: 0;
+  height: 32px; padding: 0 6px; border-radius: 5px;
+  font-size: 12px; color: var(--text2); text-decoration: none; white-space: nowrap;
+}
+.back:hover { color: var(--text); background: var(--surface2); }
+.back .arw { font-size: 13px; line-height: 1; }
+.brand { display: flex; align-items: center; gap: 7px; flex: 1; min-width: 0; }
+.mark {
+  width: 24px; height: 24px; flex-shrink: 0; border: 1px solid var(--text); border-radius: 5px;
+  display: flex; align-items: center; justify-content: center;
+  font: 650 6.5px/1 var(--mono); letter-spacing: .05em;
+}
+h1 {
+  font-size: 14.5px; font-weight: 650; letter-spacing: -.03em;
+  white-space: nowrap; overflow: hidden; text-overflow: ellipsis;
+}
+.acts { display: flex; align-items: center; gap: 5px; flex-shrink: 0; }
+.btn {
+  display: inline-flex; align-items: center; justify-content: center; gap: 4px;
+  height: 32px; padding: 0 9px; flex-shrink: 0;
+  border: 1px solid var(--border); border-radius: var(--radius); background: var(--paper);
+  font: 600 11.5px/1 var(--font); letter-spacing: -.01em; color: var(--text2);
+  text-decoration: none; cursor: pointer;
+  transition: color .12s, border-color .12s, background .12s;
+}
+.btn:hover { color: var(--text); border-color: var(--border2); }
+.btn svg { flex-shrink: 0; }
+.btn .arw { font-size: 11px; line-height: 1; color: var(--text4); }
+
+/* ===== 사이트 화면 ===== */
+.stage { position: relative; height: calc(100dvh - var(--bar-h)); background: var(--paper); }
+#site { display: block; width: 100%; height: 100%; border: 0; background: var(--paper); }
+
+/* 첫 로딩 동안만 덮는 안내 — 불러오면 지운다 */
+.loading {
+  position: absolute; inset: 0; z-index: 1;
+  display: flex; flex-direction: column; align-items: center; justify-content: center; gap: 12px;
+  background: var(--bg); color: var(--text3);
+  text-align: center; padding: 28px;
+  transition: opacity .25s ease;
+}
+.loading.off { opacity: 0; pointer-events: none; }
+.spinner {
+  width: 18px; height: 18px; border-radius: 50%;
+  border: 1.5px solid var(--border2); border-top-color: var(--text);
+  animation: spin .8s linear infinite;
+}
+@keyframes spin { to { transform: rotate(360deg); } }
+@media (prefers-reduced-motion: reduce) { .spinner { animation-duration: 2.4s; } }
+.loading p { font-size: 12.5px; line-height: 1.65; }
+.loading .slow { display: none; margin-top: 2px; }
+.loading.is-slow .slow { display: block; }
+.loading .slow a {
+  color: var(--text); font-weight: 600; text-decoration: underline; text-underline-offset: 2px;
+}
+</style>
+</head>
+<body>
+<header class="bar">
+  <a class="back" href="../" aria-label="학습 허브로 돌아가기"><span class="arw" aria-hidden="true">←</span>허브</a>
+  <div class="brand">
+    <span class="mark" aria-hidden="true">MATH</span>
+    <h1>강윤구 수학 2028</h1>
+  </div>
+  <div class="acts">
+    <button class="btn" id="btn-install" type="button" hidden>
+      <svg width="12" height="12" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M12 4v10"></path><path d="M7.5 9.5 12 14l4.5-4.5"></path><path d="M5 19h14"></path></svg>
+      설치
+    </button>
+    <a class="btn" id="btn-origin" href="https://kangyungu-math-2028.dark-pearl-4008.chatgpt.site/" target="_blank" rel="noopener noreferrer">원본<span class="arw" aria-hidden="true">↗</span></a>
+  </div>
+</header>
+
+<main class="stage">
+  <iframe id="site" src="https://kangyungu-math-2028.dark-pearl-4008.chatgpt.site/" title="강윤구 수학 2028 — 2028 커리큘럼과 공부법" allow="clipboard-write; fullscreen; autoplay" referrerpolicy="no-referrer-when-downgrade"></iframe>
+  <div class="loading" id="loading">
+    <div class="spinner" aria-hidden="true"></div>
+    <p>강윤구 수학 2028 불러오는 중…</p>
+    <p class="slow">조금 늦어지고 있어요.<br><a href="https://kangyungu-math-2028.dark-pearl-4008.chatgpt.site/" target="_blank" rel="noopener noreferrer">원본에서 열기 ↗</a></p>
+  </div>
+</main>
+
+<script>
+(function () {
+  'use strict';
+  var $ = function (id) { return document.getElementById(id); };
+
+  /* ---------- 사이트 로딩 표시 ---------- */
+  var frame = $('site');
+  var loading = $('loading');
+  var slowTimer = null;
+
+  function loaded() {
+    if (!loading || loading.classList.contains('off')) return;
+    loading.classList.add('off');
+    clearTimeout(slowTimer);
+    setTimeout(function () { loading.hidden = true; }, 300);
+  }
+
+  frame.addEventListener('load', loaded);
+  slowTimer = setTimeout(function () { if (loading) loading.classList.add('is-slow'); }, 9000);
+  // load 이벤트가 오지 않는 경우에도 안내가 화면을 영영 덮지 않게
+  setTimeout(function () { if (loading) loading.classList.add('is-slow'); }, 20000);
+
+  /* ---------- 앱 설치 (PWA) ---------- */
+  var deferredPrompt = null;
+  var installBtn = null;
+
+  function isStandalone() {
+    try {
+      if (window.matchMedia && window.matchMedia('(display-mode: standalone)').matches) return true;
+    } catch (err) { /* 구형 브라우저 */ }
+    return window.navigator.standalone === true;
+  }
+
+  function showInstallBtn(show) {
+    if (installBtn) installBtn.hidden = !show;
+  }
+
+  function initInstall() {
+    installBtn = $('btn-install');
+    if (!installBtn) return;
+
+    // 브라우저가 설치를 제안할 수 있을 때만 버튼을 띄운다. iOS Safari처럼 이 이벤트가 없는 환경에서는 계속 숨김.
+    window.addEventListener('beforeinstallprompt', function (e) {
+      e.preventDefault();
+      deferredPrompt = e;
+      if (!isStandalone()) showInstallBtn(true);
+    });
+
+    installBtn.addEventListener('click', function () {
+      var p = deferredPrompt;
+      if (!p) { showInstallBtn(false); return; }
+      deferredPrompt = null;      // 프롬프트 하나는 한 번만 쓸 수 있다
+      showInstallBtn(false);
+      try { p.prompt(); } catch (err) { return; }
+      if (p.userChoice && typeof p.userChoice.then === 'function') {
+        p.userChoice.then(function () {}).catch(function () {});
+      }
+    });
+
+    window.addEventListener('appinstalled', function () {
+      deferredPrompt = null;
+      showInstallBtn(false);
+    });
+
+    if (isStandalone()) showInstallBtn(false);
+  }
+
+  initInstall();
+
+  if ('serviceWorker' in navigator) {
+    window.addEventListener('load', function () {
+      navigator.serviceWorker.register('./sw.js').catch(function () {});
+    });
+  }
+})();
+</script>
+</body>
+</html>

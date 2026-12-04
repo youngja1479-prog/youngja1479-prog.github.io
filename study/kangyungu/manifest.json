@@ -1,0 +1,43 @@
+{
+  "id": "/study/kangyungu/",
+  "name": "강윤구 수학 2028",
+  "short_name": "강윤구 수학",
+  "description": "2028 강윤구 수학 — 커리큘럼과 강좌별 공부법을 앱 화면으로 바로 보기",
+  "lang": "ko",
+  "dir": "ltr",
+  "start_url": "/study/kangyungu/",
+  "scope": "/study/kangyungu/",
+  "display": "standalone",
+  "display_override": ["standalone", "minimal-ui"],
+  "orientation": "any",
+  "background_color": "#fafafa",
+  "theme_color": "#fafafa",
+  "categories": ["education"],
+  "icons": [
+    {
+      "src": "icons/icon-192.png",
+      "sizes": "192x192",
+      "type": "image/png",
+      "purpose": "any"
+    },
+    {
+      "src": "icons/icon-512.png",
+      "sizes": "512x512",
+      "type": "image/png",
+      "purpose": "any"
+    },
+    {
+      "src": "icons/icon-maskable-512.png",
+      "sizes": "512x512",
+      "type": "image/png",
+      "purpose": "maskable"
+    }
+  ],
+  "shortcuts": [
+    {
+      "name": "학습 허브",
+      "url": "/study/",
+      "icons": [{ "src": "icons/icon-192.png", "sizes": "192x192" }]
+    }
+  ]
+}
