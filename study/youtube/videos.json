@@ -1,6 +1,13 @@
 {
-  "updatedAt": "2026-12-04T14:14:48Z",
+  "updatedAt": "2026-12-04T22:17:38Z",
   "videos": [
+    {
+      "id": "v2C5QEsDgTw",
+      "title": "내일부터 우산 쓰고 다니세요",
+      "channelId": "UCm6DJzDbULepAlByJP5Pyvg",
+      "published": "2026-12-04T18:10:08+00:00",
+      "isShort": false
+    },
     {
       "id": "myWeCu-9HZQ",
       "title": "[메가스터디] 국어 강민철쌤 - 2028 강기분 & 인강민철 OT",
@@ -462,13 +469,6 @@
       "channelId": "UCGwOGZs0aoxMLhtY9q1WGRw",
       "published": "2026-12-01T09:00:02+00:00",
       "isShort": true
-    },
-    {
-      "id": "IoEod3KWVBM",
-      "title": "2028 개정 한완수 (상) 4~5등급 추천 /무료나눔 🎉🐊📖👍",
-      "channelId": "UCm6DJzDbULepAlByJP5Pyvg",
-      "published": "2026-12-01T08:48:27+00:00",
-      "isShort": false
     },
     {
       "id": "F0o6T8rlPbQ",
