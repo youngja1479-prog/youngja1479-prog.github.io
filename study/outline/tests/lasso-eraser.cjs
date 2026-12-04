@@ -14,12 +14,14 @@ function fn(name) {
 }
 const has = n => script.indexOf('function ' + n + '(') >= 0;
 function setup(strokes) {
-  const page = { strokes };
+  const page = { strokes, texts: [] };
   const svg = { innerHTML: '', setAttribute() {} };
   const menu = { style: {}, classList: { toggle() {}, remove() {} } };
   let n = 0;
   const c = { page, toasts: [], CSS_W: 800, CSS_H: 1200, Math, Map, Set, Infinity, isFinite,
-    getStrokes: () => page.strokes, ensurePage: () => page, uid: () => 'new' + (++n), state: { undoStack: [], redoStack: [] },
+    getStrokes: () => page.strokes, ensurePage: () => page, uid: () => 'new' + (++n), state: { undoStack: [], redoStack: [], selectedTextId: null },
+    getTexts: () => (page.texts = page.texts || []), setTexts: t => { page.texts = t; },
+    getImages: () => [], setImagesArr() {}, getNotes: () => [], setNotesArr() {}, renderTextLayer() {}, renderImages() {},
     canvasPosFromEvent: e => ({ x: e.x, y: e.y }), lassoBuildBase() {}, lassoDrawMoving() {}, redrawAll() {}, toast(t) { c.toasts.push(t); },
     $: q => (q === '#lasso-svg' ? svg : menu), svg,
     canvas: () => ({ hasPointerCapture: () => false, releasePointerCapture() {}, setPointerCapture() {} }),
@@ -28,7 +30,8 @@ function setup(strokes) {
   vm.createContext(c);
   const names = ['pointInPoly', 'strokeLineWidth', 'lassoBBox', 'lassoRender', 'lassoClear', 'lassoUp', 'lassoDown', 'lassoMove',
     'lassoPushUndo', 'lassoCancelMove', 'lassoCopy', 'setStrokes', 'diffTombs', 'addTomb', 'strokeKey', 'strokeSig']
-    .concat(['inkSegDist', 'inkBounds', 'inkVisibleMask', 'inkCoverTester', 'inkVisibleRuns', 'lassoBakeSelection'].filter(has));
+    .concat(['inkSegDist', 'inkBounds', 'inkVisibleMask', 'inkCoverTester', 'inkVisibleRuns', 'lassoBakeSelection'].filter(has))
+    .concat(['snapEntry', 'applyEntry', 'textBoxLines', 'textBoxRect', 'textBoxInkRect', 'rectInLasso', 'lassoSelTexts', 'lassoMoveTexts', 'textMeasure'].filter(has));
   vm.runInContext('const TOMB_MAX = 20000; const lasso = { mode: null, pid: null, path: [], sel: [], box: null };\n' + names.map(fn).join('\n') + '\nthis.lasso = lasso;', c);
   return c;
 }
