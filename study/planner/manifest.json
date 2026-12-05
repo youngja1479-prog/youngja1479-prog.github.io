@@ -2,7 +2,7 @@
   "id": "/study/planner/",
   "name": "스터디 플래너",
   "short_name": "스터디 플래너",
-  "description": "순공 타이머·메인/루틴 할 일·과목별 순공 리포트·사진 PDF",
+  "description": "순공 타이머·오늘 할 일·1~50주차 과목별 계획·과목별 순공 리포트·사진 PDF",
   "lang": "ko",
   "dir": "ltr",
   "start_url": "/study/planner/",
