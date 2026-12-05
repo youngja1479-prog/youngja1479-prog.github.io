@@ -1,17 +1,17 @@
 {
-  "updatedAt": "2026-12-05T05:49:37Z",
+  "updatedAt": "2026-12-05T15:07:57Z",
   "channels": [
     {
       "id": "UC-JSzYAYzGI19jPtanJ3mEQ",
       "name": "이현호(미친국어)",
       "file": "UC-JSzYAYzGI19jPtanJ3mEQ.json",
-      "count": 534
+      "count": 535
     },
     {
       "id": "UChvD-OcXLp7em-mu4LpWw_A",
       "name": "신영균 국어",
       "file": "UChvD-OcXLp7em-mu4LpWw_A.json",
-      "count": 1771
+      "count": 1772
     },
     {
       "id": "UCwpzqlsnZOOswsRE0xSKhpw",
@@ -29,7 +29,7 @@
       "id": "UCul_vrsVKqanG_vsLMkMPHg",
       "name": "제니 사탐",
       "file": "UCul_vrsVKqanG_vsLMkMPHg.json",
-      "count": 166
+      "count": 167
     },
     {
       "id": "UCEZgS-_4GOwLfK_UyPs-OPQ",
@@ -59,8 +59,8 @@
       "id": "UCm6DJzDbULepAlByJP5Pyvg",
       "name": "악어오름",
       "file": "UCm6DJzDbULepAlByJP5Pyvg.json",
-      "count": 2299
+      "count": 2301
     }
   ],
-  "total": 30801
+  "total": 30806
 }
