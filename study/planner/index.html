@@ -3,7 +3,7 @@
 <head>
 <meta charset="UTF-8">
 <meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover">
-<meta name="description" content="순공 타이머 · 오늘 할 일 · 1~50주차 과목별 계획 · 과목별 순공 리포트 · 사진 PDF">
+<meta name="description" content="순공 타이머 · 오늘 할 일 · 0~50주차 과목별 계획 · 과목별 순공 리포트 · 사진 PDF">
 <meta name="theme-color" content="#fafafa">
 <meta name="apple-mobile-web-app-capable" content="yes">
 <meta name="mobile-web-app-capable" content="yes">
@@ -338,7 +338,7 @@ main { flex: 1; padding: 0 16px calc(40px + var(--safe-b)); }
 .wk-c + .wk-c { border-left: 1px solid var(--border); }
 .wk-c.on { background: var(--text); color: #fff; }
 
-/* ===== 주차별 계획 (1~50주차) ===== */
+/* ===== 주차별 계획 (0~50주차) ===== */
 .week-tools .wk-nav { flex-shrink: 0; }
 .wk-sel { flex: 1 1 130px; min-width: 0; height: 34px; padding: 0 6px; font-size: 12.5px; }
 .week-plans { display: grid; grid-template-columns: 1fr; gap: 10px; }
@@ -472,16 +472,16 @@ main { flex: 1; padding: 0 16px calc(40px + var(--safe-b)); }
       </p>
     </section>
 
-    <!-- ============ 주차별 계획 (1~50주) ============ -->
+    <!-- ============ 주차별 계획 (0~50주) ============ -->
     <section class="view" id="view-week" role="tabpanel" aria-label="주차별 계획">
       <div class="week-head">
         <div class="week-top">
-          <div class="kicker">50-WEEK PLAN</div>
+          <div class="kicker">51-WEEK PLAN</div>
           <button class="btn sm" id="week-pdf" data-act="week-pdf">PDF 저장</button>
         </div>
         <div class="week-title">
-          <h2 id="week-no">1주차</h2>
-          <span class="card-sub" id="week-range">12.07 ~ 12.13</span>
+          <h2 id="week-no">0주차</h2>
+          <span class="card-sub" id="week-range">12.01 ~ 12.06</span>
           <span class="wk-now-tag" id="week-label" hidden>이번 주</span>
         </div>
         <p id="week-summary">7과목 중 0과목 적음 · 수능 D-346<button class="link" id="week-now" data-act="week-now">이번 주로</button></p>
@@ -498,7 +498,7 @@ main { flex: 1; padding: 0 16px calc(40px + var(--safe-b)); }
       <div class="wk-save" id="week-save"></div>
 
       <p class="foot">
-        1주차 2026-12-07(월) ~ 12-13(일) · 50주차 2027-11-15 ~ 11-21 (2028 수능 2027-11-18 목) · <a href="../">학습 허브</a> · <a href="../outline/">목차 학습</a>
+        0주차 2026-12-01(화) ~ 12-06(일) · 1주차 2026-12-07(월) ~ 12-13(일) · 50주차 2027-11-15 ~ 11-21 (2028 수능 2027-11-18 목) · <a href="../">학습 허브</a> · <a href="../outline/">목차 학습</a>
       </p>
     </section>
 
@@ -608,7 +608,8 @@ const SYNC_KEY_PREFIX = 'gkc-planner-vault:';   // 학습노트('gkc-study-vault
 const PBKDF2_ITERS = 150000;
 const DAY = 86400000;
 const SUBJECTS = ['국어', '수학', '영어', '통합사회', '통합과학', '기타'];
-/* 주차별 계획 — 1주차 2026-12-07(월)부터 50주차 2027-11-15~21(2028 수능 11-18 목) */
+/* 주차별 계획 — 0주차 2026-12-01(화)~12-06(일), 1주차 2026-12-07(월)부터 50주차 2027-11-15~21(2028 수능 11-18 목) */
+const WEEK0_KEY = '2026-12-01';
 const WEEK1_KEY = '2026-12-07';
 const WEEKS_TOTAL = 50;
 const WEEK_SUBJECTS = ['국어', '수학', '영어', '통합사회', '통합과학', '한국사', '기타'];
@@ -685,7 +686,7 @@ function blankState() {
     updatedAt: 0,
     tasks: [],
     sessions: [],
-    /* 주차별 계획 — { '1': { '국어': '…', '수학': '…' } } (1~50주차) */
+    /* 주차별 계획 — { '0': { '국어': '…' }, '1': { … } } (0~50주차) */
     weeks: {},
     timer: null,
     /* 화면에서는 더 쓰지 않지만, 옛 기록을 지우지 않도록 그대로 들고 다닌다. */
@@ -704,7 +705,7 @@ function normalize(raw) {
     const wk = {};
     Object.keys(raw.weeks).forEach(k => {
       const n = parseInt(k, 10);
-      if (!(n >= 1 && n <= WEEKS_TOTAL)) return;
+      if (!(n >= 0 && n <= WEEKS_TOTAL)) return;
       const from = raw.weeks[k];
       if (!from || typeof from !== 'object') return;
       const one = {};
@@ -871,17 +872,18 @@ function delTask(id) {
 }
 
 /* ============================================================
-   3-b. 주차별 계획 (1~50주차)
+   3-b. 주차별 계획 (0~50주차)
    ============================================================ */
-/* 지금 열어 둔 주차 (1~50). 오늘이 1주차 전이면 1주차, 범위 안이면 그 주. */
-let weekNo = 1;
+/* 지금 열어 둔 주차 (0~50). 오늘이 0주차 전이면 0주차, 범위 안이면 그 주. */
+let weekNo = 0;
 /* 지금 화면(DOM)에 그려 둔 주차 — 같은 주면 글자를 다시 그리지 않아 입력 중 커서가 튀지 않는다. */
 let renderedWeek = 0;
 let planSaveTimer = null;
 
-function clampWeek(n) { n = Math.round(Number(n) || 1); return Math.min(WEEKS_TOTAL, Math.max(1, n)); }
-function weekStartKey(n) { return shiftKey(WEEK1_KEY, (clampWeek(n) - 1) * 7); }
-function weekEndKey(n) { return shiftKey(weekStartKey(n), 6); }
+function clampWeek(n) { const v = Math.round(Number(n)); return Math.min(WEEKS_TOTAL, Math.max(0, isFinite(v) ? v : 0)); }
+/* 0주차는 1주차 바로 앞 주(12.01~12.06)라 1주차 앵커에서 따로 계산한다. */
+function weekStartKey(n) { n = clampWeek(n); return n === 0 ? WEEK0_KEY : shiftKey(WEEK1_KEY, (n - 1) * 7); }
+function weekEndKey(n) { n = clampWeek(n); return n === 0 ? shiftKey(WEEK1_KEY, -1) : shiftKey(weekStartKey(n), 6); }
 function weekRangeShort(n) { return fmtDot(parseKey(weekStartKey(n))) + ' ~ ' + fmtDot(parseKey(weekEndKey(n))); }
 function weekNumberOf(key) { return Math.floor((startOfDay(parseKey(key)) - startOfDay(parseKey(WEEK1_KEY))) / DAY / 7) + 1; }
 function thisWeekNo() { return clampWeek(weekNumberOf(todayKey())); }
@@ -906,6 +908,11 @@ function setWeekPlan(n, subject, text) {
   if (text) S.weeks[k][subject] = text; else delete S.weeks[k][subject];
   if (!Object.keys(S.weeks[k]).length) delete S.weeks[k];
 }
+/* textarea의 data-week를 0주차까지 정확히 읽는다 — Number('0') || weekNo 로는 0주차 입력이 지금 주차로 새어 들어간다. */
+function planWeekNo(ta) {
+  const n = Number(ta && ta.dataset ? ta.dataset.week : NaN);
+  return isFinite(n) ? clampWeek(n) : weekNo;
+}
 function autoGrow(ta) {
   if (!ta) return;
   ta.style.height = 'auto';
@@ -913,9 +920,9 @@ function autoGrow(ta) {
 }
 function buildWeekSelect() {
   const sel = $('#week-select');
-  if (!sel || sel.options.length === WEEKS_TOTAL) return;
+  if (!sel || sel.options.length === WEEKS_TOTAL + 1) return;
   let html = '';
-  for (let n = 1; n <= WEEKS_TOTAL; n++) {
+  for (let n = 0; n <= WEEKS_TOTAL; n++) {
     html += '<option value="' + n + '">' + n + '주차 (' + weekRangeShort(n) + ')' +
       (n === WEEKS_TOTAL ? ' · 수능 주' : '') + '</option>';
   }
@@ -962,7 +969,7 @@ function renderWeek(force) {
   }
   const prev = $('[data-act="week-prev"]');
   const next = $('[data-act="week-next"]');
-  if (prev) prev.disabled = weekNo <= 1;
+  if (prev) prev.disabled = weekNo <= 0;
   if (next) next.disabled = weekNo >= WEEKS_TOTAL;
   if (force || renderedWeek !== weekNo || !wrap.childElementCount) {
     buildWeekPlans(weekNo);
@@ -1047,7 +1054,7 @@ function drawWeekPlan(m) {
   /* -------- 머리 -------- */
   let y = PAD;
   g.fillStyle = INK4; g.font = '600 19px ' + PLAN_MONO;
-  g.fillText('50-WEEK PLAN', PAD, y + 14);
+  g.fillText('51-WEEK PLAN', PAD, y + 14);
   g.textAlign = 'right'; g.fillStyle = INK3; g.font = '500 20px ' + PLAN_MONO;
   g.fillText(ddayText(), right, y + 14);
   g.textAlign = 'left';
@@ -2061,7 +2068,7 @@ function initEvents() {
       const ta = e.target.closest('.wk-plan-ta');
       if (!ta) return;
       autoGrow(ta);
-      setWeekPlan(Number(ta.dataset.week) || weekNo, ta.dataset.subject, ta.value);
+      setWeekPlan(planWeekNo(ta), ta.dataset.subject, ta.value);
       const st = $('#week-save');
       if (st) st.textContent = '저장 중…';
       clearTimeout(planSaveTimer);
@@ -2071,7 +2078,7 @@ function initEvents() {
       const ta = e.target.closest('.wk-plan-ta');
       if (!ta) return;
       clearTimeout(planSaveTimer);
-      setWeekPlan(Number(ta.dataset.week) || weekNo, ta.dataset.subject, ta.value);
+      setWeekPlan(planWeekNo(ta), ta.dataset.subject, ta.value);
       save();
       markPlanSaved();
     });
@@ -2145,7 +2152,7 @@ function initPWA() {
 }
 
 function init() {
-  weekNo = thisWeekNo();          // 1주차 전이면 1주차, 1~50주차 안이면 그 주가 기본으로 열린다
+  weekNo = thisWeekNo();          // 0주차 전이면 0주차, 0~50주차 안이면 그 주가 기본으로 열린다
   initEvents();
   const sel = $('#today-add-subject');
   if (sel) sel.innerHTML = SUBJECTS.map(s => '<option value="' + s + '">' + s + '</option>').join('');
