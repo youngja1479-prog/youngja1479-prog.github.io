@@ -312,6 +312,7 @@ main { flex: 1; padding: 0 16px calc(40px + var(--safe-b)); }
 .wk-dow { font-size: 13px; font-weight: 650; letter-spacing: -.01em; }
 .wk-date { font: 500 11px/1 var(--mono); color: var(--text3); letter-spacing: .01em; }
 .wk-now-tag { font: 700 9px/1 var(--font); letter-spacing: .04em; color: #fff; background: var(--text); border-radius: 3px; padding: 3px 4px; }
+.wk-exam-tag { font: 600 9.5px/1 var(--mono); letter-spacing: .02em; color: var(--text2); border: 1px solid var(--border2); border-radius: 3px; padding: 3px 5px; white-space: nowrap; font-variant-numeric: tabular-nums; }
 .wk-min { margin-left: auto; font: 500 10.5px/1 var(--mono); color: var(--text4); font-variant-numeric: tabular-nums; }
 .wk-count { font: 600 11px/1 var(--mono); color: var(--text2); font-variant-numeric: tabular-nums; }
 .wk-day.today .wk-count { color: var(--text); }
@@ -483,6 +484,7 @@ main { flex: 1; padding: 0 16px calc(40px + var(--safe-b)); }
           <h2 id="week-no">0주차</h2>
           <span class="card-sub" id="week-range">12.01 ~ 12.06</span>
           <span class="wk-now-tag" id="week-label" hidden>이번 주</span>
+          <span class="wk-exam-tag" id="week-exam" hidden></span>
         </div>
         <p id="week-summary">7과목 중 0과목 적음 · 수능 D-346<button class="link" id="week-now" data-act="week-now">이번 주로</button></p>
         <div class="week-tools">
@@ -498,7 +500,8 @@ main { flex: 1; padding: 0 16px calc(40px + var(--safe-b)); }
       <div class="wk-save" id="week-save"></div>
 
       <p class="foot">
-        0주차 2026-12-01(화) ~ 12-06(일) · 1주차 2026-12-07(월) ~ 12-13(일) · 50주차 2027-11-15 ~ 11-21 (2028 수능 2027-11-18 목) · <a href="../">학습 허브</a> · <a href="../outline/">목차 학습</a>
+        0주차 2026-12-01(화) ~ 12-06(일) · 1주차 2026-12-07(월) ~ 12-13(일) · 50주차 2027-11-15 ~ 11-21 · <a href="../">학습 허브</a> · <a href="../outline/">목차 학습</a><br>
+        시험 주 — 16주차 3월 학평 (2027-03-24 수) · 26주차 6모 (2027-06-03 목) · 38주차 8모 (2027-08-25 수) · 50주차 수능 (2027-11-18 목)
       </p>
     </section>
 
@@ -614,6 +617,13 @@ const WEEK1_KEY = '2026-12-07';
 const WEEKS_TOTAL = 50;
 const WEEK_SUBJECTS = ['국어', '수학', '영어', '통합사회', '통합과학', '한국사', '기타'];
 const CSAT_KEY = '2027-11-18';
+/* 시험이 있는 주차 — 1주차 2026-12-07(월) 기준. 16주차 3월 학평 · 26주차 6모 · 38주차 8모 · 50주차 수능 */
+const EXAM_WEEKS = {
+  16: { name: '3월 학평', key: '2027-03-24' },
+  26: { name: '6모', key: '2027-06-03' },
+  38: { name: '8모', key: '2027-08-25' },
+  50: { name: '수능', key: CSAT_KEY }
+};
 /* 수능 실전 집중 시간(분). 과목을 고르면 그 과목 실전 시간 버튼이 타이머 방식 줄에 함께 뜬다. */
 const REAL_MINUTES = { '국어': 80, '수학': 100, '영어': 70, '통합사회': 40, '통합과학': 40 };
 const BASE_MODES = ['stopwatch', 'focus25', 'focus50'];
@@ -885,6 +895,12 @@ function clampWeek(n) { const v = Math.round(Number(n)); return Math.min(WEEKS_T
 function weekStartKey(n) { n = clampWeek(n); return n === 0 ? WEEK0_KEY : shiftKey(WEEK1_KEY, (n - 1) * 7); }
 function weekEndKey(n) { n = clampWeek(n); return n === 0 ? shiftKey(WEEK1_KEY, -1) : shiftKey(weekStartKey(n), 6); }
 function weekRangeShort(n) { return fmtDot(parseKey(weekStartKey(n))) + ' ~ ' + fmtDot(parseKey(weekEndKey(n))); }
+/* 그 주차에 시험이 있으면 { name, key }, 없으면 null */
+function examOf(n) { return EXAM_WEEKS[clampWeek(n)] || null; }
+/* '03.24 수' — 드롭다운·태그·PDF에 같이 쓰는 짧은 날짜 */
+function examDateText(ex) { const ts = parseKey(ex.key); return fmtDot(ts) + ' ' + weekdayName(ts); }
+/* '3월 학평 (03.24 수)' */
+function examTagText(n) { const ex = examOf(n); return ex ? ex.name + ' (' + examDateText(ex) + ')' : ''; }
 function weekNumberOf(key) { return Math.floor((startOfDay(parseKey(key)) - startOfDay(parseKey(WEEK1_KEY))) / DAY / 7) + 1; }
 function thisWeekNo() { return clampWeek(weekNumberOf(todayKey())); }
 function daysToCsat() { return Math.round((startOfDay(parseKey(CSAT_KEY)) - startOfDay(Date.now())) / DAY); }
@@ -924,7 +940,7 @@ function buildWeekSelect() {
   let html = '';
   for (let n = 0; n <= WEEKS_TOTAL; n++) {
     html += '<option value="' + n + '">' + n + '주차 (' + weekRangeShort(n) + ')' +
-      (n === WEEKS_TOTAL ? ' · 수능 주' : '') + '</option>';
+      (examOf(n) ? ' · ' + examTagText(n) : '') + '</option>';
   }
   sel.innerHTML = html;
 }
@@ -956,9 +972,14 @@ function renderWeek(force) {
   const label = $('#week-label');
   if (label) {
     const isNow = weekNo === thisWeekNo();
-    const isCsat = weekNo === WEEKS_TOTAL;
-    label.hidden = !isNow && !isCsat;
-    label.textContent = isNow ? '이번 주' : (isCsat ? '수능 주' : '');
+    label.hidden = !isNow;
+    label.textContent = isNow ? '이번 주' : '';
+  }
+  const examTag = $('#week-exam');
+  if (examTag) {
+    const ex = examOf(weekNo);
+    examTag.hidden = !ex;
+    examTag.textContent = ex ? examTagText(weekNo) : '';
   }
   const summary = $('#week-summary');
   if (summary) {
@@ -1021,7 +1042,8 @@ function weekPlanModel(n) {
   return {
     no: no,
     range: weekRangeShort(no),
-    label: no === thisWeekNo() ? '이번 주' : (no === WEEKS_TOTAL ? '수능 주' : ''),
+    label: no === thisWeekNo() ? '이번 주' : '',
+    exam: examTagText(no),
     dday: daysToCsat(),
     plans: WEEK_SUBJECTS.map(s => ({ subject: s, text: p[s] }))
   };
@@ -1063,7 +1085,7 @@ function drawWeekPlan(m) {
   g.fillText(m.no + '주차 계획', PAD, y + 44);
   y += 64;
   g.fillStyle = INK2; g.font = '500 26px ' + PLAN_FAM;
-  const rangeLine = m.range + (m.label ? '  ·  ' + m.label : '');
+  const rangeLine = m.range + (m.label ? '  ·  ' + m.label : '') + (m.exam ? '  ·  ' + m.exam : '');
   g.fillText(rangeLine, PAD, y + 26);
   y += 34;
   g.fillStyle = INK; g.fillRect(PAD, y, maxW, 2);
