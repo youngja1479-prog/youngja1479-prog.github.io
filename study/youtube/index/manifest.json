@@ -1,5 +1,5 @@
 {
-  "updatedAt": "2026-12-05T23:46:45Z",
+  "updatedAt": "2026-12-06T05:33:09Z",
   "channels": [
     {
       "id": "UC-JSzYAYzGI19jPtanJ3mEQ",
@@ -11,7 +11,7 @@
       "id": "UChvD-OcXLp7em-mu4LpWw_A",
       "name": "신영균 국어",
       "file": "UChvD-OcXLp7em-mu4LpWw_A.json",
-      "count": 1772
+      "count": 1773
     },
     {
       "id": "UCwpzqlsnZOOswsRE0xSKhpw",
@@ -62,5 +62,5 @@
       "count": 2302
     }
   ],
-  "total": 30807
+  "total": 30808
 }
