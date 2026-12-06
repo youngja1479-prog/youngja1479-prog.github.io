@@ -339,6 +339,17 @@ main { flex: 1; padding: 0 16px calc(40px + var(--safe-b)); }
 .wk-c + .wk-c { border-left: 1px solid var(--border); }
 .wk-c.on { background: var(--text); color: #fff; }
 
+/* ===== 주간 모드 전환 (과목별 · 요일별) ===== */
+.week-top-r { display: flex; align-items: center; gap: 7px; flex-wrap: wrap; justify-content: flex-end; }
+.week-top .kicker { flex-shrink: 1; min-width: 0; }
+.wk-mode .seg-b { height: 28px; padding: 0 11px; font-size: 11.5px; letter-spacing: -.01em; }
+.wk-mode .seg-b:focus-visible { outline: 2px solid var(--text); outline-offset: -2px; }
+.week-plans[hidden], .week-grid[hidden], .wk-day-note[hidden] { display: none !important; }
+.wk-day-note { font-size: 11.5px; color: var(--text4); line-height: 1.6; margin: 0 0 10px; word-break: keep-all; }
+.wk-day-note b { color: var(--text2); font-weight: 650; }
+.wk-task .del { width: 24px; height: 24px; font-size: 15px; margin-top: -1px; }
+@media (max-width: 400px) { .week-top .kicker { letter-spacing: .13em; } }
+
 /* ===== 주차별 계획 (0~50주차) ===== */
 .week-tools .wk-nav { flex-shrink: 0; }
 .wk-sel { flex: 1 1 130px; min-width: 0; height: 34px; padding: 0 6px; font-size: 12.5px; }
@@ -478,7 +489,13 @@ main { flex: 1; padding: 0 16px calc(40px + var(--safe-b)); }
       <div class="week-head">
         <div class="week-top">
           <div class="kicker">51-WEEK PLAN</div>
-          <button class="btn sm" id="week-pdf" data-act="week-pdf">PDF 저장</button>
+          <div class="week-top-r">
+            <div class="seg wk-mode" id="week-mode" role="group" aria-label="주간 보기 방식">
+              <button class="seg-b on" data-week-mode="subject" aria-pressed="true">과목별</button>
+              <button class="seg-b" data-week-mode="day" aria-pressed="false">요일별</button>
+            </div>
+            <button class="btn sm" id="week-pdf" data-act="week-pdf">PDF 저장</button>
+          </div>
         </div>
         <div class="week-title">
           <h2 id="week-no">0주차</h2>
@@ -496,7 +513,9 @@ main { flex: 1; padding: 0 16px calc(40px + var(--safe-b)); }
         </div>
       </div>
 
+      <p class="wk-day-note" id="week-day-note" hidden>요일 카드의 <b>메인</b>은 그날 할 일, <b>루틴</b>은 매일 반복되는 항목입니다. 여기서 넣은 오늘 할 일은 <b>오늘</b> 탭에도 그대로 나와요.</p>
       <div class="week-plans" id="week-plans"></div>
+      <div class="week-grid" id="week-grid" hidden></div>
       <div class="wk-save" id="week-save"></div>
 
       <p class="foot">
@@ -907,6 +926,130 @@ function daysToCsat() { return Math.round((startOfDay(parseKey(CSAT_KEY)) - star
 function ddayText() { const d = daysToCsat(); return d >= 0 ? '수능 D-' + d : '수능 D+' + (-d); }
 function weekTitleText(n) { return n + '주차'; }
 
+/* 주간 보기 방식 — 과목별(기본) · 요일별. 마지막 선택은 이 기기에 기억한다. */
+const WEEK_MODE_KEY = 'gkc-planner-week-mode';
+let weekMode = (function () {
+  try { return localStorage.getItem(WEEK_MODE_KEY) === 'day' ? 'day' : 'subject'; } catch (e) { return 'subject'; }
+})();
+/* 요일 카드에서 다음 추가를 메인으로 할지 루틴으로 할지 — 날짜별로 기억한다. */
+const wkTrack = {};
+
+function setWeekMode(mode, quiet) {
+  const next = mode === 'day' ? 'day' : 'subject';
+  if (!quiet && next === weekMode) return;
+  /* 과목별에서 적던 계획이 디바운스 대기 중이면 먼저 확정한다. */
+  clearTimeout(planSaveTimer);
+  save({ sync: false });
+  weekMode = next;
+  try { localStorage.setItem(WEEK_MODE_KEY, weekMode); } catch (e) {}
+  paintWeekModeUI();
+  renderWeek(true);
+}
+function paintWeekModeUI() {
+  $$('#week-mode .seg-b').forEach(b => {
+    const on = b.dataset.weekMode === weekMode;
+    b.classList.toggle('on', on);
+    b.setAttribute('aria-pressed', on ? 'true' : 'false');
+  });
+}
+
+/* 그 주차의 날짜들 — 0주차는 화요일(12.01)부터 일요일(12.06)까지 6일. */
+function weekDayKeys(n) {
+  const end = weekEndKey(n), out = [];
+  let k = weekStartKey(n);
+  while (k <= end && out.length < 7) { out.push(k); k = shiftKey(k, 1); }
+  return out;
+}
+/* 하루치 — 그날 메인 할 일 + 매일 반복되는 루틴 */
+function dayStat(key) {
+  const mains = mainItemsOn(key);
+  const routines = tasksOf('routine');
+  const done = mains.filter(t => t.done).length + routines.filter(t => routineDoneOn(t, key)).length;
+  return { mains: mains, routines: routines, total: mains.length + routines.length, done: done };
+}
+function msOnDay(key) {
+  const a = parseKey(key), b = a + DAY;
+  let ms = 0;
+  S.sessions.forEach(x => { const s = Math.max(a, x.start), e = Math.min(b, x.end); if (e > s) ms += e - s; });
+  return ms;
+}
+function fmtMinTiny(ms) {
+  const m = Math.round(ms / 60000);
+  if (m <= 0) return '';
+  return m < 60 ? m + '분' : Math.floor(m / 60) + 'h' + (m % 60 ? pad2(m % 60) : '');
+}
+function weekDayStat(n) {
+  const days = weekDayKeys(n);
+  let total = 0, done = 0, ms = 0;
+  days.forEach(k => { const st = dayStat(k); total += st.total; done += st.done; ms += msOnDay(k); });
+  return { days: days, total: total, done: done, ms: ms };
+}
+function wkDayRow(t, key, isRoutine) {
+  const done = isRoutine ? routineDoneOn(t, key) : !!t.done;
+  return '<li class="wk-task' + (done ? ' done' : '') + '">' +
+    '<button class="tick' + (done ? ' on' : '') + '" data-act="wk-toggle" data-id="' + t.id + '" data-date="' + key + '" aria-pressed="' + done + '" aria-label="' + esc(t.title) + ' ' + (done ? '완료 취소' : '완료') + '">✓</button>' +
+    '<span class="t">' + esc(t.title) + '</span>' +
+    '<span class="s">' + (isRoutine ? '루틴' : esc(t.subject)) + '</span>' +
+    '<button class="del" data-act="wk-del" data-id="' + t.id + '" aria-label="' + esc(t.title) + ' 삭제">×</button>' +
+    '</li>';
+}
+function buildWeekGrid(n) {
+  const grid = $('#week-grid');
+  if (!grid) return;
+  const days = weekDayKeys(n);
+  const today = todayKey();
+  grid.innerHTML = days.map(key => {
+    const st = dayStat(key);
+    const dayPct = st.total ? Math.round(st.done / st.total * 100) : 0;
+    const isToday = key === today;
+    const dow = WD[new Date(parseKey(key)).getDay()];
+    const rows = st.mains.map(t => wkDayRow(t, key, false)).concat(st.routines.map(t => wkDayRow(t, key, true)));
+    const trk = wkTrack[key] === 'routine' ? 'routine' : 'main';
+    const dayLabel = fmtDot(parseKey(key)) + ' ' + dow + '요일';
+    return '<section class="wk-day' + (isToday ? ' today' : '') + '" data-date="' + key + '">' +
+      '<div class="wk-day-h">' +
+        '<span class="wk-dow">' + dow + '</span>' +
+        '<span class="wk-date">' + fmtDate(parseKey(key)) + '</span>' +
+        (isToday ? '<span class="wk-now-tag">오늘</span>' : '') +
+        '<span class="wk-min">' + fmtMinTiny(msOnDay(key)) + '</span>' +
+        '<span class="wk-count">' + st.done + '/' + st.total + '</span>' +
+      '</div>' +
+      '<div class="wk-bar"><i style="width:' + dayPct + '%"></i></div>' +
+      '<ul class="wk-list">' + (rows.length ? rows.join('') : '<li class="wk-empty">비어 있음 · 아래에서 추가</li>') + '</ul>' +
+      '<form class="wk-add" data-date="' + key + '" data-track="' + trk + '" autocomplete="off">' +
+        '<div class="wk-add-l">' +
+          '<input class="input" placeholder="' + esc(dayLabel) + ' 할 일" maxlength="60" aria-label="' + esc(dayLabel) + ' 할 일">' +
+          '<button class="btn primary" type="submit" aria-label="추가">+</button>' +
+        '</div>' +
+        '<div class="wk-add-l wk-add-opts">' +
+          '<span class="wk-choose" role="group" aria-label="구분">' +
+            '<button type="button" class="wk-c' + (trk === 'main' ? ' on' : '') + '" data-track="main" aria-pressed="' + (trk === 'main') + '">메인</button>' +
+            '<button type="button" class="wk-c' + (trk === 'routine' ? ' on' : '') + '" data-track="routine" aria-pressed="' + (trk === 'routine') + '">루틴</button>' +
+          '</span>' +
+          '<select class="input sel" aria-label="' + esc(dayLabel) + ' 과목">' +
+            SUBJECTS.map(s => '<option value="' + esc(s) + '">' + esc(s) + '</option>').join('') +
+          '</select>' +
+        '</div>' +
+      '</form>' +
+    '</section>';
+  }).join('');
+}
+/* 헤더 요약 — 보기 방식에 따라 다르게 적는다. */
+function weekSummaryHtml() {
+  const nowBtn = '<button class="link" id="week-now" data-act="week-now">이번 주로</button>';
+  if (weekMode === 'day') {
+    const st = weekDayStat(weekNo);
+    return '할 일 <b>' + st.done + '/' + st.total + '</b> · 순공 ' + fmtMin(st.ms) + ' · ' + ddayText() + nowBtn;
+  }
+  return '7과목 중 <b>' + weekPlanCount(weekNo) + '</b>과목 적음 · ' + ddayText() + nowBtn;
+}
+function paintWeekSummary() {
+  const summary = $('#week-summary');
+  if (summary) summary.innerHTML = weekSummaryHtml();
+  const nowBtn = $('#week-now');
+  if (nowBtn) nowBtn.disabled = weekNo === thisWeekNo();
+}
+
 function weekPlanOf(n) {
   const w = (S.weeks && S.weeks[String(n)]) || {};
   const out = {};
@@ -982,16 +1125,28 @@ function renderWeek(force) {
     examTag.textContent = ex ? examTagText(weekNo) : '';
   }
   const summary = $('#week-summary');
-  if (summary) {
-    summary.innerHTML = '7과목 중 <b>' + weekPlanCount(weekNo) + '</b>과목 적음 · ' + ddayText() +
-      '<button class="link" id="week-now" data-act="week-now">이번 주로</button>';
-    const nowBtn = $('#week-now');
-    if (nowBtn) nowBtn.disabled = weekNo === thisWeekNo();
-  }
+  if (summary) summary.innerHTML = weekSummaryHtml();
+  const nowBtn = $('#week-now');
+  if (nowBtn) nowBtn.disabled = weekNo === thisWeekNo();
   const prev = $('[data-act="week-prev"]');
   const next = $('[data-act="week-next"]');
   if (prev) prev.disabled = weekNo <= 0;
   if (next) next.disabled = weekNo >= WEEKS_TOTAL;
+  /* 보기 방식에 따라 보이는 판만 바꾸고, 가린 판은 다시 그리지 않는다. */
+  const dayMode = weekMode === 'day';
+  paintWeekModeUI();
+  const grid = $('#week-grid');
+  const note = $('#week-day-note');
+  const saveRow = $('#week-save');
+  wrap.hidden = dayMode;
+  if (grid) grid.hidden = !dayMode;
+  if (note) note.hidden = !dayMode;
+  if (saveRow) saveRow.hidden = dayMode;
+  if (dayMode) {
+    /* 할 일을 체크·추가·삭제하면 카드가 바로 바뀌어야 해서 요일 모드는 매번 다시 그린다. */
+    if (grid) buildWeekGrid(weekNo);
+    return;
+  }
   if (force || renderedWeek !== weekNo || !wrap.childElementCount) {
     buildWeekPlans(weekNo);
     const st = $('#week-save');
@@ -1016,13 +1171,7 @@ function gotoWeek(n, quiet) {
 function markPlanSaved() {
   const st = $('#week-save');
   if (st) st.textContent = '자동 저장 · ' + fmtHM(Date.now());
-  const summary = $('#week-summary');
-  if (summary) {
-    summary.innerHTML = '7과목 중 <b>' + weekPlanCount(weekNo) + '</b>과목 적음 · ' + ddayText() +
-      '<button class="link" id="week-now" data-act="week-now">이번 주로</button>';
-    const nowBtn = $('#week-now');
-    if (nowBtn) nowBtn.disabled = weekNo === thisWeekNo();
-  }
+  paintWeekSummary();
 }
 
 /* ============================================================
@@ -1150,25 +1299,205 @@ function drawWeekPlan(m) {
   g.textAlign = 'left';
   return cv;
 }
+/* ============================================================
+   3-d. 주간 PDF — 요일별
+   ============================================================ */
+/* 요일 카드 보기(월~일)를 A4 한 장에 그린다. 과목별과 같은 방식(캔버스 → JPEG → PDF)이다. */
+function roundRect(g, x, y, w, h, r) {
+  g.beginPath();
+  g.moveTo(x + r, y);
+  g.lineTo(x + w - r, y); g.arcTo(x + w, y, x + w, y + r, r);
+  g.lineTo(x + w, y + h - r); g.arcTo(x + w, y + h, x + w - r, y + h, r);
+  g.lineTo(x + r, y + h); g.arcTo(x, y + h, x, y + h - r, r);
+  g.lineTo(x, y + r); g.arcTo(x, y, x + r, y, r);
+  g.closePath();
+}
+function fitText(g, text, maxW) {
+  let s = String(text == null ? '' : text);
+  if (g.measureText(s).width <= maxW) return s;
+  while (s.length > 1 && g.measureText(s + '…').width > maxW) s = s.slice(0, -1);
+  return s + '…';
+}
+function weekDaysModel(n) {
+  const no = clampWeek(n == null ? weekNo : n);
+  const today = todayKey();
+  const days = weekDayKeys(no).map(k => {
+    const st = dayStat(k);
+    const items = st.mains.map(t => ({ title: t.title, subject: t.subject, done: !!t.done, routine: false }))
+      .concat(st.routines.map(t => ({ title: t.title, subject: t.subject, done: routineDoneOn(t, k), routine: true })));
+    return {
+      key: k, dow: WD[new Date(parseKey(k)).getDay()], date: fmtDate(parseKey(k)),
+      isToday: k === today, done: st.done, total: st.total, ms: msOnDay(k), items: items
+    };
+  });
+  let total = 0, done = 0, ms = 0;
+  days.forEach(d => { total += d.total; done += d.done; ms += d.ms; });
+  const label = no === thisWeekNo() ? '이번 주' : '';
+  const exam = examTagText(no);
+  return {
+    no: no, days: days, total: total, done: done, ms: ms,
+    pct: total ? Math.round(done / total * 100) : 0,
+    range: weekRangeShort(no), label: label, exam: exam
+  };
+}
+function drawWeekPlanDays(m) {
+  const W = WEEK_PDF.w, H = WEEK_PDF.h, PAD = WEEK_PDF.pad;
+  const cv = document.createElement('canvas');
+  cv.width = W; cv.height = H;
+  const g = cv.getContext('2d');
+  const INK = '#18181b', INK2 = '#52525b', INK3 = '#71717a', INK4 = '#a1a1aa', HAIR = '#e4e4e7';
+  g.fillStyle = '#ffffff'; g.fillRect(0, 0, W, H);
+  g.textBaseline = 'alphabetic';
+  g.textAlign = 'left';
+  const right = W - PAD, maxW = W - PAD * 2;
+
+  /* -------- 머리 -------- */
+  let y = PAD;
+  g.fillStyle = INK4; g.font = '600 19px ' + PLAN_MONO;
+  g.fillText('51-WEEK PLAN · 요일별', PAD, y + 14);
+  g.textAlign = 'right'; g.fillStyle = INK3; g.font = '500 20px ' + PLAN_MONO;
+  g.fillText(ddayText(), right, y + 14);
+  g.textAlign = 'left';
+  y += 42;
+  g.fillStyle = INK; g.font = '700 48px ' + PLAN_FAM;
+  g.fillText(m.no + '주차 · 요일별', PAD, y + 44);
+  y += 64;
+  g.fillStyle = INK2; g.font = '500 26px ' + PLAN_FAM;
+  const rangeLine = m.range + (m.label ? '  ·  ' + m.label : '') + (m.exam ? '  ·  ' + m.exam : '');
+  g.fillText(rangeLine, PAD, y + 26);
+  g.textAlign = 'right'; g.fillStyle = INK; g.font = '700 26px ' + PLAN_FAM;
+  g.fillText('할 일 ' + m.done + '/' + m.total + ' · ' + m.pct + '%', right, y + 26);
+  g.textAlign = 'left';
+  y += 34;
+  g.fillStyle = INK; g.fillRect(PAD, y, maxW, 2);
+  y += 26;
+
+  /* -------- 요일 줄 (넘치면 글자를 줄이고, 그래도 많으면 ‘외 n개’) -------- */
+  const bottom = H - PAD - 40;
+  const avail = bottom - y;
+  const need = (s) => {
+    const l = Math.round(32 * s), h = Math.round(48 * s);
+    let t = 0;
+    m.days.forEach(d => { t += h + Math.max(1, d.items.length) * l + 14; });
+    return t;
+  };
+  let sc = 1;
+  while (sc > 0.58 && need(sc) > avail) sc = Math.round((sc - 0.04) * 100) / 100;
+  // 자리가 남으면 글자를 조금 키워 한 장을 알차게 쓴다.
+  while (sc < 1.2) {
+    const nx = Math.min(1.2, Math.round((sc + 0.04) * 100) / 100);
+    if (nx <= sc || need(nx) > avail) break;
+    sc = nx;
+  }
+  weekPdfScale = sc;
+  const lh = Math.round(32 * sc), hh = Math.round(48 * sc);
+  const fs = Math.round(25 * sc), dowFs = Math.round(27 * sc), metaFs = Math.round(20 * sc);
+  const gapY = 14 + Math.max(0, Math.min(120, Math.round((avail - need(sc)) / Math.max(1, m.days.length))));
+
+  m.days.forEach((d, di) => {
+    if (y + hh > bottom) return;
+    if (di) { g.fillStyle = HAIR; g.fillRect(PAD, y - 10, maxW, 1); }
+    g.fillStyle = INK; g.font = '700 ' + dowFs + 'px ' + PLAN_FAM;
+    g.fillText(d.dow, PAD, y + Math.round(hh * 0.52));
+    let x = PAD + g.measureText(d.dow).width + 12;
+    g.fillStyle = INK3; g.font = '500 ' + metaFs + 'px ' + PLAN_MONO;
+    g.fillText(d.date, x, y + Math.round(hh * 0.52));
+    x += g.measureText(d.date).width + 12;
+    if (d.isToday) {
+      g.font = '700 ' + Math.round(15 * sc) + 'px ' + PLAN_FAM;
+      const tw = g.measureText('오늘').width + Math.round(16 * sc);
+      g.fillStyle = INK;
+      roundRect(g, x, y + Math.round(hh * 0.52) - Math.round(19 * sc), tw, Math.round(24 * sc), 5);
+      g.fill();
+      g.fillStyle = '#ffffff'; g.textAlign = 'center';
+      g.fillText('오늘', x + tw / 2, y + Math.round(hh * 0.52) - Math.round(2 * sc));
+      g.textAlign = 'left';
+    }
+    g.textAlign = 'right'; g.fillStyle = INK2; g.font = '600 ' + metaFs + 'px ' + PLAN_MONO;
+    g.fillText(d.done + '/' + d.total, right, y + Math.round(hh * 0.52));
+    const tiny = fmtMinTiny(d.ms);
+    if (tiny) {
+      g.fillStyle = INK4; g.font = '500 ' + Math.round(17 * sc) + 'px ' + PLAN_MONO;
+      g.fillText(tiny, right - Math.round(64 * sc), y + Math.round(hh * 0.52));
+    }
+    g.textAlign = 'left';
+
+    const maxRows = Math.max(1, Math.floor((bottom - (y + hh) - gapY) / lh));
+    const clip = d.items.length > maxRows;
+    const rows = clip ? Math.max(1, maxRows - 1) : d.items.length;
+    d.items.slice(0, rows).forEach((it, j) => {
+      const ly = y + hh + j * lh;
+      const bs = Math.round(19 * sc), bx = PAD + 2, by = ly + Math.round((lh - bs) / 2) - 2;
+      roundRect(g, bx, by, bs, bs, Math.max(3, Math.round(5 * sc)));
+      if (it.done) {
+        g.fillStyle = INK; g.fill();
+        g.strokeStyle = '#ffffff'; g.lineWidth = Math.max(1.8, 2.4 * sc); g.lineJoin = 'round';
+        g.beginPath();
+        g.moveTo(bx + bs * 0.24, by + bs * 0.52);
+        g.lineTo(bx + bs * 0.44, by + bs * 0.72);
+        g.lineTo(bx + bs * 0.77, by + bs * 0.31);
+        g.stroke();
+      } else {
+        g.strokeStyle = '#c9c9cf'; g.lineWidth = Math.max(1.4, 1.8 * sc); g.stroke();
+      }
+      const tx = bx + bs + Math.round(12 * sc);
+      const baseY = ly + Math.round(lh * 0.5 + fs * 0.36);
+      g.font = '600 ' + Math.round(17 * sc) + 'px ' + PLAN_FAM;
+      const tag = it.routine ? '루틴' : String(it.subject || '');
+      const tagW = g.measureText(tag).width + Math.round(16 * sc);
+      g.fillStyle = it.done ? INK4 : INK; g.font = (it.done ? '400 ' : '500 ') + fs + 'px ' + PLAN_FAM;
+      const title = fitText(g, it.title, maxW - (tx - PAD) - tagW - 16);
+      g.fillText(title, tx, baseY);
+      if (it.done) {
+        const tw = g.measureText(title).width;
+        g.fillStyle = '#d4d4d8';
+        g.fillRect(tx, baseY - Math.round(fs * 0.28), tw, 1.5);
+      }
+      g.textAlign = 'right'; g.fillStyle = INK4; g.font = '600 ' + Math.round(17 * sc) + 'px ' + PLAN_FAM;
+      g.fillText(tag, right, baseY);
+      g.textAlign = 'left';
+    });
+    if (clip) {
+      g.fillStyle = INK4; g.font = '500 ' + Math.round(19 * sc) + 'px ' + PLAN_FAM;
+      g.fillText('외 ' + (d.items.length - rows) + '개 더', PAD + 34, y + hh + rows * lh + Math.round(lh * 0.6));
+    }
+    if (!d.items.length) {
+      g.fillStyle = INK4; g.font = '400 ' + fs + 'px ' + PLAN_FAM;
+      g.fillText('계획 없음', PAD + 34, y + hh + Math.round(lh * 0.5 + fs * 0.36));
+    }
+    y += hh + Math.max(1, Math.min(d.items.length || 1, rows + (clip ? 1 : 0))) * lh + gapY;
+  });
+
+  /* -------- 바닥 -------- */
+  g.fillStyle = HAIR; g.fillRect(PAD, H - PAD - 26, maxW, 1);
+  g.fillStyle = INK4; g.font = '500 18px ' + PLAN_FAM;
+  g.fillText('스터디 플래너 · 요일별 계획', PAD, H - PAD - 4);
+  g.textAlign = 'right';
+  g.fillText(m.no + '주차 · ' + m.range, right, H - PAD - 4);
+  g.textAlign = 'left';
+  return cv;
+}
+
 async function saveWeekPdf(btn) {
   if (weekPdfBusy) return false;
   weekPdfBusy = true;
   const label = btn ? btn.textContent : '';
   if (btn) { btn.disabled = true; btn.textContent = '만드는 중…'; }
   try {
-    const m = weekPlanModel(weekNo);
-    const cv = drawWeekPlan(m);
+    const dayMode = weekMode === 'day';
+    const m = dayMode ? weekDaysModel(weekNo) : weekPlanModel(weekNo);
+    const cv = dayMode ? drawWeekPlanDays(m) : drawWeekPlan(m);
     const im = { w: cv.width, h: cv.height, jpeg: dataUrlToBytes(cv.toDataURL('image/jpeg', 0.92)) };
     const bytes = buildPdf([im], { margin: 0 });
     const blob = new Blob([bytes], { type: 'application/pdf' });
-    const name = 'study-planner-week' + m.no + '-' + weekStartKey(m.no) + '.pdf';
+    const name = 'study-planner-week' + m.no + (dayMode ? '-days-' : '-') + weekStartKey(m.no) + '.pdf';
     const a = document.createElement('a');
     a.href = URL.createObjectURL(blob);
     a.download = name;
     document.body.appendChild(a);
     a.click();
     setTimeout(() => { try { URL.revokeObjectURL(a.href); } catch (e) {} a.remove(); }, 5000);
-    toast(m.no + '주차 계획 PDF를 만들었어요');
+    toast(m.no + '주차 ' + (dayMode ? '요일별 ' : '') + '계획 PDF를 만들었어요');
     return true;
   } catch (e) {
     console.warn('planner: 주차 계획 PDF를 만들지 못했습니다.', e);
@@ -2035,6 +2364,7 @@ function initEvents() {
     if (act === 'toggle-task') toggleTask(id, todayKey());
     else if (act === 'del-task') delTask(id);
     else if (act === 'wk-toggle') toggleTask(id, key);
+    else if (act === 'wk-del') delTask(id);
     else if (act === 'week-pdf') saveWeekPdf(el);
     else if (act === 'week-prev') gotoWeek(weekNo - 1);
     else if (act === 'week-next') gotoWeek(weekNo + 1);
@@ -2053,6 +2383,7 @@ function initEvents() {
     if (!f) return;
     const track = c.dataset.track === 'routine' ? 'routine' : 'main';
     f.dataset.track = track;
+    if (f.dataset.date) wkTrack[f.dataset.date] = track;
     $$('.wk-c', f).forEach(b => {
       const on = b.dataset.track === track;
       b.classList.toggle('on', on);
@@ -2082,6 +2413,12 @@ function initEvents() {
   });
 
   // 주차 선택 · 주차별 계획 자동 저장
+  const wkMode = $('#week-mode');
+  if (wkMode) wkMode.addEventListener('click', (e) => {
+    const b = e.target.closest('[data-week-mode]');
+    if (!b) return;
+    setWeekMode(b.dataset.weekMode);
+  });
   const wkSel = $('#week-select');
   if (wkSel) wkSel.addEventListener('change', () => gotoWeek(wkSel.value));
   const plans = $('#week-plans');
@@ -2193,12 +2530,18 @@ function init() {
       return {
         no: weekNo, start: weekStartKey(weekNo), end: weekEndKey(weekNo),
         plans: weekPlanOf(weekNo), count: weekPlanCount(weekNo),
-        thisWeek: thisWeekNo(), total: WEEKS_TOTAL
+        thisWeek: thisWeekNo(), total: WEEKS_TOTAL, mode: weekMode, days: weekDayKeys(weekNo)
       };
     },
     gotoWeek: gotoWeek,
     report: buildReport,
     weekPlan: weekPlanModel,
+    get weekMode() { return weekMode; },
+    setWeekMode: setWeekMode,
+    weekDays: function (n) { return weekDayKeys(n == null ? weekNo : n); },
+    weekDayStat: function (n) { return weekDayStat(n == null ? weekNo : n); },
+    weekDayPlan: function (n) { return weekDaysModel(n == null ? weekNo : n); },
+    weekDayPdfImage: function (n) { return drawWeekPlanDays(weekDaysModel(n == null ? weekNo : n)).toDataURL('image/png'); },
     weekPdfImage: function (n) { return drawWeekPlan(weekPlanModel(n)).toDataURL('image/png'); },
     get weekPdfScale() { return weekPdfScale; },
     saveWeekPdf: saveWeekPdf,
