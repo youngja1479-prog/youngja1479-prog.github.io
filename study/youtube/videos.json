@@ -1,6 +1,27 @@
 {
-  "updatedAt": "2026-12-06T05:32:17Z",
+  "updatedAt": "2026-12-06T15:07:28Z",
   "videos": [
+    {
+      "id": "KPpgMf39JSQ",
+      "title": "각도체크용",
+      "channelId": "UCm6DJzDbULepAlByJP5Pyvg",
+      "published": "2026-12-06T11:18:35+00:00",
+      "isShort": false
+    },
+    {
+      "id": "LhtnhsKFank",
+      "title": "학교에 불려 간 부모님의 첫마디",
+      "channelId": "UChvD-OcXLp7em-mu4LpWw_A",
+      "published": "2026-12-06T09:00:12+00:00",
+      "isShort": true
+    },
+    {
+      "id": "eli4PQWJa7I",
+      "title": "영단어 2천개 2일되냐...?",
+      "channelId": "UCm6DJzDbULepAlByJP5Pyvg",
+      "published": "2026-12-06T08:15:58+00:00",
+      "isShort": true
+    },
     {
       "id": "6M-hVMk_6TA",
       "title": "1분만에 이해하는 미중 갈등 #국어 #수능전문 #미국 #중국",
@@ -387,20 +408,6 @@
       "isShort": true
     },
     {
-      "id": "HGYz4M-VRUQ",
-      "title": "일본 치대생이 만든 대수 미적1 N제 무료 배포 200문항",
-      "channelId": "UCm6DJzDbULepAlByJP5Pyvg",
-      "published": "2026-12-02T15:48:12+00:00",
-      "isShort": false
-    },
-    {
-      "id": "hlPTYqot7ZE",
-      "title": "클라이밍 근황",
-      "channelId": "UCm6DJzDbULepAlByJP5Pyvg",
-      "published": "2026-12-02T15:26:00+00:00",
-      "isShort": false
-    },
-    {
       "id": "l6TnuG27SSw",
       "title": "RUNNING MATE ㅣ 차원이 다른 N제",
       "channelId": "UCwpzqlsnZOOswsRE0xSKhpw",
@@ -594,13 +601,6 @@
       "title": "내신 문제 출제의 비밀? 교사 출신이 다 알려드림!",
       "channelId": "UCEZgS-_4GOwLfK_UyPs-OPQ",
       "published": "2026-11-28T10:42:18+00:00",
-      "isShort": true
-    },
-    {
-      "id": "rOtUuA0izPE",
-      "title": "빵빵아 옥지는 어디에 있어?",
-      "channelId": "UChvD-OcXLp7em-mu4LpWw_A",
-      "published": "2026-11-28T09:00:33+00:00",
       "isShort": true
     },
     {
