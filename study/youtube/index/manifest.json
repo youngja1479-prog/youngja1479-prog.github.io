@@ -1,5 +1,5 @@
 {
-  "updatedAt": "2026-12-06T23:52:28Z",
+  "updatedAt": "2026-12-07T05:55:15Z",
   "channels": [
     {
       "id": "UC-JSzYAYzGI19jPtanJ3mEQ",
@@ -41,19 +41,19 @@
       "id": "UCEv0kqq3WYMjCnJ6AMKYCpg",
       "name": "이투스 채널",
       "file": "UCEv0kqq3WYMjCnJ6AMKYCpg.json",
-      "count": 4820
+      "count": 4821
     },
     {
       "id": "UCma37fJBlF718VRgGlx4yGA",
       "name": "theMEGASTUDY",
       "file": "UCma37fJBlF718VRgGlx4yGA.json",
-      "count": 15092
+      "count": 15099
     },
     {
       "id": "UCKziRqbw2AvmAJ5wcYXRaMw",
       "name": "대성마이맥",
       "file": "UCKziRqbw2AvmAJ5wcYXRaMw.json",
-      "count": 5337
+      "count": 5339
     },
     {
       "id": "UCm6DJzDbULepAlByJP5Pyvg",
@@ -62,5 +62,5 @@
       "count": 2304
     }
   ],
-  "total": 30811
+  "total": 30821
 }

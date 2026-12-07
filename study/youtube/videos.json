@@ -1,6 +1,76 @@
 {
-  "updatedAt": "2026-12-06T23:51:44Z",
+  "updatedAt": "2026-12-07T05:54:30Z",
   "videos": [
+    {
+      "id": "DFLIRcdrLgE",
+      "title": "[메가스터디] 과학 우마리아쌤 - [고2] 우마리아 선생님의 2027 연간 커리큘럼 가이드",
+      "channelId": "UCma37fJBlF718VRgGlx4yGA",
+      "published": "2026-12-07T05:53:06+00:00",
+      "isShort": false
+    },
+    {
+      "id": "aJ8GFqZ7CLc",
+      "title": "[메가스터디] 과학 우마리아쌤 - [고1] 우마리아 선생님의 통합과학 연간 커리큘럼",
+      "channelId": "UCma37fJBlF718VRgGlx4yGA",
+      "published": "2026-12-07T05:49:54+00:00",
+      "isShort": false
+    },
+    {
+      "id": "omVJzM_U7_w",
+      "title": "[메가스터디] 과학 오준석쌤 - 과학의 HERE, O 오준석 선생님 과학 내신 커리큘럼",
+      "channelId": "UCma37fJBlF718VRgGlx4yGA",
+      "published": "2026-12-07T05:47:04+00:00",
+      "isShort": false
+    },
+    {
+      "id": "JDxbNnVbb9k",
+      "title": "[메가스터디] 통합과학 박지향쌤 - [과학지향] 3. 3단계로 완성하는 통합과학 커리큘럼",
+      "channelId": "UCma37fJBlF718VRgGlx4yGA",
+      "published": "2026-12-07T05:43:52+00:00",
+      "isShort": false
+    },
+    {
+      "id": "S52B4BHNMt4",
+      "title": "[대성마이맥] 사회 손고운T - 2027학년도 내신 통합사회 연간 커리큘럼",
+      "channelId": "UCKziRqbw2AvmAJ5wcYXRaMw",
+      "published": "2026-12-07T05:00:24+00:00",
+      "isShort": false
+    },
+    {
+      "id": "Dce4gRV3E4A",
+      "title": "[메가스터디] 통합사회 윤성훈쌤 - [무/물/보 이벤트] 윤사탕 질문에 윤사탐이 답변하다!",
+      "channelId": "UCma37fJBlF718VRgGlx4yGA",
+      "published": "2026-12-07T04:29:09+00:00",
+      "isShort": false
+    },
+    {
+      "id": "NhviJGPQnn4",
+      "title": "[이투스 수학 강윤구 선생님] 공부법 특강 04강",
+      "channelId": "UCEv0kqq3WYMjCnJ6AMKYCpg",
+      "published": "2026-12-07T02:05:25+00:00",
+      "isShort": false
+    },
+    {
+      "id": "MTfT-nVnJsc",
+      "title": "[대성마이맥] 영어 하지웅T - 2028 구문시그널 OT",
+      "channelId": "UCKziRqbw2AvmAJ5wcYXRaMw",
+      "published": "2026-12-07T02:00:08+00:00",
+      "isShort": false
+    },
+    {
+      "id": "iPfsxcawN6w",
+      "title": "[메가스터디] 통합사회 김용택쌤 - 최상위권의 이유 있는 선택, 2028 통합사회 커리큘럼",
+      "channelId": "UCma37fJBlF718VRgGlx4yGA",
+      "published": "2026-12-07T01:25:25+00:00",
+      "isShort": false
+    },
+    {
+      "id": "xthRldC3Kcc",
+      "title": "[메가스터디] 수학 이승효쌤 - 탑다운 vs 바텀업",
+      "channelId": "UCma37fJBlF718VRgGlx4yGA",
+      "published": "2026-12-07T01:07:04+00:00",
+      "isShort": false
+    },
     {
       "id": "KPpgMf39JSQ",
       "title": "각도체크용",
@@ -240,13 +310,6 @@
       "isShort": false
     },
     {
-      "id": "au_mWauW-DM",
-      "title": "[대성마이맥] 한국사 권용기T - [2028] 용기백배 퍼팩트 한국사 개념완성 OT",
-      "channelId": "UCKziRqbw2AvmAJ5wcYXRaMw",
-      "published": "2026-12-04T05:30:30+00:00",
-      "isShort": false
-    },
-    {
       "id": "2cjjmp48HmU",
       "title": "[대성마이맥] 수학의 주인공이 되는 시간｜ 수학 주예지T",
       "channelId": "UCKziRqbw2AvmAJ5wcYXRaMw",
@@ -289,20 +352,6 @@
       "isShort": false
     },
     {
-      "id": "DAwV8oe4xcs",
-      "title": "[메가스터디] 통합과학 함석진쌤 - [원소 사건부] 3화: 옆자리면 같은 편?",
-      "channelId": "UCma37fJBlF718VRgGlx4yGA",
-      "published": "2026-12-04T01:41:40+00:00",
-      "isShort": false
-    },
-    {
-      "id": "3zBTvmgD8C4",
-      "title": "[메가스터디] 통합과학 박지향쌤 - [과학지향] 3. 3단계로 완성하는 통합과학 커리큘럼",
-      "channelId": "UCma37fJBlF718VRgGlx4yGA",
-      "published": "2026-12-04T01:36:43+00:00",
-      "isShort": false
-    },
-    {
       "id": "u5g4g71L2D8",
       "title": "강X 모의고사 300만원 어치 나눔🎉💪🐊",
       "channelId": "UCm6DJzDbULepAlByJP5Pyvg",
@@ -324,45 +373,10 @@
       "isShort": true
     },
     {
-      "id": "V2yXXzIcHL8",
-      "title": "[메가스터디] 통합과학 장풍쌤 - [통합과학] ZPedia 기본개념 OT",
-      "channelId": "UCma37fJBlF718VRgGlx4yGA",
-      "published": "2026-12-03T08:44:53+00:00",
-      "isShort": false
-    },
-    {
       "id": "O7KL0NRSNpI",
       "title": "[대성마이맥] 영어 이영수T - [2028] 이영수의 기출분석 OT",
       "channelId": "UCKziRqbw2AvmAJ5wcYXRaMw",
       "published": "2026-12-03T07:00:20+00:00",
-      "isShort": false
-    },
-    {
-      "id": "igwvVbo_Hj0",
-      "title": "[메가스터디] 통합과학 함석진쌤 - 통합과학 4대 주제 복습 영상 2 - 생명 중심 원리 MV",
-      "channelId": "UCma37fJBlF718VRgGlx4yGA",
-      "published": "2026-12-03T06:45:04+00:00",
-      "isShort": false
-    },
-    {
-      "id": "LYhSK8a27lw",
-      "title": "[메가스터디] 통합과학 정우정쌤 - [2028 수능 통합과학] N수생의 경험을 경쟁력으로!",
-      "channelId": "UCma37fJBlF718VRgGlx4yGA",
-      "published": "2026-12-03T06:43:06+00:00",
-      "isShort": false
-    },
-    {
-      "id": "H1nGDzJGmZI",
-      "title": "[메가스터디] 통합과학 한종철쌤 - [통합과학] 2028 PRIMER (수능 실전 개념+기본 기출 완성) OT",
-      "channelId": "UCma37fJBlF718VRgGlx4yGA",
-      "published": "2026-12-03T06:37:14+00:00",
-      "isShort": false
-    },
-    {
-      "id": "ZFqyGHyK4VI",
-      "title": "[메가스터디] 과학 정훈구쌤 - [화학 반응의 세계] 개념의 정답 OT",
-      "channelId": "UCma37fJBlF718VRgGlx4yGA",
-      "published": "2026-12-03T06:34:19+00:00",
       "isShort": false
     },
     {
@@ -464,13 +478,6 @@
       "isShort": false
     },
     {
-      "id": "RVeOKV3glqg",
-      "title": "[대성마이맥] 사회 손고운T - [2028] 수능 SET-UP 통합사회 OT",
-      "channelId": "UCKziRqbw2AvmAJ5wcYXRaMw",
-      "published": "2026-12-02T06:30:25+00:00",
-      "isShort": false
-    },
-    {
       "id": "-hZKk1CGVpg",
       "title": "[이투스 수학 강윤구 선생님] 공부법 특강 03강",
       "channelId": "UCEv0kqq3WYMjCnJ6AMKYCpg",
@@ -545,13 +552,6 @@
       "title": "[이투스 수학 오르새 선생님] 이투스에 ALL SET. 오르새",
       "channelId": "UCEv0kqq3WYMjCnJ6AMKYCpg",
       "published": "2026-12-01T02:05:04+00:00",
-      "isShort": false
-    },
-    {
-      "id": "ALFjLbiTMr8",
-      "title": "[이투스 수학 김성호 선생님] 드디어 옵니다. 김성호 X 이투스",
-      "channelId": "UCEv0kqq3WYMjCnJ6AMKYCpg",
-      "published": "2026-12-01T01:41:47+00:00",
       "isShort": false
     },
     {
