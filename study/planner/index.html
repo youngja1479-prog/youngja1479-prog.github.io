@@ -357,6 +357,22 @@ main { flex: 1; padding: 0 16px calc(40px + var(--safe-b)); }
 .wk-c { height: 30px; padding: 0 12px; font-size: 11.5px; font-weight: 650; color: var(--text3); letter-spacing: -.01em; }
 .wk-c + .wk-c { border-left: 1px solid var(--border); }
 .wk-c.on { background: var(--text); color: #fff; }
+/* 루틴 조건 줄 — ‘루틴’을 골랐을 때만 폼 아래에 작게 붙는다. */
+.wk-cfg { display: flex; flex-direction: column; gap: 5px; margin-top: 1px; padding: 7px 8px 8px; border: 1px dashed var(--border2); border-radius: var(--radius); background: var(--paper); }
+.wk-cfg[hidden] { display: none !important; }
+.wk-cfg-row { display: flex; align-items: center; gap: 5px; flex-wrap: wrap; min-width: 0; }
+.wk-cfg-row[hidden] { display: none !important; }
+.wk-cfg-l { flex: 0 0 auto; width: 22px; font: 600 9.5px/1 var(--font); letter-spacing: .01em; color: var(--text4); }
+.wk-cfg-chips { display: flex; flex-wrap: wrap; gap: 4px; flex: 1 1 auto; min-width: 0; }
+.cfg-b, .cfg-d { height: 24px; padding: 0 8px; border: 1px solid var(--border2); border-radius: 999px; background: var(--surface); font-size: 10.5px; font-weight: 650; color: var(--text3); letter-spacing: -.01em; white-space: nowrap; }
+.cfg-b.on, .cfg-d.on { background: var(--text); border-color: var(--text); color: #fff; }
+.wk-add .wk-cfg .sel { flex: 0 0 auto; width: 62px; height: 26px; padding: 0 2px; font-size: 11.5px; text-align: center; }
+.wk-cfg-t, .wk-cfg-u { font: 500 10.5px/1 var(--font); color: var(--text4); }
+.wk-cfg .wk-cfg-range { gap: 4px; }
+/* 루틴 행의 조건 배지 — 기본값(계속 · 매일)일 때는 붙지 않는다. */
+.wk-task .cond { flex-shrink: 0; margin-top: 2px; font: 600 9.5px/1 var(--font); color: var(--text4); border: 1px solid var(--border2); border-radius: 3px; padding: 3px 4px; white-space: nowrap; }
+
+@media (max-width: 340px) { .wk-cfg { padding: 6px 6px 7px; } .cfg-b, .cfg-d { padding: 0 6px; } }
 
 /* ===== 주간 모드 전환 (과목별 · 요일별) ===== */
 .week-top-r { display: flex; align-items: center; gap: 7px; flex-wrap: wrap; justify-content: flex-end; }
@@ -491,8 +507,9 @@ main { flex: 1; padding: 0 16px calc(40px + var(--safe-b)); }
               <button type="button" class="wk-c on" data-track="main" aria-pressed="true">메인</button>
               <button type="button" class="wk-c" data-track="routine" aria-pressed="false">루틴</button>
             </span>
-            <select class="input sel" id="today-add-subject" aria-label="과목"></select>
+            <select class="input sel wk-add-subj" id="today-add-subject" aria-label="과목"></select>
           </div>
+          <div id="today-add-cfg"></div>
         </form>
         <ul class="task-list" id="today-list"></ul>
       </div>
@@ -556,7 +573,7 @@ main { flex: 1; padding: 0 16px calc(40px + var(--safe-b)); }
         </label>
       </div>
 
-      <p class="wk-day-note" id="week-day-note" hidden>요일 카드의 <b>메인</b>은 그날 할 일, <b>루틴</b>은 매일 반복되는 항목입니다. 여기서 넣은 오늘 할 일은 <b>오늘</b> 탭에도 그대로 나와요.</p>
+      <p class="wk-day-note" id="week-day-note" hidden>요일 카드의 <b>메인</b>은 그날 할 일, <b>루틴</b>은 정한 요일·기간에 반복되는 항목입니다. 여기서 넣은 오늘 할 일은 <b>오늘</b> 탭에도 그대로 나와요.</p>
       <div class="week-plans" id="week-plans"></div>
       <div class="week-grid" id="week-grid" hidden></div>
       <div class="wk-save" id="week-save"></div>
@@ -780,14 +797,91 @@ function blankState() {
     prefsUpdatedAt: 0
   };
 }
+/* ---- 루틴 적용 조건 (주차 범위 · 요일) ----------------
+   루틴 항목에만 붙는 선택 필드다.
+   weekFrom · weekTo: 0~50 주차, null이면 제한 없음 / days: [0=일 … 6=토], null 또는 7일이면 매일.
+   옛 루틴에는 셋 다 없어서 그대로 ‘전 주차 · 매일’로 동작한다. */
+function routineWeekBound(v) {
+  if (v === null || v === undefined || v === '') return null;
+  const n = Math.round(Number(v));
+  if (!isFinite(n) || n < 0 || n > WEEKS_TOTAL) return null;
+  return n;
+}
+/* 요일 목록 — 0~6만 남기고 중복 제거. 비었거나 7일을 다 고르면 null(=매일). */
+function routineDaysList(v) {
+  if (!Array.isArray(v)) return null;
+  const seen = {}, out = [];
+  v.forEach(d => {
+    const n = Math.round(Number(d));
+    if (!isFinite(n) || n < 0 || n > 6 || seen[n]) return;
+    seen[n] = 1; out.push(n);
+  });
+  if (!out.length || out.length >= 7) return null;
+  out.sort((a, b) => a - b);
+  return out;
+}
+function normalizeRoutineFields(o) {
+  if (!o || o.track !== 'routine') return o;
+  let wf = routineWeekBound(o.weekFrom), wt = routineWeekBound(o.weekTo);
+  if (wf != null && wt != null && wf > wt) { const x = wf; wf = wt; wt = x; }
+  if (wf == null) delete o.weekFrom; else o.weekFrom = wf;
+  if (wt == null) delete o.weekTo; else o.weekTo = wt;
+  const days = routineDaysList(o.days);
+  if (days) o.days = days; else delete o.days;
+  return o;
+}
+/* 그 날짜에 이 루틴이 켜져 있는가 — 요일과 주차 조건을 모두 통과해야 true. */
+function routineActiveOn(t, key) {
+  if (!t || t.track !== 'routine') return false;
+  const k = key || todayKey();
+  const days = routineDaysList(t.days);
+  if (days && days.indexOf(new Date(parseKey(k)).getDay()) < 0) return false;
+  const wf0 = routineWeekBound(t.weekFrom), wt0 = routineWeekBound(t.weekTo);
+  if (wf0 == null && wt0 == null) return true;
+  const wf = (wf0 != null && wt0 != null) ? Math.min(wf0, wt0) : wf0;
+  const wt = (wf0 != null && wt0 != null) ? Math.max(wf0, wt0) : wt0;
+  const n = weekNumberOf(k);
+  /* 0주차 이전·50주차 이후처럼 주차 범위 밖이면 기간을 정한 루틴은 켜지 않는다. */
+  if (n < 0 || n > WEEKS_TOTAL) return false;
+  if (wf != null && n < wf) return false;
+  if (wt != null && n > wt) return false;
+  return true;
+}
+/* 그 날짜에 보여 줄 루틴만 */
+function routinesOn(key) {
+  const k = key || todayKey();
+  return tasksOf('routine').filter(t => routineActiveOn(t, k));
+}
+/* 조건 배지 — 기본값(계속 · 매일)이면 빈 문자열이라 행에 붙지 않는다. */
+function routineCondText(t) {
+  if (!t) return '';
+  const wf = routineWeekBound(t.weekFrom), wt = routineWeekBound(t.weekTo);
+  const parts = [];
+  if (wf != null && wt != null) parts.push(wf === wt ? wf + '주만' : wf + '~' + wt + '주');
+  else if (wf != null) parts.push(wf + '주~');
+  else if (wt != null) parts.push('~' + wt + '주');
+  const days = routineDaysList(t.days);
+  if (days) {
+    const weekday = [1, 2, 3, 4, 5].every(d => days.indexOf(d) >= 0) && days.length === 5;
+    const weekend = days.length === 2 && days.indexOf(0) >= 0 && days.indexOf(6) >= 0;
+    if (weekday) parts.push('평일');
+    else if (weekend) parts.push('주말');
+    else parts.push(days.slice().sort((a, b) => ((a + 6) % 7) - ((b + 6) % 7)).map(d => WD[d]).join(''));
+  }
+  return parts.join(' · ');
+}
+
 function normalize(raw) {
   const s = blankState();
   if (!raw || typeof raw !== 'object') return s;
   if (Array.isArray(raw.tasks)) s.tasks = raw.tasks.filter(t => t && typeof t === 'object').map(t => {
-    /* 옛 할 일에는 updatedAt이 없었다 — 마지막으로 손댄 시각을 만들어 병합에 쓴다. */
-    if (isFinite(t.updatedAt) && Number(t.updatedAt) > 0) return t;
     const o = Object.assign({}, t);
-    o.updatedAt = Number(t.doneAt) || Number(t.createdAt) || 0;
+    /* 옛 할 일에는 updatedAt이 없었다 — 마지막으로 손댄 시각을 만들어 병합에 쓴다. */
+    if (!(isFinite(o.updatedAt) && Number(o.updatedAt) > 0)) {
+      o.updatedAt = Number(o.doneAt) || Number(o.createdAt) || 0;
+    }
+    /* 루틴 조건(적용 주차·요일) — 옛 루틴에는 없으니 없으면 붙이지 않고, 이상한 값은 버린다. */
+    normalizeRoutineFields(o);
     return o;
   });
   if (raw.deletedTasks && typeof raw.deletedTasks === 'object') {
@@ -928,16 +1022,113 @@ function mainItemsToday() {
 function routineDoneOn(t, key) { return !!(t.checks && t.checks[key || todayKey()]); }
 function routineDoneToday(t) { return routineDoneOn(t, todayKey()); }
 
+/* ---- 루틴 조건 입력판 (기간 · 요일) ----
+   폼마다 초안을 따로 들고 있다(오늘 탭은 '', 요일 카드는 그 날짜 키).
+   요일 카드는 체크할 때마다 다시 그려지므로, 초안이 없으면 입력하던 조건이 날아간다. */
+const rCfg = {};
+function rCfgOf(key) {
+  const k = key || '';
+  if (!rCfg[k]) {
+    const w = thisWeekNo();
+    rCfg[k] = { period: 'all', from: w, to: Math.min(WEEKS_TOTAL, w + 3), days: [1, 2, 3, 4, 5, 6, 0] };
+  }
+  if (!Array.isArray(rCfg[k].days) || !rCfg[k].days.length) rCfg[k].days = [1, 2, 3, 4, 5, 6, 0];
+  return rCfg[k];
+}
+function weekOptHtml(sel) {
+  let h = '';
+  for (let n = 0; n <= WEEKS_TOTAL; n++) h += '<option value="' + n + '"' + (n === sel ? ' selected' : '') + '>' + n + '주</option>';
+  return h;
+}
+function routineCfgHtml() {
+  const dayBtns = [1, 2, 3, 4, 5, 6, 0].map(d =>
+    '<button type="button" class="cfg-d" data-cfg="day" data-val="' + d + '" aria-pressed="false" aria-label="' + WD[d] + '요일">' + WD[d] + '</button>'
+  ).join('');
+  return '<div class="wk-cfg" hidden>' +
+    '<div class="wk-cfg-row">' +
+      '<span class="wk-cfg-l">기간</span>' +
+      '<span class="wk-cfg-chips" role="group" aria-label="루틴 적용 기간">' +
+        '<button type="button" class="cfg-b" data-cfg="period" data-val="all">계속</button>' +
+        '<button type="button" class="cfg-b" data-cfg="period" data-val="this">이번 주만</button>' +
+        '<button type="button" class="cfg-b" data-cfg="period" data-val="range">주차 지정</button>' +
+      '</span>' +
+    '</div>' +
+    '<div class="wk-cfg-row wk-cfg-range" hidden>' +
+      '<span class="wk-cfg-l">주차</span>' +
+      '<select class="input sel cfg-w" data-cfg="from" aria-label="시작 주차">' + weekOptHtml() + '</select>' +
+      '<span class="wk-cfg-t">~</span>' +
+      '<select class="input sel cfg-w" data-cfg="to" aria-label="끝 주차">' + weekOptHtml() + '</select>' +
+      '<span class="wk-cfg-u">주</span>' +
+    '</div>' +
+    '<div class="wk-cfg-row">' +
+      '<span class="wk-cfg-l">요일</span>' +
+      '<span class="wk-cfg-chips" role="group" aria-label="루틴 요일 빠른 선택">' +
+        '<button type="button" class="cfg-b" data-cfg="preset" data-val="all">매일</button>' +
+        '<button type="button" class="cfg-b" data-cfg="preset" data-val="weekday">평일</button>' +
+        '<button type="button" class="cfg-b" data-cfg="preset" data-val="weekend">주말</button>' +
+      '</span>' +
+    '</div>' +
+    '<div class="wk-cfg-row">' +
+      '<span class="wk-cfg-l"></span>' +
+      '<span class="wk-cfg-chips" role="group" aria-label="루틴 요일">' + dayBtns + '</span>' +
+    '</div>' +
+  '</div>';
+}
+/* 초안대로 입력판을 맞춘다 — 폼을 다시 그린 뒤에도 부른다. */
+function paintRoutineCfg(form, key) {
+  if (!form) return;
+  const box = form.querySelector('.wk-cfg');
+  if (!box) return;
+  const c = rCfgOf(key == null ? (form.dataset.date || '') : key);
+  box.hidden = form.dataset.track !== 'routine';
+  const period = c.period;
+  $$('[data-cfg="period"]', box).forEach(b => {
+    const on = b.dataset.val === period;
+    b.classList.toggle('on', on); b.setAttribute('aria-pressed', on ? 'true' : 'false');
+  });
+  const rangeRow = box.querySelector('.wk-cfg-range');
+  if (rangeRow) rangeRow.hidden = period !== 'range';
+  const fromSel = box.querySelector('[data-cfg="from"]');
+  const toSel = box.querySelector('[data-cfg="to"]');
+  if (fromSel && fromSel.value !== String(c.from)) fromSel.value = String(c.from);
+  if (toSel && toSel.value !== String(c.to)) toSel.value = String(c.to);
+  const days = c.days;
+  const preset = days.length >= 7 ? 'all'
+    : (days.length === 5 && [1, 2, 3, 4, 5].every(d => days.indexOf(d) >= 0) ? 'weekday'
+      : (days.length === 2 && days.indexOf(0) >= 0 && days.indexOf(6) >= 0 ? 'weekend' : ''));
+  $$('[data-cfg="preset"]', box).forEach(b => {
+    const on = b.dataset.val === preset;
+    b.classList.toggle('on', on); b.setAttribute('aria-pressed', on ? 'true' : 'false');
+  });
+  $$('[data-cfg="day"]', box).forEach(b => {
+    const on = days.indexOf(Number(b.dataset.val)) >= 0;
+    b.classList.toggle('on', on); b.setAttribute('aria-pressed', on ? 'true' : 'false');
+  });
+}
+/* 지금 입력판이 가리키는 조건 — 폼을 보내는 순간에 읽는다. */
+function rCfgValues(key) {
+  const c = rCfgOf(key);
+  let from = null, to = null;
+  if (c.period === 'this') { from = thisWeekNo(); to = thisWeekNo(); }
+  else if (c.period === 'range') {
+    from = routineWeekBound(c.from); to = routineWeekBound(c.to);
+    if (from != null && to != null && from > to) { const x = from; from = to; to = x; }
+  }
+  return { weekFrom: from, weekTo: to, days: c.days.length >= 7 ? null : c.days.slice() };
+}
+
 function taskRow(t) {
   const isRoutine = t.track === 'routine';
   const done = isRoutine ? routineDoneToday(t) : !!t.done;
   const carry = !isRoutine && !t.done && t.date < todayKey();
+  const cond = isRoutine ? routineCondText(t) : '';
   return '<li class="task' + (done ? ' done' : '') + '">' +
     '<button class="tick' + (done ? ' on' : '') + '" data-act="toggle-task" data-id="' + t.id + '" aria-pressed="' + done + '" aria-label="' + (done ? '완료 취소' : '완료') + '">✓</button>' +
     '<div class="task-body"><span class="task-title">' + esc(t.title) + '</span>' +
     '<span class="task-meta"><span class="tag">' + esc(t.subject) + '</span>' +
     (carry ? '<span class="tag warn">이월</span>' : '') +
     (isRoutine && t.checks && Object.keys(t.checks).length ? '<span class="tag line">' + Object.keys(t.checks).length + '일째</span>' : '') +
+    (cond ? '<span class="tag line">' + esc(cond) + '</span>' : '') +
     '</span></div>' +
     '<button class="del" data-act="del-task" data-id="' + t.id + '" aria-label="삭제">×</button>' +
     '</li>';
@@ -946,7 +1137,7 @@ function taskRow(t) {
 /* ‘오늘’ 탭의 할 일 목록 — 메인·루틴 구분 없이 오늘 할 것만 보여 주고, 위 입력칸에서 바로 추가한다. */
 function renderTasks() {
   const mains = mainItemsToday();
-  const routines = tasksOf('routine');
+  const routines = routinesOn(todayKey());
   const items = mains.concat(routines);
   const done = items.filter(t => (t.track === 'routine' ? routineDoneToday(t) : !!t.done)).length;
   const count = $('#today-count');
@@ -958,15 +1149,21 @@ function renderTasks() {
     : '<li class="empty">오늘 할 일이 아직 없어요. 위 칸에서 바로 추가해 보세요.</li>';
 }
 
-function addTask(track, title, subject, key) {
+function addTask(track, title, subject, key, cfg) {
   title = (title || '').trim();
   if (!title) { toast('할 일을 적어 주세요'); return false; }
   const now = Date.now();
-  S.tasks.push({
+  const t = {
     id: uid(), track: track, title: title.slice(0, 60),
     subject: SUBJECTS.indexOf(subject) >= 0 ? subject : '기타',
     createdAt: now, updatedAt: now, date: key || todayKey(), done: false, checks: track === 'routine' ? {} : null
-  });
+  };
+  /* 루틴이면 적용 기간·요일을 같이 적어 둔다 — 조건이 없으면 예전처럼 전 주차·매일. */
+  if (track === 'routine') {
+    if (cfg) { t.weekFrom = cfg.weekFrom; t.weekTo = cfg.weekTo; t.days = cfg.days; }
+    normalizeRoutineFields(t);
+  }
+  S.tasks.push(t);
   save();
   refreshLists();
   return true;
@@ -1072,10 +1269,10 @@ function weekDayKeys(n) {
   while (k <= end && out.length < 7) { out.push(k); k = shiftKey(k, 1); }
   return out;
 }
-/* 하루치 — 그날 메인 할 일 + 매일 반복되는 루틴 */
+/* 하루치 — 그날 메인 할 일 + 그날 켜져 있는 루틴 */
 function dayStat(key) {
   const mains = mainItemsOn(key);
-  const routines = tasksOf('routine');
+  const routines = routinesOn(key);
   const done = mains.filter(t => t.done).length + routines.filter(t => routineDoneOn(t, key)).length;
   return { mains: mains, routines: routines, total: mains.length + routines.length, done: done };
 }
@@ -1098,9 +1295,11 @@ function weekDayStat(n) {
 }
 function wkDayRow(t, key, isRoutine) {
   const done = isRoutine ? routineDoneOn(t, key) : !!t.done;
+  const cond = isRoutine ? routineCondText(t) : '';
   return '<li class="wk-task' + (done ? ' done' : '') + '">' +
     '<button class="tick' + (done ? ' on' : '') + '" data-act="wk-toggle" data-id="' + t.id + '" data-date="' + key + '" aria-pressed="' + done + '" aria-label="' + esc(t.title) + ' ' + (done ? '완료 취소' : '완료') + '">✓</button>' +
     '<span class="t" data-act="wk-edit" data-id="' + t.id + '" role="button" tabindex="0" aria-label="' + esc(t.title) + ' 수정">' + esc(t.title) + '</span>' +
+    (cond ? '<span class="cond">' + esc(cond) + '</span>' : '') +
     '<span class="s">' + (isRoutine ? '루틴' : esc(t.subject)) + '</span>' +
     '<button class="del" data-act="wk-del" data-id="' + t.id + '" aria-label="' + esc(t.title) + ' 삭제">×</button>' +
     '</li>';
@@ -1172,13 +1371,16 @@ function buildWeekGrid(n) {
             '<button type="button" class="wk-c' + (trk === 'main' ? ' on' : '') + '" data-track="main" aria-pressed="' + (trk === 'main') + '">메인</button>' +
             '<button type="button" class="wk-c' + (trk === 'routine' ? ' on' : '') + '" data-track="routine" aria-pressed="' + (trk === 'routine') + '">루틴</button>' +
           '</span>' +
-          '<select class="input sel" aria-label="' + esc(dayLabel) + ' 과목">' +
+          '<select class="input sel wk-add-subj" aria-label="' + esc(dayLabel) + ' 과목">' +
             SUBJECTS.map(s => '<option value="' + esc(s) + '">' + esc(s) + '</option>').join('') +
           '</select>' +
         '</div>' +
+        routineCfgHtml() +
       '</form>' +
     '</section>';
   }).join('');
+  /* 카드를 새로 그렸으니 각 폼의 루틴 조건 입력판을 초안에 맞춰 다시 칠한다. */
+  $$('.wk-add', grid).forEach(f => paintRoutineCfg(f, f.dataset.date || ''));
 }
 /* 헤더 요약 — 보기 방식에 따라 다르게 적는다. */
 function weekSummaryHtml() {
@@ -1933,7 +2135,7 @@ function reportData() {
   const r7 = from7(now);
   const weekMap = msBySubject(r7.from, r7.to);
   const mains = mainItemsToday();
-  const routines = tasksOf('routine');
+  const routines = routinesOn(todayKey());
   const mainPend = mains.filter(t => !t.done);
   return {
     todayMap: todayMap, todayTotal: totalOf(todayMap),
@@ -2916,19 +3118,67 @@ function initEvents() {
       b.classList.toggle('on', on);
       b.setAttribute('aria-pressed', on ? 'true' : 'false');
     });
+    /* 메인을 골랐을 땐 조건 줄을 숨기고, 루틴이면 초안대로 보여 준다. */
+    paintRoutineCfg(f, f.dataset.date || '');
+  });
+
+  /* 루틴 조건 입력판 — 기간 칩·요일 칩은 조건을 바로 고치고, 주차 선택은 change에서 받는다. */
+  document.addEventListener('click', (e) => {
+    const b = e.target.closest('.wk-cfg button[data-cfg]');
+    if (!b) return;
+    const f = b.closest('.wk-add');
+    if (!f) return;
+    const key = f.dataset.date || '';
+    const c = rCfgOf(key);
+    const kind = b.dataset.cfg;
+    if (kind === 'period') {
+      c.period = (b.dataset.val === 'this' || b.dataset.val === 'range') ? b.dataset.val : 'all';
+      if (c.period === 'this') { c.from = thisWeekNo(); c.to = thisWeekNo(); }
+      if (c.period === 'range' && c.from > c.to) { c.from = thisWeekNo(); c.to = Math.min(WEEKS_TOTAL, thisWeekNo() + 3); }
+    } else if (kind === 'preset') {
+      if (b.dataset.val === 'weekday') c.days = [1, 2, 3, 4, 5];
+      else if (b.dataset.val === 'weekend') c.days = [6, 0];
+      else c.days = [1, 2, 3, 4, 5, 6, 0];
+    } else if (kind === 'day') {
+      const d = Number(b.dataset.val);
+      const i = c.days.indexOf(d);
+      if (i >= 0) {
+        if (c.days.length <= 1) { toast('요일을 하나 이상 골라 주세요'); paintRoutineCfg(f, key); return; }
+        c.days.splice(i, 1);
+      } else {
+        c.days.push(d);
+      }
+      c.days.sort((a, b2) => a - b2);
+    }
+    paintRoutineCfg(f, key);
+  });
+  document.addEventListener('change', (e) => {
+    const el = e.target;
+    if (!el || !el.classList || !el.classList.contains('cfg-w')) return;
+    const f = el.closest('.wk-add');
+    if (!f) return;
+    const key = f.dataset.date || '';
+    const c = rCfgOf(key);
+    if (el.dataset.cfg === 'from') c.from = clampWeek(el.value);
+    else if (el.dataset.cfg === 'to') c.to = clampWeek(el.value);
+    paintRoutineCfg(f, key);
   });
   document.addEventListener('submit', (e) => {
     const f = e.target.closest('.wk-add');
     if (!f) return;
     e.preventDefault();
     const key = f.dataset.date || todayKey();
-    const inp = f.querySelector('input');
-    const sel = f.querySelector('select');
+    const inp = f.querySelector('.wk-add-l input');
+    const sel = f.querySelector('.wk-add-subj');
     if (!inp) return;
     const track = f.dataset.track === 'routine' ? 'routine' : 'main';
     const typed = inp.value;
-    if (addTask(track, typed, sel ? sel.value : '', key)) {
-      if (track === 'routine') toast('루틴에 추가했어요 · 매일 반복');
+    const cfg = track === 'routine' ? rCfgValues(f.dataset.date || '') : null;
+    if (addTask(track, typed, sel ? sel.value : '', key, cfg)) {
+      if (track === 'routine') {
+        const cond = routineCondText(Object.assign({ track: 'routine' }, cfg || {}));
+        toast('루틴에 추가했어요 · ' + (cond || '매일 반복'));
+      }
       inp.value = '';
       if (f.dataset.date) {
         const again = document.querySelector('.wk-add[data-date="' + key + '"] input');
@@ -3073,6 +3323,10 @@ function init() {
   initEvents();
   const sel = $('#today-add-subject');
   if (sel) sel.innerHTML = SUBJECTS.map(s => '<option value="' + s + '">' + s + '</option>').join('');
+  /* 오늘 탭 폼에도 루틴 조건 입력판을 붙인다(처음엔 숨김 — 루틴을 고르면 나온다). */
+  const todayCfg = $('#today-add-cfg');
+  if (todayCfg) todayCfg.innerHTML = routineCfgHtml();
+  paintRoutineCfg($('#today-add'), '');
   syncPw = (function () { try { return localStorage.getItem(SYNC_PW_KEY) || ''; } catch (e) { return ''; } })();
   // 저장된 비밀번호를 입력칸에 채워 둔다 (type=password라 평소엔 가려지고, 눈 아이콘으로 바로 확인)
   if (syncPw && $('#sync-pw')) $('#sync-pw').value = syncPw;
@@ -3121,6 +3375,14 @@ function init() {
     syncKey: async function (pw) { return vaultId(pw || 'gkc-test'); },
     // 두 기기 기록을 합치는 규칙 (시험·검증용)
     mergeState: mergeState,
+    /* 루틴 적용 기간·요일 (검증용) */
+    routineActiveOn: routineActiveOn,
+    routinesOn: function (key) { return routinesOn(key || todayKey()).map(t => t.id); },
+    routineCond: function (id) { const t = S.tasks.find(x => x.id === id); return t ? routineCondText(t) : ''; },
+    addTask: addTask,
+    thisWeekNo: thisWeekNo,
+    weekNumberOf: weekNumberOf,
+    today: todayKey,
     get syncState() { return { on: hasSync(), busy: syncBusy, dirty: syncDirty, last: lastSyncAt, err: syncErrText }; },
     syncNow: syncNow
   };
