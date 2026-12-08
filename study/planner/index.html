@@ -89,6 +89,25 @@ input, select, textarea {
 }
 .install-chip:hover { background: #000; border-color: #000; }
 .install-chip .ar { font-size: 12.5px; line-height: 1; margin-top: -1px; }
+/* 동기화 상태 칩 — 켜져 있을 때만 헤더에 작게 붙고, 누르면 바로 동기화한다. */
+.sync-chip {
+  height: 26px; padding: 0 9px; display: inline-flex; align-items: center; gap: 5px;
+  border: 1px solid var(--border2); border-radius: 999px; background: var(--paper);
+  font: 600 10.5px/1 var(--mono); letter-spacing: .02em; color: var(--text3);
+  white-space: nowrap; flex-shrink: 0; max-width: 128px; overflow: hidden;
+  transition: background .12s, border-color .12s;
+}
+.sync-chip:active { background: var(--surface2); }
+.sync-chip .dot { width: 5px; height: 5px; border-radius: 50%; background: var(--ok); flex-shrink: 0; }
+.sync-chip .txt { overflow: hidden; text-overflow: ellipsis; }
+.sync-chip.busy .dot { background: var(--text3); animation: syncPulse 1s ease-in-out infinite; }
+.sync-chip.dirty { color: var(--warn); border-color: #e3d5bf; }
+.sync-chip.dirty .dot { background: var(--warn); }
+.sync-chip.err { color: var(--danger); border-color: #e6cfcb; }
+.sync-chip.err .dot { background: var(--danger); }
+@keyframes syncPulse { 0%, 100% { opacity: 1; } 50% { opacity: .2; } }
+@media (max-width: 400px) { .sync-chip { max-width: 104px; padding: 0 7px; } }
+@media (max-width: 340px) { .top-meta { display: none; } }
 
 .tabs {
   display: grid; grid-template-columns: repeat(3, 1fr);
@@ -398,6 +417,7 @@ main { flex: 1; padding: 0 16px calc(40px + var(--safe-b)); }
       <span class="brand-mark">GKC</span>
       <span class="brand-text">스터디 플래너</span>
     </div>
+    <button class="sync-chip" id="sync-chip" type="button" hidden aria-label="지금 동기화"><span class="dot"></span><span class="txt" id="sync-chip-txt">동기화</span></button>
     <button class="install-chip" id="install-chip" data-act="install" hidden><span class="ar">↓</span> 앱 설치</button>
     <span class="top-meta" id="top-date"></span>
   </header>
@@ -718,20 +738,42 @@ function blankState() {
     updatedAt: 0,
     tasks: [],
     sessions: [],
+    /* 삭제한 할 일 표시 — { [id]: deletedAt }. 옛 기록에는 없을 수 있어 없다면 {} 로 채운다. */
+    deletedTasks: {},
     /* 주차별 계획 — { '0': { '국어': '…' }, '1': { … } } (0~50주차) */
     weeks: {},
+    /* 주차 계획을 고친 시각 — 주차 단위(weekPlanMeta)와 과목 단위(weekItemMeta)를 함께 적어 둔다. */
+    weekPlanMeta: {},
+    weekItemMeta: {},
     timer: null,
+    /* 타이머 상태를 마지막으로 바꾼 시각 — 기기끼리 합칠 때 어느 쪽이 최신인지 가른다. */
+    timerAt: 0,
     /* 화면에서는 더 쓰지 않지만, 옛 기록을 지우지 않도록 그대로 들고 다닌다. */
     cards: [],
     reviews: [],
     stucks: [],
-    prefs: { timerSubject: '국어', timerMode: 'stopwatch', chartRange: 'today' }
+    prefs: { timerSubject: '국어', timerMode: 'stopwatch', chartRange: 'today' },
+    prefsUpdatedAt: 0
   };
 }
 function normalize(raw) {
   const s = blankState();
   if (!raw || typeof raw !== 'object') return s;
-  if (Array.isArray(raw.tasks)) s.tasks = raw.tasks.filter(t => t && typeof t === 'object');
+  if (Array.isArray(raw.tasks)) s.tasks = raw.tasks.filter(t => t && typeof t === 'object').map(t => {
+    /* 옛 할 일에는 updatedAt이 없었다 — 마지막으로 손댄 시각을 만들어 병합에 쓴다. */
+    if (isFinite(t.updatedAt) && Number(t.updatedAt) > 0) return t;
+    const o = Object.assign({}, t);
+    o.updatedAt = Number(t.doneAt) || Number(t.createdAt) || 0;
+    return o;
+  });
+  if (raw.deletedTasks && typeof raw.deletedTasks === 'object') {
+    const del = {};
+    Object.keys(raw.deletedTasks).forEach(id => {
+      const ts = Number(raw.deletedTasks[id]);
+      if (id && isFinite(ts) && ts > 0) del[id] = ts;
+    });
+    s.deletedTasks = del;
+  }
   if (Array.isArray(raw.sessions)) s.sessions = raw.sessions.filter(x => x && x.subject && isFinite(x.start) && isFinite(x.end));
   if (raw.weeks && typeof raw.weeks === 'object') {
     const wk = {};
@@ -746,6 +788,20 @@ function normalize(raw) {
     });
     s.weeks = wk;
   }
+  const metaIn = (raw, key) => {
+    const out = {};
+    if (raw[key] && typeof raw[key] === 'object') {
+      Object.keys(raw[key]).forEach(k => {
+        const ts = Number(raw[key][k]);
+        if (k && isFinite(ts) && ts > 0) out[k] = ts;
+      });
+    }
+    return out;
+  };
+  s.weekPlanMeta = metaIn(raw, 'weekPlanMeta');
+  s.weekItemMeta = metaIn(raw, 'weekItemMeta');
+  s.timerAt = Number(raw.timerAt) || 0;
+  s.prefsUpdatedAt = Number(raw.prefsUpdatedAt) || 0;
   // 구버전 필드(복습 카드·막힘 로그)는 읽어서 보관만 한다 — 모르는 필드(blocks 등)는 조용히 무시.
   if (Array.isArray(raw.cards)) s.cards = raw.cards.filter(c => c && typeof c === 'object');
   if (Array.isArray(raw.reviews)) s.reviews = raw.reviews.filter(r => r && typeof r === 'object');
@@ -864,10 +920,11 @@ function renderTasks() {
 function addTask(track, title, subject, key) {
   title = (title || '').trim();
   if (!title) { toast('할 일을 적어 주세요'); return false; }
+  const now = Date.now();
   S.tasks.push({
     id: uid(), track: track, title: title.slice(0, 60),
     subject: SUBJECTS.indexOf(subject) >= 0 ? subject : '기타',
-    createdAt: Date.now(), date: key || todayKey(), done: false, checks: track === 'routine' ? {} : null
+    createdAt: now, updatedAt: now, date: key || todayKey(), done: false, checks: track === 'routine' ? {} : null
   });
   save();
   refreshLists();
@@ -891,16 +948,27 @@ function toggleTask(id, key) {
     t.done = !t.done;
     t.doneAt = t.done ? Date.now() : 0;
   }
+  t.updatedAt = Date.now();
   save();
   refreshLists();
 }
 function delTask(id) {
   const i = S.tasks.findIndex(x => x.id === id);
   if (i < 0) return;
+  const gone = S.tasks[i];
   S.tasks.splice(i, 1);
+  /* 다른 기기에 남아 있는 사본도 다음 병합에서 지워지도록 삭제 시각을 남긴다. */
+  if (gone && gone.id) { S.deletedTasks[String(gone.id)] = Date.now(); pruneTombstones(); }
   save();
   refreshLists();
   toast('삭제했어요');
+}
+/* 삭제 표시는 최근 300개만 들고 간다 — 오래된 표시가 쌓여 저장 공간을 먹지 않게. */
+function pruneTombstones() {
+  const ids = Object.keys(S.deletedTasks || {});
+  if (ids.length <= 300) return;
+  ids.sort((a, b) => S.deletedTasks[a] - S.deletedTasks[b]);
+  ids.slice(0, ids.length - 300).forEach(id => { delete S.deletedTasks[id]; });
 }
 
 /* ============================================================
@@ -1018,6 +1086,7 @@ function startTaskEdit(el) {
     const v = inp.value.trim();
     if (keep && v && v !== t.title) {
       t.title = v.slice(0, 60);
+      t.updatedAt = Date.now();
       save();
       toast('고쳤어요');
     }
@@ -1102,6 +1171,10 @@ function setWeekPlan(n, subject, text) {
   if (!S.weeks[k]) S.weeks[k] = {};
   if (text) S.weeks[k][subject] = text; else delete S.weeks[k][subject];
   if (!Object.keys(S.weeks[k]).length) delete S.weeks[k];
+  /* 어느 주차·과목을 언제 고쳤는지 남겨 두면 다른 기기와 합칠 때 최신 글을 고를 수 있다. */
+  const ts = Date.now();
+  S.weekPlanMeta[k] = ts;
+  S.weekItemMeta[k + "|" + subject] = ts;
 }
 /* textarea의 data-week를 0주차까지 정확히 읽는다 — Number('0') || weekNo 로는 0주차 입력이 지금 주차로 새어 들어간다. */
 function planWeekNo(ta) {
@@ -1578,8 +1651,11 @@ function coerceMode(mode, subject) {
 }
 function setTimerMode(mode) {
   S.prefs.timerMode = mode;
-  if (S.timer) { S.timer.mode = mode; S.timer.targetMs = modeTarget(mode); }
+  touchPrefs();
+  if (S.timer) { S.timer.mode = mode; S.timer.targetMs = modeTarget(mode); S.timerAt = Date.now(); }
 }
+/* 화면 설정(과목·방식·차트 범위)을 바꾼 시각 — 기기끼리 합칠 때만 쓴다. */
+function touchPrefs() { S.prefsUpdatedAt = Date.now(); }
 function timerRunning() { return !!(S.timer && S.timer.runSince); }
 
 function startTimer() {
@@ -1593,6 +1669,7 @@ function startTimer() {
     finishTimer(true);
     S.timer = { subject: subject, mode: mode, startedAt: Date.now(), accMs: 0, runSince: Date.now(), targetMs: modeTarget(mode) };
   }
+  S.timerAt = Date.now();
   save();
   renderTimer();
   toast(subject + ' 타이머 시작');
@@ -1601,6 +1678,7 @@ function pauseTimer() {
   if (!S.timer || !S.timer.runSince) return;
   S.timer.accMs = timerElapsed(S.timer);
   S.timer.runSince = null;
+  S.timerAt = Date.now();
   save();
   renderTimer();
 }
@@ -1616,6 +1694,7 @@ function finishTimer(silent) {
     });
   }
   S.timer = null;
+  S.timerAt = Date.now();
   save();
   if (!silent) {
     toast(elapsed >= 1000 ? t.subject + ' ' + fmtMin(elapsed) + ' 기록' : '기록할 시간이 없었어요');
@@ -1627,6 +1706,7 @@ function finishTimer(silent) {
 }
 function discardTimer() {
   S.timer = null;
+  S.timerAt = Date.now();
   save();
   renderTimer();
   toast('이번 세션을 버렸어요');
@@ -2128,24 +2208,60 @@ function resetAll(btn) {
   toast('초기화했어요');
 }
 
-/* ---- 동기화: 학습노트와 키가 완전히 다른 플래너 전용 저장소 ---- */
+/* ---- 동기화: 학습노트와 키가 완전히 다른 플래너 전용 저장소 ----
+   두 기기가 서로 덮어쓰지 않도록, 올리기 전에 서버 기록을 먼저 받아 '합친 뒤' 올린다.
+   암호화 형식(AES-GCM · PBKDF2 150000 · gkc-planner-vault: 키)은 그대로라
+   예전에 올려 둔 서버 기록도 그대로 읽는다. */
+const DIRTY_KEY = 'gkc-planner-sync-dirty';
+const SYNC_COOLDOWN = 15000;   // 화면에 돌아올 때 자동 동기화 최소 간격
+
 let syncPw = '';
 let syncPushTimer = null;
 let syncBusy = false;
 let applyingRemote = false;
+let syncDirty = false;        // 아직 서버에 못 올린 변경이 있는가
+let changeSeq = 0;            // 올리는 사이에 또 고쳤는지 세는 번호
+let lastSyncAt = 0;
+let lastSyncTry = 0;
+let lastKeepaliveAt = 0;
+let syncErrText = '';
 
 function hasSync() { return !!syncPw; }
+
+function syncChipPaint() {
+  const chip = $('#sync-chip');
+  if (!chip) return;
+  if (!hasSync()) { chip.hidden = true; return; }
+  chip.hidden = false;
+  let kind = '', text = '';
+  if (syncBusy) { kind = 'busy'; text = '동기화 중…'; }
+  else if (syncDirty) { kind = 'dirty'; text = navigator.onLine === false ? '오프라인 대기' : '동기화 대기'; }
+  else if (syncErrText) { kind = 'err'; text = '오류'; }
+  else if (lastSyncAt) { kind = 'ok'; text = '동기화됨 · ' + fmtHM(lastSyncAt); }
+  else { kind = 'ok'; text = '동기화 켜짐'; }
+  chip.className = 'sync-chip' + (kind === 'ok' ? '' : ' ' + kind);
+  const label = text + ' · 눌러서 지금 동기화';
+  const t = $('#sync-chip-txt');
+  if (t) t.textContent = text;
+  chip.setAttribute('aria-label', label);
+  chip.title = label;
+}
 function syncEnabledUI() {
   const on = hasSync();
   $('#sync-badge').textContent = on ? '켜짐' : '꺼짐';
   $('#btn-sync-off').disabled = !on;
   $('#btn-sync-push').disabled = !on || syncBusy;
   $('#btn-sync-pull').disabled = !on || syncBusy;
+  syncChipPaint();
 }
 function setSyncStatus(kind, text) {
   const el = $('#sync-status');
-  el.className = 'sync-status' + (kind ? ' ' + kind : '');
-  el.textContent = text || '';
+  syncErrText = kind === 'err' ? (text || '오류') : '';
+  if (el) {
+    el.className = 'sync-status' + (kind ? ' ' + kind : '');
+    el.textContent = text || '';
+  }
+  syncChipPaint();
 }
 function bufToB64(buf) {
   const bytes = buf instanceof Uint8Array ? buf : new Uint8Array(buf);
@@ -2188,64 +2304,292 @@ async function decryptState(env, pw) {
   const plain = await crypto.subtle.decrypt({ name: 'AES-GCM', iv: b64ToBuf(env.iv) }, key, b64ToBuf(env.ct));
   return JSON.parse(new TextDecoder().decode(plain));
 }
+
+/* ---- 두 기기 기록 합치기 ----
+   · 세션: id 합집합(같은 id는 더 길게 기록된 쪽)
+   · 할 일: id 합집합, 같은 id는 updatedAt이 최신인 쪽. deletedTasks가 더 나중이면 삭제 유지
+   · 주차 계획: 주차·과목을 합집합으로 살리고, 같은 칸은 과목 단위 → 주차 단위 → 기기 순으로 최신 쪽
+   · prefs·timer: 더 최신 쪽 (이 기기에서 타이머가 돌고 있으면 이 기기 타이머 유지)
+   결과: { state, localChanged, needsPush } */
+function taskKeyOf(t) {
+  if (t && t.id) return String(t.id);
+  return 'x|' + (Number(t && t.createdAt) || 0) + '|' + String((t && t.title) || '');
+}
+function taskStamp(t) {
+  return Number(t && t.updatedAt) || Number(t && t.doneAt) || Number(t && t.createdAt) || 0;
+}
+function sessionKeyOf(x) {
+  return x && x.id ? String(x.id) : 'x|' + x.subject + '|' + x.start + '|' + x.end;
+}
+function sessionSize(x) {
+  return Number(x && x.ms) || Math.max(0, (Number(x && x.end) || 0) - (Number(x && x.start) || 0));
+}
+function legacyKeyOf(x) {
+  if (x && x.id) return 'i|' + x.id;
+  try { return 'j|' + JSON.stringify(x); } catch (e) { return 'r|' + String(x); }
+}
+function hasContent(s) {
+  return !!(s.tasks.length || s.sessions.length || Object.keys(s.weeks).length ||
+    s.cards.length || s.reviews.length || s.stucks.length);
+}
+/* 병합 비교용 — 화면에 영향을 주는 내용만(맨 위 updatedAt은 빼고) 문자열로 만든다. */
+function coreJson(state) {
+  const s = normalize(state);
+  const o = {};
+  Object.keys(s).forEach(k => { if (k !== 'updatedAt') o[k] = s[k]; });
+  return JSON.stringify(o);
+}
+function mergeState(local, remote) {
+  const L = normalize(local), R = normalize(remote);
+  const out = blankState();
+
+  // 1. 순공 세션 — id 기준 합집합
+  const sess = {};
+  const putSession = (x, side) => {
+    const k = sessionKeyOf(x);
+    const cur = sess[k];
+    if (!cur) { sess[k] = { x: x, side: side }; return; }
+    const d = sessionSize(x) - sessionSize(cur.x);
+    if (d > 0 || (d === 0 && (Number(x.end) || 0) > (Number(cur.x.end) || 0))) sess[k] = { x: x, side: side };
+  };
+  L.sessions.forEach(x => putSession(x, 'L'));
+  R.sessions.forEach(x => putSession(x, 'R'));
+  out.sessions = Object.keys(sess).map(k => sess[k].x).sort((a, b) =>
+    (Number(a.start) || 0) - (Number(b.start) || 0) || String(a.id || '').localeCompare(String(b.id || '')));
+
+  // 2. 할 일 — id 기준 합집합 + 삭제 표시
+  const deleted = {};
+  [L.deletedTasks, R.deletedTasks].forEach(m => Object.keys(m).forEach(id => {
+    deleted[id] = Math.max(Number(deleted[id]) || 0, Number(m[id]) || 0);
+  }));
+  const tasks = {};
+  const putTask = (t, side) => {
+    const k = taskKeyOf(t);
+    const cur = tasks[k];
+    if (!cur) { tasks[k] = { x: t, side: side }; return; }
+    const a = taskStamp(t), b = taskStamp(cur.x);
+    if (a > b || (a === b && side === 'L')) tasks[k] = { x: t, side: side };
+  };
+  L.tasks.forEach(t => putTask(t, 'L'));
+  R.tasks.forEach(t => putTask(t, 'R'));
+  out.tasks = Object.keys(tasks).map(k => tasks[k].x)
+    .filter(t => {
+      const k = taskKeyOf(t), dead = Number(deleted[k]) || 0;
+      return !(dead && dead >= taskStamp(t));
+    })
+    .sort((a, b) => (Number(a.createdAt) || 0) - (Number(b.createdAt) || 0) ||
+      taskKeyOf(a).localeCompare(taskKeyOf(b)));
+  out.deletedTasks = deleted;
+
+  // 3. 주차별 계획 — 양쪽에 나뉘어 적힌 주차·과목을 모두 살린다
+  const weekKeys = {};
+  Object.keys(L.weeks).forEach(k => { weekKeys[k] = true; });
+  Object.keys(R.weeks).forEach(k => { weekKeys[k] = true; });
+  Object.keys(weekKeys).forEach(k => {
+    const lw = L.weeks[k] || {}, rw = R.weeks[k] || {};
+    const one = {};
+    WEEK_SUBJECTS.forEach(sub => {
+      const a = typeof lw[sub] === 'string' ? lw[sub] : '';
+      const b = typeof rw[sub] === 'string' ? rw[sub] : '';
+      if (!a && !b) return;
+      if (!a || !b || a === b) { one[sub] = a || b; return; }
+      const ik = k + '|' + sub;
+      const li = Number(L.weekItemMeta[ik]) || 0, ri = Number(R.weekItemMeta[ik]) || 0;
+      const lwk = Number(L.weekPlanMeta[k]) || 0, rwk = Number(R.weekPlanMeta[k]) || 0;
+      let pickLocal;
+      if (li !== ri) pickLocal = li > ri;
+      else if (lwk !== rwk) pickLocal = lwk > rwk;
+      else pickLocal = (Number(L.updatedAt) || 0) >= (Number(R.updatedAt) || 0);
+      one[sub] = pickLocal ? a : b;
+    });
+    if (Object.keys(one).length) out.weeks[k] = one;
+  });
+  const maxMap = (ms) => {
+    const o = {};
+    ms.forEach(m => Object.keys(m).forEach(k => { o[k] = Math.max(Number(o[k]) || 0, Number(m[k]) || 0); }));
+    return o;
+  };
+  out.weekPlanMeta = maxMap([L.weekPlanMeta, R.weekPlanMeta]);
+  out.weekItemMeta = maxMap([L.weekItemMeta, R.weekItemMeta]);
+
+  // 4. 화면 설정 — 더 최신에 손댄 쪽(같으면 이 기기 것 유지)
+  const lp = Number(L.prefsUpdatedAt) || 0, rp = Number(R.prefsUpdatedAt) || 0;
+  out.prefs = rp > lp ? R.prefs : L.prefs;
+  out.prefsUpdatedAt = Math.max(lp, rp);
+
+  // 5. 타이머 — 이 기기에서 돌고 있으면 그대로, 아니면 마지막으로 손댄 쪽
+  out.timer = (L.timer && L.timer.runSince)
+    ? L.timer
+    : ((Number(R.timerAt) || 0) > (Number(L.timerAt) || 0) ? R.timer : L.timer);
+  out.timerAt = Math.max(Number(L.timerAt) || 0, Number(R.timerAt) || 0);
+
+  // 6. 옛 기록(복습 카드·막힘 로그)도 잃지 않게 합집합으로 들고 간다
+  const union = (a, b) => {
+    const seen = {}, o = [];
+    a.concat(b).forEach(x => { const k = legacyKeyOf(x); if (!seen[k]) { seen[k] = 1; o.push(x); } });
+    return o;
+  };
+  out.cards = union(L.cards, R.cards);
+  out.reviews = union(L.reviews, R.reviews);
+  out.stucks = union(L.stucks, R.stucks);
+  out.deletedTasks = deleted;
+
+  out.updatedAt = Math.max(Number(L.updatedAt) || 0, Number(R.updatedAt) || 0);
+  const lJson = coreJson(L), rJson = coreJson(R), oJson = coreJson(out);
+  return { state: out, localChanged: oJson !== lJson, needsPush: oJson !== rJson };
+}
+/* ---- 미전송 변경 표시 (오프라인·닫힘 대비) ---- */
+function persistDirty(on) {
+  try { if (on) localStorage.setItem(DIRTY_KEY, '1'); else localStorage.removeItem(DIRTY_KEY); } catch (e) {}
+}
+function markDirty() {
+  syncDirty = true;
+  changeSeq++;
+  persistDirty(true);
+  syncChipPaint();
+}
+function clearDirty(seq) {
+  if (seq != null && seq !== changeSeq) return false;   // 올리는 사이에 또 고쳤으면 그대로 대기
+  syncDirty = false;
+  persistDirty(false);
+  syncChipPaint();
+  return true;
+}
+
+/* ---- 서버와 주고받기 ---- */
+async function downloadState() {
+  const id = await vaultId(syncPw);
+  const res = await fetch(SYNC_URL + '/v1/' + id, { method: 'GET', cache: 'no-store' });
+  if (!res.ok) throw new Error('GET ' + res.status);
+  const text = (await res.text()).trim();
+  if (!text || text === 'null') return null;
+  const env = JSON.parse(text);
+  let data;
+  try {
+    data = await decryptState(env, syncPw);
+  } catch (e) {
+    const err = new Error('decrypt');
+    err.code = 'decrypt';
+    throw err;
+  }
+  return normalize(data);
+}
+async function uploadState(keepalive) {
+  const env = await encryptState(S, syncPw);
+  const id = await vaultId(syncPw);
+  const res = await fetch(SYNC_URL + '/v1/' + id, {
+    method: 'PUT', headers: { 'Content-Type': 'application/json' },
+    body: JSON.stringify(env), keepalive: !!keepalive
+  });
+  if (!res.ok) throw new Error('PUT ' + res.status);
+  lastSyncAt = Date.now();
+  return true;
+}
+
 function scheduleSyncPush() {
   if (!hasSync() || applyingRemote) return;
+  markDirty();
   clearTimeout(syncPushTimer);
-  syncPushTimer = setTimeout(() => { pushSync(false); }, 4000);
+  syncPushTimer = setTimeout(() => { syncPushTimer = null; pushSync(false); }, 4000);
 }
-async function pushSync(manual) {
-  if (!hasSync()) { if (manual) toast('먼저 동기화를 켜 주세요'); return; }
-  if (syncBusy) return;
-  syncBusy = true; syncEnabledUI();
+
+/* 올리기만 — 닫히는 순간(keepalive)·미전송 재전송에 쓴다.
+   사람이 누른 '지금 올리기'는 서버 기록을 먼저 합친 뒤 올린다(덮어쓰기 방지). */
+async function pushSync(manual, opts) {
+  opts = opts || {};
+  if (manual && !opts.keepalive) return syncNow(true);
+  if (!hasSync()) { if (manual) toast('먼저 동기화를 켜 주세요'); return false; }
+  if (syncBusy) return false;
+  opts = opts || {};
+  syncBusy = true; lastSyncTry = Date.now();
+  syncEnabledUI();
+  const seq = changeSeq;
   try {
     setSyncStatus('', '올리는 중…');
-    const env = await encryptState(S, syncPw);
-    const id = await vaultId(syncPw);
-    const res = await fetch(SYNC_URL + '/v1/' + id, {
-      method: 'PUT', headers: { 'Content-Type': 'application/json' }, body: JSON.stringify(env)
-    });
-    if (!res.ok) throw new Error('PUT ' + res.status);
-    setSyncStatus('ok', '올렸어요 · ' + fmtHM(Date.now()));
+    await uploadState(opts.keepalive);
+    clearDirty(seq);
+    setSyncStatus('ok', '올렸어요 · ' + fmtHM(lastSyncAt));
     if (manual) toast('플래너 데이터를 올렸어요');
+    return true;
   } catch (e) {
+    if (!opts.keepalive) markDirty();
     setSyncStatus('err', '올리기 실패 — ' + (e && e.message ? e.message : '네트워크 오류'));
     if (manual) toast('올리지 못했어요');
+    return false;
   } finally {
-    syncBusy = false; syncEnabledUI();
+    syncBusy = false;
+    syncEnabledUI();
   }
 }
-async function pullSync(manual) {
-  if (!hasSync()) { if (manual) toast('먼저 동기화를 켜 주세요'); return; }
-  if (syncBusy) return;
-  syncBusy = true; syncEnabledUI();
+
+/* 받기 → 합치기 → 필요할 때만 올리기. 새 기기에서 '켜기'를 눌러도 서버 기록을 지우지 않는다. */
+async function syncNow(manual) {
+  if (!hasSync()) { if (manual) toast('먼저 동기화를 켜 주세요'); return false; }
+  if (syncBusy) return false;
+  syncBusy = true; lastSyncTry = Date.now();
+  syncEnabledUI();
+  const seq = changeSeq;
   try {
     setSyncStatus('', '확인 중…');
-    const id = await vaultId(syncPw);
-    const res = await fetch(SYNC_URL + '/v1/' + id, { method: 'GET' });
-    if (!res.ok) throw new Error('GET ' + res.status);
-    const text = (await res.text()).trim();
-    if (!text || text === 'null') { setSyncStatus('', '서버에 저장된 플래너 데이터가 아직 없어요'); return; }
-    const env = JSON.parse(text);
-    const remote = normalize(await decryptState(env, syncPw));
-    if (!remote.updatedAt || remote.updatedAt <= S.updatedAt) {
-      setSyncStatus('ok', '이 기기가 최신이에요 (' + fmtHM(S.updatedAt) + ')');
-      return;
+    const remote = await downloadState();
+    let merged = null;
+    if (remote) {
+      merged = mergeState(S, remote);
+      if (merged.localChanged) {
+        applyingRemote = true;
+        S = merged.state;
+        applyingRemote = false;
+        save({ sync: false });
+        renderAll();
+      }
     }
-    applyingRemote = true;
-    S = remote;
-    applyingRemote = false;
-    save({ sync: false });
-    renderAll();
-    setSyncStatus('ok', '다른 기기 기록을 불러왔어요 · ' + fmtHM(S.updatedAt));
-    toast('다른 기기 기록을 불러왔어요');
+    let uploaded = false;
+    if (!remote) {
+      if (!hasContent(S)) {
+        lastSyncAt = Date.now();
+        clearDirty(seq);
+        setSyncStatus('', '서버에 저장된 플래너 데이터가 아직 없어요');
+        return true;
+      }
+      await uploadState(false);
+      uploaded = true;
+    } else if (merged.needsPush) {
+      await uploadState(false);
+      uploaded = true;
+    } else {
+      lastSyncAt = Date.now();
+    }
+    clearDirty(seq);
+    let msg;
+    if (!remote) msg = '이 기기 기록을 서버에 처음 올렸어요 · ' + fmtHM(lastSyncAt);
+    else if (merged.localChanged && uploaded) msg = '양쪽 기기 기록을 합쳤어요 · ' + fmtHM(lastSyncAt);
+    else if (uploaded) msg = '올렸어요 · ' + fmtHM(lastSyncAt);
+    else if (merged.localChanged) msg = '다른 기기 기록을 더했어요 · ' + fmtHM(lastSyncAt);
+    else msg = '동기화됨 · ' + fmtHM(lastSyncAt);
+    setSyncStatus('ok', msg);
+    if (manual) toast(remote && merged.localChanged ? '양쪽 기기 기록을 합쳤어요' : '동기화했어요');
+    else if (remote && merged.localChanged) toast('다른 기기 기록과 합쳤어요');
+    return true;
   } catch (e) {
     const msg = String(e && e.message || e);
-    setSyncStatus('err', /decrypt|OperationError|AES/i.test(msg) ? '비밀번호가 달라 읽지 못했어요' : '내려받기 실패 — ' + msg);
-    if (manual) toast('내려받지 못했어요');
+    if (e && e.code === 'decrypt') {
+      /* 비밀번호가 다르면 서버 기록을 건드리지 않는다 — 이 기기 기록도 그대로. */
+      setSyncStatus('err', '비밀번호가 달라 서버 기록을 읽지 못했어요. 서버 기록은 덮어쓰지 않았어요.');
+      if (manual) toast('비밀번호를 확인해 주세요 (서버 기록은 그대로예요)');
+    } else {
+      markDirty();
+      setSyncStatus('err', '동기화 실패 — ' + msg);
+      if (manual) toast('동기화하지 못했어요');
+    }
+    return false;
   } finally {
-    syncBusy = false; syncEnabledUI();
+    syncBusy = false;
+    syncEnabledUI();
   }
 }
+
+/* '지금 내려받기' — 이제 합치기까지 한다. */
+async function pullSync(manual) { return syncNow(manual); }
 function setPwVisible(show) {
   const inp = $('#sync-pw'), btn = $('#btn-sync-eye');
   if (!inp || !btn) return;
@@ -2268,16 +2612,50 @@ function syncOn(pw) {
   $('#sync-pw').value = '';
   setPwVisible(false);
   syncEnabledUI();
-  setSyncStatus('ok', '켜졌어요 · 플래너 전용 키로 암호화합니다 (학습노트와 분리)');
+  setSyncStatus('', '켜졌어요 · 서버 기록을 확인하는 중… (플래너 전용 키)');
   toast('동기화를 켰어요');
-  pushSync(false);
+  syncNow(false);   // 빈 기기에서 켜도 서버 기록을 먼저 받아 합친다
 }
 function syncOff() {
   syncPw = '';
+  syncDirty = false;
+  persistDirty(false);
+  clearTimeout(syncPushTimer);
+  syncPushTimer = null;
+  lastSyncAt = 0;
   try { localStorage.removeItem(SYNC_PW_KEY); } catch (e) {}
   syncEnabledUI();
   setSyncStatus('', '동기화를 껐어요. 기록은 이 기기에 그대로 남아 있습니다.');
   toast('동기화를 껐어요');
+}
+
+/* 앱 전환·닫기·연결 복귀에 맞춰 자동으로 맞춘다. */
+function initSyncAuto() {
+  syncDirty = (function () { try { return localStorage.getItem(DIRTY_KEY) === '1'; } catch (e) { return false; } })();
+  const pushNow = () => {
+    if (!hasSync()) return;
+    if (!syncDirty && !syncPushTimer) return;
+    if (Date.now() - lastKeepaliveAt < 1000) return;
+    lastKeepaliveAt = Date.now();
+    clearTimeout(syncPushTimer);
+    syncPushTimer = null;
+    pushSync(false, { keepalive: true });
+  };
+  document.addEventListener('visibilitychange', () => {
+    if (document.hidden) { pushNow(); return; }
+    if (!hasSync()) return;
+    if (Date.now() - lastSyncTry < SYNC_COOLDOWN) return;
+    if (navigator.onLine === false) { syncChipPaint(); return; }
+    syncNow(false);
+  });
+  window.addEventListener('pagehide', pushNow);
+  window.addEventListener('online', () => {
+    if (!hasSync()) return;
+    syncChipPaint();
+    if (syncDirty) syncNow(false);
+  });
+  window.addEventListener('offline', syncChipPaint);
+  syncChipPaint();
 }
 
 /* ============================================================
@@ -2310,6 +2688,7 @@ function initEvents() {
     if (S.timer && S.timer.runSince) { toast('진행 중인 세션을 먼저 종료해 주세요'); return; }
     const subject = b.dataset.subject;
     S.prefs.timerSubject = subject;
+    touchPrefs();
     if (S.timer && !S.timer.runSince) { S.timer.subject = subject; }
     // 이전 과목의 실전 시간이 걸려 있으면 새 과목 실전 시간으로(과목에 없으면 25분으로) 넘어간다
     if (isRealMode(S.timer ? S.timer.mode : S.prefs.timerMode)) {
@@ -2349,6 +2728,7 @@ function initEvents() {
     const b = e.target.closest('[data-range]');
     if (!b) return;
     S.prefs.chartRange = b.dataset.range;
+    touchPrefs();
     save();
     renderStudyChart();
   });
@@ -2389,6 +2769,8 @@ function initEvents() {
   $('#btn-sync-push').addEventListener('click', () => pushSync(true));
   $('#btn-sync-pull').addEventListener('click', () => pullSync(true));
   $('#sync-pw').addEventListener('keydown', (e) => { if (e.key === 'Enter') syncOn($('#sync-pw').value); });
+  const syncChipBtn = $('#sync-chip');
+  if (syncChipBtn) syncChipBtn.addEventListener('click', () => syncNow(true));
 
   // 공통 위임 (data-act)
   document.addEventListener('click', (e) => {
@@ -2564,6 +2946,7 @@ function init() {
   syncPw = (function () { try { return localStorage.getItem(SYNC_PW_KEY) || ''; } catch (e) { return ''; } })();
   syncEnabledUI();
   if (hasSync()) setSyncStatus('', '동기화 켜짐 · 플래너 전용 키');
+  initSyncAuto();
   renderAll();
   initPWA();
   setInterval(tick, 1000);
@@ -2601,7 +2984,11 @@ function init() {
       const back = await decryptState(env, pw || 'gkc-test');
       return { ok: Array.isArray(back.sessions) && back.sessions.length === S.sessions.length, bytes: env.ct.length };
     },
-    syncKey: async function (pw) { return vaultId(pw || 'gkc-test'); }
+    syncKey: async function (pw) { return vaultId(pw || 'gkc-test'); },
+    // 두 기기 기록을 합치는 규칙 (시험·검증용)
+    mergeState: mergeState,
+    get syncState() { return { on: hasSync(), busy: syncBusy, dirty: syncDirty, last: lastSyncAt, err: syncErrText }; },
+    syncNow: syncNow
   };
 }
 
