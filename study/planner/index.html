@@ -2201,7 +2201,8 @@ function resetAll(btn) {
   try { localStorage.setItem(BACKUP_KEY, JSON.stringify(S)); } catch (e) {}
   try { localStorage.removeItem(KEY); } catch (e) {}
   S = blankState();
-  save({ sync: false });
+  /* 동기화 중이면 서버에도 빈 기록을 올린다 — 안 그러면 다음 동기화 때 합치기 규칙 때문에 지운 기록이 되살아난다. */
+  if (hasSync()) save(); else save({ sync: false });
   renderAll();
   $('#btn-restore').hidden = false;
   $('#data-status').textContent = '초기화했어요. 필요하면 [이전 데이터 복원]으로 되돌릴 수 있어요.';
