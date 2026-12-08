@@ -374,6 +374,21 @@ main { flex: 1; padding: 0 16px calc(40px + var(--safe-b)); }
 
 /* ===== 주차별 계획 (0~50주차) ===== */
 .week-tools .wk-nav { flex-shrink: 0; }
+/* 이번 주 컨셉 — 주차마다 한 줄로 적는 테마·목표 */
+.wk-concept {
+  display: flex; align-items: center; gap: 9px; margin-top: 10px;
+  padding: 0 11px; min-height: 40px;
+  background: var(--paper); border: 1px solid var(--border); border-radius: var(--radius);
+}
+.wk-concept:focus-within { border-color: var(--text); }
+.wk-concept-l { flex: 0 0 auto; font: 600 10px/1 var(--font); letter-spacing: .04em; color: var(--text4); white-space: nowrap; }
+.wk-concept-in {
+  flex: 1; min-width: 0; height: 38px; padding: 0; border: 0; background: transparent;
+  color: var(--text); font: 500 15.5px/1.4 var(--font); letter-spacing: -.01em; outline: none;
+  text-overflow: ellipsis;
+}
+.wk-concept-in::placeholder { color: var(--text4); font-weight: 400; }
+@media (max-width: 480px) { .wk-concept-in { font-size: 16px; } }
 .wk-sel { flex: 1 1 130px; min-width: 0; height: 34px; padding: 0 6px; font-size: 12.5px; }
 .week-plans { display: grid; grid-template-columns: 1fr; gap: 10px; }
 @media (min-width: 760px) { .week-plans { grid-template-columns: 1fr 1fr; } }
@@ -534,6 +549,11 @@ main { flex: 1; padding: 0 16px calc(40px + var(--safe-b)); }
           </div>
           <select class="input sel wk-sel" id="week-select" aria-label="주차 선택"></select>
         </div>
+        <label class="wk-concept" for="week-concept">
+          <span class="wk-concept-l">이번 주 컨셉</span>
+          <input class="wk-concept-in" id="week-concept" type="text" maxlength="120" autocomplete="off" spellcheck="false"
+            placeholder="예: 튜토리얼 완성 · 기출 집중" aria-label="이번 주 컨셉">
+        </label>
       </div>
 
       <p class="wk-day-note" id="week-day-note" hidden>요일 카드의 <b>메인</b>은 그날 할 일, <b>루틴</b>은 매일 반복되는 항목입니다. 여기서 넣은 오늘 할 일은 <b>오늘</b> 탭에도 그대로 나와요.</p>
@@ -745,6 +765,10 @@ function blankState() {
     /* 주차 계획을 고친 시각 — 주차 단위(weekPlanMeta)와 과목 단위(weekItemMeta)를 함께 적어 둔다. */
     weekPlanMeta: {},
     weekItemMeta: {},
+    /* 주차별 컨셉(테마·한 줄 목표) — { '1': '튜토리얼 완성' } (0~50주차) */
+    weekConcepts: {},
+    /* 주차 컨셉을 고친 시각 — { '1': updatedAt }. 기기끼리 합칠 때 어느 글을 고를지 가른다. */
+    weekConceptMeta: {},
     timer: null,
     /* 타이머 상태를 마지막으로 바꾼 시각 — 기기끼리 합칠 때 어느 쪽이 최신인지 가른다. */
     timerAt: 0,
@@ -800,6 +824,23 @@ function normalize(raw) {
   };
   s.weekPlanMeta = metaIn(raw, 'weekPlanMeta');
   s.weekItemMeta = metaIn(raw, 'weekItemMeta');
+  /* 주차 컨셉 — 옛 기록에는 없는 필드다. 없거나 이상하면 빈 객체로 둔다. */
+  if (raw.weekConcepts && typeof raw.weekConcepts === 'object') {
+    const wc = {};
+    Object.keys(raw.weekConcepts).forEach(k => {
+      const n = parseInt(k, 10);
+      if (!(n >= 0 && n <= WEEKS_TOTAL)) return;
+      const v = raw.weekConcepts[k];
+      if (typeof v !== 'string' || !v.trim()) return;
+      wc[String(n)] = v.trim().slice(0, 120);
+    });
+    s.weekConcepts = wc;
+  }
+  const wcMeta = metaIn(raw, 'weekConceptMeta');
+  Object.keys(wcMeta).forEach(k => {
+    const n = parseInt(k, 10);
+    if (n >= 0 && n <= WEEKS_TOTAL) s.weekConceptMeta[String(n)] = wcMeta[k];
+  });
   s.timerAt = Number(raw.timerAt) || 0;
   s.prefsUpdatedAt = Number(raw.prefsUpdatedAt) || 0;
   // 구버전 필드(복습 카드·막힘 로그)는 읽어서 보관만 한다 — 모르는 필드(blocks 등)는 조용히 무시.
@@ -1176,6 +1217,22 @@ function setWeekPlan(n, subject, text) {
   S.weekPlanMeta[k] = ts;
   S.weekItemMeta[k + "|" + subject] = ts;
 }
+/* 주차 컨셉 — 그 주차에 한 줄로 적는 테마·목표. 없으면 빈 문자열. */
+function weekConceptOf(n) {
+  const k = String(clampWeek(n));
+  const v = S.weekConcepts && S.weekConcepts[k];
+  return typeof v === 'string' ? v : '';
+}
+function setWeekConcept(n, text) {
+  const k = String(clampWeek(n));
+  if (!S.weekConcepts || typeof S.weekConcepts !== 'object') S.weekConcepts = {};
+  if (!S.weekConceptMeta || typeof S.weekConceptMeta !== 'object') S.weekConceptMeta = {};
+  /* 한 줄짜리라 줄바꿈·연속 공백은 한 칸으로 접어 둔다. */
+  const v = String(text == null ? '' : text).replace(/[\r\n\t]+/g, ' ').replace(/ {2,}/g, ' ').trim().slice(0, 120);
+  if (v) S.weekConcepts[k] = v; else delete S.weekConcepts[k];
+  /* 지운 때도 시각을 남긴다 — 다른 기기에서 지운 컨셉이 되살아나지 않게. */
+  S.weekConceptMeta[k] = Date.now();
+}
 /* textarea의 data-week를 0주차까지 정확히 읽는다 — Number('0') || weekNo 로는 0주차 입력이 지금 주차로 새어 들어간다. */
 function planWeekNo(ta) {
   const n = Number(ta && ta.dataset ? ta.dataset.week : NaN);
@@ -1235,6 +1292,12 @@ function renderWeek(force) {
   }
   const summary = $('#week-summary');
   if (summary) summary.innerHTML = weekSummaryHtml();
+  /* 컨셉 입력칸 — 입력 중이 아닐 때만 그 주차 글자로 맞춘다(입력 중 커서가 튀지 않게). */
+  const cpt = $('#week-concept');
+  if (cpt) {
+    const v = weekConceptOf(weekNo);
+    if (cpt.value !== v && document.activeElement !== cpt) cpt.value = v;
+  }
   const nowBtn = $('#week-now');
   if (nowBtn) nowBtn.disabled = weekNo === thisWeekNo();
   const prev = $('[data-act="week-prev"]');
@@ -1303,6 +1366,7 @@ function weekPlanModel(n) {
     label: no === thisWeekNo() ? '이번 주' : '',
     exam: examTagText(no),
     dday: daysToCsat(),
+    concept: weekConceptOf(no),
     plans: WEEK_SUBJECTS.map(s => ({ subject: s, text: p[s] }))
   };
 }
@@ -1320,6 +1384,20 @@ function wrapLines(g, text, maxW) {
     out.push(line);
   });
   return out;
+}
+/* 주차 컨셉 한 줄 — 있으면 헤더 날짜 줄 아래에 덧붙이고, 없으면 그대로 둔다. 늘어난 만큼의 y를 돌려준다. */
+function drawConceptLine(g, concept, y, maxW, PAD, INK, INK3) {
+  if (!concept) return y;
+  const fs = 25, top = 7;
+  g.textAlign = 'left';
+  g.font = '600 ' + Math.round(fs * 0.84) + 'px ' + PLAN_FAM;
+  g.fillStyle = INK3;
+  g.fillText('컨셉', PAD, y + top + fs);
+  const lw = g.measureText('컨셉').width + 14;
+  g.font = '600 ' + fs + 'px ' + PLAN_FAM;
+  g.fillStyle = INK;
+  g.fillText(fitText(g, concept, maxW - lw), PAD + lw, y + top + fs);
+  return y + top + Math.round(fs * 2.05);
 }
 function drawWeekPlan(m) {
   const W = WEEK_PDF.w, H = WEEK_PDF.h, PAD = WEEK_PDF.pad;
@@ -1346,6 +1424,7 @@ function drawWeekPlan(m) {
   const rangeLine = m.range + (m.label ? '  ·  ' + m.label : '') + (m.exam ? '  ·  ' + m.exam : '');
   g.fillText(rangeLine, PAD, y + 26);
   y += 34;
+  y = drawConceptLine(g, m.concept, y, maxW, PAD, INK, INK3);
   g.fillStyle = INK; g.fillRect(PAD, y, maxW, 2);
   y += 30;
 
@@ -1446,7 +1525,8 @@ function weekDaysModel(n) {
   return {
     no: no, days: days, total: total, done: done, ms: ms,
     pct: total ? Math.round(done / total * 100) : 0,
-    range: weekRangeShort(no), label: label, exam: exam
+    range: weekRangeShort(no), label: label, exam: exam,
+    concept: weekConceptOf(no)
   };
 }
 function drawWeekPlanDays(m) {
@@ -1478,6 +1558,7 @@ function drawWeekPlanDays(m) {
   g.fillText('할 일 ' + m.done + '/' + m.total + ' · ' + m.pct + '%', right, y + 26);
   g.textAlign = 'left';
   y += 34;
+  y = drawConceptLine(g, m.concept, y, maxW, PAD, INK, INK3);
   g.fillStyle = INK; g.fillRect(PAD, y, maxW, 2);
   y += 26;
 
@@ -2310,6 +2391,7 @@ async function decryptState(env, pw) {
    · 세션: id 합집합(같은 id는 더 길게 기록된 쪽)
    · 할 일: id 합집합, 같은 id는 updatedAt이 최신인 쪽. deletedTasks가 더 나중이면 삭제 유지
    · 주차 계획: 주차·과목을 합집합으로 살리고, 같은 칸은 과목 단위 → 주차 단위 → 기기 순으로 최신 쪽
+   · 주차 컨셉: 주차마다 고친 시각이 더 나중인 쪽, 한쪽에만 있으면 보존
    · prefs·timer: 더 최신 쪽 (이 기기에서 타이머가 돌고 있으면 이 기기 타이머 유지)
    결과: { state, localChanged, needsPush } */
 function taskKeyOf(t) {
@@ -2330,7 +2412,7 @@ function legacyKeyOf(x) {
   try { return 'j|' + JSON.stringify(x); } catch (e) { return 'r|' + String(x); }
 }
 function hasContent(s) {
-  return !!(s.tasks.length || s.sessions.length || Object.keys(s.weeks).length ||
+  return !!(s.tasks.length || s.sessions.length || Object.keys(s.weeks).length || Object.keys(s.weekConcepts).length ||
     s.cards.length || s.reviews.length || s.stucks.length);
 }
 /* 병합 비교용 — 화면에 영향을 주는 내용만(맨 위 updatedAt은 빼고) 문자열로 만든다. */
@@ -2412,6 +2494,27 @@ function mergeState(local, remote) {
   };
   out.weekPlanMeta = maxMap([L.weekPlanMeta, R.weekPlanMeta]);
   out.weekItemMeta = maxMap([L.weekItemMeta, R.weekItemMeta]);
+
+  // 3-b. 주차 컨셉 — 주차마다 더 최신에 고친 쪽을 쓰고, 한쪽에만 있으면 살린다
+  const cptKeys = {};
+  Object.keys(L.weekConcepts).forEach(k => { cptKeys[k] = true; });
+  Object.keys(R.weekConcepts).forEach(k => { cptKeys[k] = true; });
+  Object.keys(cptKeys).forEach(k => {
+    const a = L.weekConcepts[k] || '', b = R.weekConcepts[k] || '';
+    if (!a && !b) return;
+    const lm = Number(L.weekConceptMeta[k]) || 0, rm = Number(R.weekConceptMeta[k]) || 0;
+    if (!a || !b) {
+      /* 한쪽에만 있으면 보존. 다만 빈 쪽이 '지운 시각'을 더 나중에 남겼다면 지운 것을 존중한다. */
+      const fullMeta = a ? lm : rm, emptyMeta = a ? rm : lm;
+      if (emptyMeta > 0 && emptyMeta > fullMeta) return;
+      out.weekConcepts[k] = a || b;
+      return;
+    }
+    if (a === b) { out.weekConcepts[k] = a; return; }
+    const pickLocal = lm !== rm ? lm > rm : (Number(L.updatedAt) || 0) >= (Number(R.updatedAt) || 0);
+    out.weekConcepts[k] = pickLocal ? a : b;
+  });
+  out.weekConceptMeta = maxMap([L.weekConceptMeta, R.weekConceptMeta]);
 
   // 4. 화면 설정 — 더 최신에 손댄 쪽(같으면 이 기기 것 유지)
   const lp = Number(L.prefsUpdatedAt) || 0, rp = Number(R.prefsUpdatedAt) || 0;
@@ -2875,6 +2978,28 @@ function initEvents() {
       markPlanSaved();
     });
   }
+  /* 이번 주 컨셉 — 한 줄 입력도 과목별 계획과 같은 디바운스 자동 저장을 한다. */
+  const cptIn = $('#week-concept');
+  if (cptIn) {
+    cptIn.addEventListener('input', () => {
+      setWeekConcept(weekNo, cptIn.value);
+      const st = $('#week-save');
+      if (st) st.textContent = '저장 중…';
+      clearTimeout(planSaveTimer);
+      planSaveTimer = setTimeout(() => { save(); markPlanSaved(); }, 350);
+    });
+    cptIn.addEventListener('focusout', () => {
+      clearTimeout(planSaveTimer);
+      setWeekConcept(weekNo, cptIn.value);
+      cptIn.value = weekConceptOf(weekNo);
+      save();
+      markPlanSaved();
+    });
+    cptIn.addEventListener('keydown', (e) => {
+      if (e.key === 'Enter') { e.preventDefault(); cptIn.blur(); }
+      else if (e.key === 'Escape') { cptIn.value = weekConceptOf(weekNo); cptIn.blur(); }
+    });
+  }
 
   // 새로고침·백그라운드에서도 시간 유지
   document.addEventListener('visibilitychange', () => {
@@ -2972,6 +3097,8 @@ function init() {
     gotoWeek: gotoWeek,
     report: buildReport,
     weekPlan: weekPlanModel,
+    weekConcept: function (n) { return weekConceptOf(n == null ? weekNo : n); },
+    setWeekConcept: setWeekConcept,
     get weekMode() { return weekMode; },
     setWeekMode: setWeekMode,
     weekDays: function (n) { return weekDayKeys(n == null ? weekNo : n); },
