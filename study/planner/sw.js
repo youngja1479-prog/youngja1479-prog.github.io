@@ -6,7 +6,7 @@
  * 캐시 버전을 올리면 activate 때 예전 캐시를 지웁니다.
  */
 
-const VERSION = "10";
+const VERSION = "11";
 const SHELL_CACHE = "planner-shell-v" + VERSION;
 
 const SCOPE = new URL("./", self.location.href).pathname; // "/study/planner/"
