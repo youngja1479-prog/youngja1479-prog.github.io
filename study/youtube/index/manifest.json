@@ -1,5 +1,5 @@
 {
-  "updatedAt": "2026-12-07T18:18:59Z",
+  "updatedAt": "2026-12-08T06:59:03Z",
   "channels": [
     {
       "id": "UC-JSzYAYzGI19jPtanJ3mEQ",
@@ -11,7 +11,7 @@
       "id": "UChvD-OcXLp7em-mu4LpWw_A",
       "name": "신영균 국어",
       "file": "UChvD-OcXLp7em-mu4LpWw_A.json",
-      "count": 1775
+      "count": 1776
     },
     {
       "id": "UCwpzqlsnZOOswsRE0xSKhpw",
@@ -47,20 +47,20 @@
       "id": "UCma37fJBlF718VRgGlx4yGA",
       "name": "theMEGASTUDY",
       "file": "UCma37fJBlF718VRgGlx4yGA.json",
-      "count": 15107
+      "count": 15110
     },
     {
       "id": "UCKziRqbw2AvmAJ5wcYXRaMw",
       "name": "대성마이맥",
       "file": "UCKziRqbw2AvmAJ5wcYXRaMw.json",
-      "count": 5344
+      "count": 5347
     },
     {
       "id": "UCm6DJzDbULepAlByJP5Pyvg",
       "name": "악어오름",
       "file": "UCm6DJzDbULepAlByJP5Pyvg.json",
-      "count": 2306
+      "count": 2307
     }
   ],
-  "total": 30839
+  "total": 30847
 }
