@@ -1,6 +1,90 @@
 {
-  "updatedAt": "2026-12-09T09:17:04Z",
+  "updatedAt": "2026-12-10T02:16:07Z",
   "videos": [
+    {
+      "id": "oGaXdtYCctA",
+      "title": "[메가스터디] 국어 박석준쌤 - 2028 박석준의 씽크 국어 커리큘럼",
+      "channelId": "UCma37fJBlF718VRgGlx4yGA",
+      "published": "2026-12-10T00:56:50+00:00",
+      "isShort": false
+    },
+    {
+      "id": "FOsGOlW4k2k",
+      "title": "[메가스터디] 통합사회 NEXtUS - 세 명이어야만 가능한 통합사회, NEXtUS!",
+      "channelId": "UCma37fJBlF718VRgGlx4yGA",
+      "published": "2026-12-10T00:53:08+00:00",
+      "isShort": false
+    },
+    {
+      "id": "iLMMoplVky4",
+      "title": "[메가스터디] 수학 이승효쌤 - Top-Down",
+      "channelId": "UCma37fJBlF718VRgGlx4yGA",
+      "published": "2026-12-10T00:40:26+00:00",
+      "isShort": false
+    },
+    {
+      "id": "mvrodUjh4Sc",
+      "title": "D-300 구성중... ( 조언 해주면 감사)",
+      "channelId": "UCm6DJzDbULepAlByJP5Pyvg",
+      "published": "2026-12-09T18:27:33+00:00",
+      "isShort": false
+    },
+    {
+      "id": "g18tZQ11trQ",
+      "title": "노베들이 반드시 알아야 할 팁.",
+      "channelId": "UCGwOGZs0aoxMLhtY9q1WGRw",
+      "published": "2026-12-09T12:41:49+00:00",
+      "isShort": true
+    },
+    {
+      "id": "xvZvLzEgBR4",
+      "title": "전국에서 가장 유명한 영어 노베이스 강좌.",
+      "channelId": "UCGwOGZs0aoxMLhtY9q1WGRw",
+      "published": "2026-12-09T11:44:09+00:00",
+      "isShort": false
+    },
+    {
+      "id": "Zmse1CibxVo",
+      "title": "2028 4점공략법 ㅣ수능 적중",
+      "channelId": "UCwpzqlsnZOOswsRE0xSKhpw",
+      "published": "2026-12-09T11:30:25+00:00",
+      "isShort": false
+    },
+    {
+      "id": "FfZT2vfjO6E",
+      "title": "3~5등급 재수생 개념 다시 강추👍",
+      "channelId": "UCm6DJzDbULepAlByJP5Pyvg",
+      "published": "2026-12-09T10:32:18+00:00",
+      "isShort": false
+    },
+    {
+      "id": "gGd4jcaMYbk",
+      "title": "개념에센스 2028 강추",
+      "channelId": "UCm6DJzDbULepAlByJP5Pyvg",
+      "published": "2026-12-09T09:49:26+00:00",
+      "isShort": true
+    },
+    {
+      "id": "i2pUcfPDurM",
+      "title": "통합사회가 N수생들에게 유리할 수 있다!?",
+      "channelId": "UCma37fJBlF718VRgGlx4yGA",
+      "published": "2026-12-09T09:37:32+00:00",
+      "isShort": true
+    },
+    {
+      "id": "w8w-coyjCAk",
+      "title": "99% 똑같이 망하는 1년 루트",
+      "channelId": "UC-JSzYAYzGI19jPtanJ3mEQ",
+      "published": "2026-12-09T09:27:51+00:00",
+      "isShort": true
+    },
+    {
+      "id": "3upMoLA-Svk",
+      "title": "2028 수능 망하기 싫으면 보세요.",
+      "channelId": "UC-JSzYAYzGI19jPtanJ3mEQ",
+      "published": "2026-12-09T09:27:34+00:00",
+      "isShort": false
+    },
     {
       "id": "s7D9RZUHTIE",
       "title": "문과인 선생님은 과학 지문을 어떻게 설명하는걸까?",
@@ -331,20 +415,6 @@
       "isShort": false
     },
     {
-      "id": "E5sD3Z5r8K0",
-      "title": "[메가스터디] 국어 김상훈쌤 - [N수 응원] MY DEAR - TEAM DANDY",
-      "channelId": "UCma37fJBlF718VRgGlx4yGA",
-      "published": "2026-12-08T01:15:34+00:00",
-      "isShort": false
-    },
-    {
-      "id": "y4k6Ei0BWUg",
-      "title": "[메가스터디] 수학 김성은쌤 - 12월에 확통 개념 끝냅시다!(feat.불꽃담요 이벤트)",
-      "channelId": "UCma37fJBlF718VRgGlx4yGA",
-      "published": "2026-12-08T01:11:32+00:00",
-      "isShort": false
-    },
-    {
       "id": "DJB2RFmERVM",
       "title": "메가스터디 4점공략법 ㄷㄷ;;",
       "channelId": "UCm6DJzDbULepAlByJP5Pyvg",
@@ -360,7 +430,7 @@
     },
     {
       "id": "25mRVea_DlE",
-      "title": "영단어는 제발 이렇게 외워주세요.",
+      "title": "외우기 싫어도 외워질 겁니다.",
       "channelId": "UCGwOGZs0aoxMLhtY9q1WGRw",
       "published": "2026-12-07T12:15:21+00:00",
       "isShort": false
@@ -377,20 +447,6 @@
       "title": "예비 고3은 알아야할 위기의 순간들",
       "channelId": "UChvD-OcXLp7em-mu4LpWw_A",
       "published": "2026-12-07T09:00:39+00:00",
-      "isShort": true
-    },
-    {
-      "id": "o2gEaqA9-6Q",
-      "title": "[메가스터디] 국어 이원준쌤 - 2028 국어 이원준 커리큘럼",
-      "channelId": "UCma37fJBlF718VRgGlx4yGA",
-      "published": "2026-12-07T06:54:35+00:00",
-      "isShort": false
-    },
-    {
-      "id": "MFHfM_J2sz4",
-      "title": "나열되는 정보 연결ㅣ실전 문해력",
-      "channelId": "UCma37fJBlF718VRgGlx4yGA",
-      "published": "2026-12-07T06:45:30+00:00",
       "isShort": true
     },
     {
@@ -462,27 +518,6 @@
       "channelId": "UChvD-OcXLp7em-mu4LpWw_A",
       "published": "2026-12-05T09:00:19+00:00",
       "isShort": true
-    },
-    {
-      "id": "XFgB-9q6uQo",
-      "title": "2027 수능 국어 적중 사설들 (장현국어 E배속 , 다상다독 강민철 등)",
-      "channelId": "UCm6DJzDbULepAlByJP5Pyvg",
-      "published": "2026-12-05T08:36:05+00:00",
-      "isShort": false
-    },
-    {
-      "id": "MutVR9bC_n0",
-      "title": "EBS 고득점 더피크 N제",
-      "channelId": "UCm6DJzDbULepAlByJP5Pyvg",
-      "published": "2026-12-05T03:10:29+00:00",
-      "isShort": false
-    },
-    {
-      "id": "uWW_t7VgNZ4",
-      "title": "이승헌+김미향 통합사회 시대인재 첫실모",
-      "channelId": "UCm6DJzDbULepAlByJP5Pyvg",
-      "published": "2026-12-05T03:09:10+00:00",
-      "isShort": false
     },
     {
       "id": "QZEiWJhyH18",
@@ -849,13 +884,6 @@
       "isShort": true
     },
     {
-      "id": "2q2PtTv-8qQ",
-      "title": "수능 적중 챌린지 한번에 몰아보기",
-      "channelId": "UCwpzqlsnZOOswsRE0xSKhpw",
-      "published": "2026-11-18T04:10:29+00:00",
-      "isShort": false
-    },
-    {
       "id": "0Uz3fwy_PPA",
       "title": "다들 수능 잘 보고 오세요!!",
       "channelId": "UC-JSzYAYzGI19jPtanJ3mEQ",
@@ -891,13 +919,6 @@
       "isShort": true
     },
     {
-      "id": "BVVVQgfEfgI",
-      "title": "남은 기간 기출 공부해야 합니다.",
-      "channelId": "UC-JSzYAYzGI19jPtanJ3mEQ",
-      "published": "2026-11-13T08:53:12+00:00",
-      "isShort": true
-    },
-    {
       "id": "yjwYC5FgDFQ",
       "title": "예비 고1 물리·화학 심화 선행, 배운 걸 언제 써먹을까? | 이승후T #shorts",
       "channelId": "UCEZgS-_4GOwLfK_UyPs-OPQ",
@@ -909,13 +930,6 @@
       "title": "당신의 통합사회에 투표하세요",
       "channelId": "UCul_vrsVKqanG_vsLMkMPHg",
       "published": "2026-11-12T10:30:29+00:00",
-      "isShort": false
-    },
-    {
-      "id": "kFKDV7XoP74",
-      "title": "수능 끝나고 후회하지 말고, 지금 확인하세요.",
-      "channelId": "UC-JSzYAYzGI19jPtanJ3mEQ",
-      "published": "2026-11-12T07:35:31+00:00",
       "isShort": false
     },
     {
@@ -986,20 +1000,6 @@
       "title": "남은 기간 이렇게 공부해야 역전합니다.",
       "channelId": "UCGwOGZs0aoxMLhtY9q1WGRw",
       "published": "2026-10-21T09:37:59+00:00",
-      "isShort": false
-    },
-    {
-      "id": "oVmyZHiaPwE",
-      "title": "박살 내는 '선택지 판단법'",
-      "channelId": "UCGwOGZs0aoxMLhtY9q1WGRw",
-      "published": "2026-10-20T11:22:58+00:00",
-      "isShort": false
-    },
-    {
-      "id": "fXEldG9ZnxA",
-      "title": "2027학년도 10월 THE PREMIUM 모의고사 해설강의",
-      "channelId": "UCGwOGZs0aoxMLhtY9q1WGRw",
-      "published": "2026-10-15T08:02:23+00:00",
       "isShort": false
     },
     {
