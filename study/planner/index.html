@@ -275,6 +275,20 @@ main { flex: 1; padding: 0 16px calc(40px + var(--safe-b)); }
 
 /* ===== Report copy ===== */
 .report-actions { display: flex; flex-wrap: wrap; gap: 8px; }
+/* 리포트 — 모의고사 점수표(성적 앱이 같은 서버 문서에 남기는 mockExams를 읽기만 한다) */
+.exam-sheet { padding: 10px 0 2px; border-top: 1px solid var(--border); }
+.exam-sheet:first-child { border-top: 0; padding-top: 0; }
+.exam-sheet-h { display: flex; align-items: baseline; gap: 8px; margin-bottom: 6px; }
+.exam-sheet-h b { font-size: 13px; font-weight: 650; letter-spacing: -.02em; flex: 1; min-width: 0; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
+.exam-sheet-h span { font: 500 10px/1 var(--mono); letter-spacing: .04em; color: var(--text4); flex-shrink: 0; }
+.exam-table { width: 100%; border-collapse: collapse; font-variant-numeric: tabular-nums; }
+.exam-table th, .exam-table td { padding: 5px 4px; border-bottom: 1px solid var(--border); text-align: right; font-size: 11.5px; }
+.exam-table th { font: 600 9px/1.4 var(--mono); letter-spacing: .06em; color: var(--text4); border-bottom-color: var(--border2); }
+.exam-table th:first-child, .exam-table td:first-child { text-align: left; padding-left: 0; font-weight: 600; }
+.exam-table tbody tr:last-child td { border-bottom: 0; }
+.exam-table td.sc { font-weight: 650; }
+.exam-table td.gr { color: var(--text2); }
+.exam-empty { font-size: 11.5px; color: var(--text3); line-height: 1.6; word-break: keep-all; }
 #report-wrap { margin-top: 9px; }
 #report-text {
   width: 100%; height: 150px; font: 500 11px/1.55 var(--mono); color: var(--text2);
@@ -647,6 +661,15 @@ body.del-open { overflow: hidden; }
 
       <div class="card">
         <div class="card-h">
+          <h3>모의고사 점수표</h3>
+          <span class="card-sub">EXAM</span>
+        </div>
+        <div id="exam-table"></div>
+        <p class="card-note" style="margin:9px 0 0">점수 넣기와 약점 분석은 <a href="../exams/">성적 관리 시스템</a>에서 해요.</p>
+      </div>
+
+      <div class="card">
+        <div class="card-h">
           <h3>피자 코칭용 리포트</h3>
           <span class="card-sub">COPY</span>
         </div>
@@ -851,6 +874,10 @@ function blankState() {
     timer: null,
     /* 타이머 상태를 마지막으로 바꾼 시각 — 기기끼리 합칠 때 어느 쪽이 최신인지 가른다. */
     timerAt: 0,
+    /* 모의고사 성적 앱(study/exams/)이 같은 서버 문서에 남기는 시험 기록.
+       이 앱은 리포트 표만 그리고, 내용은 건드리지 않은 채로 그대로 보존·병합한다. */
+    mockExams: [],
+    deletedMockExams: {},
     /* 화면에서는 더 쓰지 않지만, 옛 기록을 지우지 않도록 그대로 들고 다닌다. */
     cards: [],
     reviews: [],
@@ -980,6 +1007,36 @@ function routineCondText(t) {
   return parts.join(' · ');
 }
 
+/* ---- 모의고사 성적(study/exams/) 기록 ----
+   시험 한 건: { id, name, date:'YYYY-MM-DD', memo, updatedAt, subjects:{ '국어': {score,grade,right,wrong,fix,fixDone} } }
+   이 앱은 리포트에 점수표만 그리므로 subject 안쪽은 그대로 보존하고, 병합에 쓰는 값만 확인한다. */
+const MOCK_SUBJECTS = ['국어', '수학', '영어', '한국사', '통합사회', '통합과학'];
+function mockExamStamp(e) { return Number(e && e.updatedAt) || 0; }
+function normalizeMockExams(rawList, rawDel) {
+  const list = [];
+  if (Array.isArray(rawList)) {
+    rawList.forEach(x => {
+      if (!x || typeof x !== 'object' || !x.id) return;
+      const one = Object.assign({}, x);
+      one.id = String(x.id);
+      one.name = String(x.name == null ? '' : x.name).slice(0, 60);
+      one.date = /^\d{4}-\d{2}-\d{2}$/.test(String(x.date || '')) ? String(x.date) : '';
+      one.memo = String(x.memo == null ? '' : x.memo).slice(0, 800);
+      one.subjects = (x.subjects && typeof x.subjects === 'object') ? x.subjects : {};
+      one.updatedAt = Number(x.updatedAt) || 0;
+      list.push(one);
+    });
+  }
+  list.sort((a, b) => (a.date === b.date ? a.id.localeCompare(b.id) : (a.date < b.date ? 1 : -1)));
+  const del = {};
+  if (rawDel && typeof rawDel === 'object') {
+    Object.keys(rawDel).forEach(id => {
+      const ts = Number(rawDel[id]);
+      if (id && isFinite(ts) && ts > 0) del[String(id)] = ts;
+    });
+  }
+  return { list: list, del: del };
+}
 function normalize(raw) {
   const s = blankState();
   if (!raw || typeof raw !== 'object') return s;
@@ -1044,6 +1101,10 @@ function normalize(raw) {
     const n = parseInt(k, 10);
     if (n >= 0 && n <= WEEKS_TOTAL) s.weekConceptMeta[String(n)] = wcMeta[k];
   });
+  /* 모의고사 성적 — 다른 앱이 쓰는 기록이라 필드를 깎지 않고 그대로 들고 다닌다. */
+  const exIn = normalizeMockExams(raw.mockExams, raw.deletedMockExams);
+  s.mockExams = exIn.list;
+  s.deletedMockExams = exIn.del;
   s.timerAt = Number(raw.timerAt) || 0;
   s.prefsUpdatedAt = Number(raw.prefsUpdatedAt) || 0;
   // 구버전 필드(복습 카드·막힘 로그)는 읽어서 보관만 한다 — 모르는 필드(blocks 등)는 조용히 무시.
@@ -2270,6 +2331,39 @@ function renderReport() {
   const now = new Date();
   $('#report-kicker').textContent = ymd(now) + ' ' + weekdayName(now.getTime()) + '요일';
   $('#report-summary').textContent = '오늘 ' + fmtMin(d.todayTotal) + ' · 최근 7일 ' + fmtMin(d.weekTotal);
+  renderExamTable();
+}
+/* 모의고사 점수표 — 성적 앱이 남긴 시험별 점수·등급만 간결하게. (맞은/틀린 영역은 성적 앱에서)
+   기록이 없으면 빈 안내만 보여 준다. */
+function examDateText(key) {
+  const m = /^(\d{4})-(\d{2})-(\d{2})$/.exec(String(key || ''));
+  return m ? m[1] + '.' + m[2] + '.' + m[3] : '';
+}
+function renderExamTable() {
+  const wrap = $('#exam-table');
+  if (!wrap) return;
+  const exams = (S.mockExams || []).slice().sort((a, b) =>
+    (a.date === b.date ? String(a.id).localeCompare(String(b.id)) : (a.date < b.date ? 1 : -1)));
+  if (!exams.length) {
+    wrap.innerHTML = '<p class="exam-empty">아직 기록한 시험이 없어요. <a href="../exams/">성적 관리 시스템</a>에서 시험을 남기면 여기에 점수표가 바로 떠요.</p>';
+    return;
+  }
+  wrap.innerHTML = exams.map(e => {
+    const rows = MOCK_SUBJECTS.map(sub => {
+      const s = e.subjects && e.subjects[sub];
+      if (!s) return '';
+      const score = String(s.score == null ? '' : s.score);
+      const grade = String(s.grade == null ? '' : s.grade);
+      if (!score && !grade) return '';
+      return '<tr><td>' + esc(sub) + '</td><td class="sc">' + esc(score || '—') + '</td>' +
+        '<td class="gr">' + (grade ? esc(grade) + '등급' : '—') + '</td></tr>';
+    }).join('');
+    if (!rows) return '';
+    return '<div class="exam-sheet"><div class="exam-sheet-h"><b>' + esc(e.name || '이름 없는 시험') + '</b>' +
+      '<span>' + esc(examDateText(e.date)) + '</span></div>' +
+      '<table class="exam-table"><thead><tr><th scope="col">과목</th><th scope="col">원점수</th><th scope="col">등급</th></tr></thead>' +
+      '<tbody>' + rows + '</tbody></table></div>';
+  }).join('') || '<p class="exam-empty">점수나 등급이 적힌 시험이 아직 없어요.</p>';
 }
 function buildReport() {
   const d = reportData();
@@ -2596,7 +2690,11 @@ function resetAll(btn) {
   }
   try { localStorage.setItem(BACKUP_KEY, JSON.stringify(S)); } catch (e) {}
   try { localStorage.removeItem(KEY); } catch (e) {}
+  /* 모의고사 점수 기록은 성적 앱의 자료라 플래너 초기화로 지우지 않는다. */
+  const keepExams = { mockExams: S.mockExams, deletedMockExams: S.deletedMockExams };
   S = blankState();
+  S.mockExams = keepExams.mockExams;
+  S.deletedMockExams = keepExams.deletedMockExams;
   /* 동기화 중이면 서버에도 빈 기록을 올린다 — 안 그러면 다음 동기화 때 합치기 규칙 때문에 지운 기록이 되살아난다. */
   if (hasSync()) save(); else save({ sync: false });
   renderAll();
@@ -2865,6 +2963,22 @@ function mergeState(local, remote) {
   out.stucks = union(L.stucks, R.stucks);
   out.deletedTasks = deleted;
 
+  // 7. 모의고사 성적(다른 앱 기록) — id 합집합, 같은 id는 고친 시각이 최신인 쪽, 삭제 표시가 더 나중이면 삭제 유지
+  const exById = {};
+  L.mockExams.forEach(e => { exById[e.id] = e; });
+  R.mockExams.forEach(e => {
+    const cur = exById[e.id];
+    if (!cur || mockExamStamp(e) > mockExamStamp(cur)) exById[e.id] = e;
+  });
+  const exDel = maxMap([L.deletedMockExams, R.deletedMockExams]);
+  out.mockExams = Object.keys(exById).map(k => exById[k])
+    .filter(e => {
+      const dead = Number(exDel[e.id]) || 0;
+      return !(dead && dead >= mockExamStamp(e));
+    })
+    .sort((a, b) => (a.date === b.date ? a.id.localeCompare(b.id) : (a.date < b.date ? 1 : -1)));
+  out.deletedMockExams = exDel;
+
   out.updatedAt = Math.max(Number(L.updatedAt) || 0, Number(R.updatedAt) || 0);
   const lJson = coreJson(L), rJson = coreJson(R), oJson = coreJson(out);
   return { state: out, localChanged: oJson !== lJson, needsPush: oJson !== rJson };
@@ -2928,7 +3042,9 @@ function scheduleSyncPush() {
    사람이 누른 '지금 올리기'는 서버 기록을 먼저 합친 뒤 올린다(덮어쓰기 방지). */
 async function pushSync(manual, opts) {
   opts = opts || {};
-  if (manual && !opts.keepalive) return syncNow(true);
+  /* 닫히는 순간(keepalive)만 그대로 올리고, 그 밖의 자동 올리기도 서버 기록을 먼저 받아 합친 뒤 올린다.
+     (성적 앱이 같은 문서에 쓰는 모의고사 기록을 잊은 채 덮어쓰지 않도록) */
+  if (!opts.keepalive) return syncNow(!!manual);
   if (!hasSync()) { if (manual) toast('먼저 동기화를 켜 주세요'); return false; }
   if (syncBusy) return false;
   opts = opts || {};

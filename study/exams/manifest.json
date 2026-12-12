@@ -1,0 +1,36 @@
+{
+  "id": "/study/exams/",
+  "name": "성적 관리 시스템",
+  "short_name": "성적 관리",
+  "description": "시험별 과목 원점수·등급, 맞은 영역과 틀린 영역, 보완 체크와 반복 약점 분석",
+  "lang": "ko",
+  "dir": "ltr",
+  "start_url": "/study/exams/",
+  "scope": "/study/exams/",
+  "display": "standalone",
+  "display_override": ["standalone", "minimal-ui"],
+  "orientation": "any",
+  "background_color": "#fafafa",
+  "theme_color": "#fafafa",
+  "categories": ["education", "productivity"],
+  "icons": [
+    {
+      "src": "icons/icon-192.png",
+      "sizes": "192x192",
+      "type": "image/png",
+      "purpose": "any"
+    },
+    {
+      "src": "icons/icon-512.png",
+      "sizes": "512x512",
+      "type": "image/png",
+      "purpose": "any"
+    },
+    {
+      "src": "icons/icon-maskable-512.png",
+      "sizes": "512x512",
+      "type": "image/png",
+      "purpose": "maskable"
+    }
+  ]
+}

@@ -1,0 +1,1535 @@
+<!DOCTYPE html>
+<html lang="ko">
+<head>
+<meta charset="UTF-8">
+<meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover">
+<meta name="description" content="성적 관리 시스템 — 시험별 과목 점수·등급, 맞은 영역과 틀린 영역, 보완할 점 체크, 반복 약점 분석">
+<meta name="theme-color" content="#fafafa">
+<meta name="apple-mobile-web-app-capable" content="yes">
+<meta name="mobile-web-app-capable" content="yes">
+<meta name="apple-mobile-web-app-status-bar-style" content="default">
+<meta name="apple-mobile-web-app-title" content="성적 관리 시스템">
+<link rel="manifest" href="./manifest.json">
+<link rel="icon" type="image/png" sizes="192x192" href="./icons/icon-192.png">
+<link rel="apple-touch-icon" sizes="180x180" href="./icons/apple-touch-icon.png">
+<title>성적 관리 시스템 — 시험 기록 · 약점 분석</title>
+<style>
+:root {
+  /* Monotone Minimal — paper, ink, hairline */
+  --bg: #fafafa;
+  --paper: #ffffff;
+  --surface2: #f4f4f5;
+  --surface3: #ececee;
+  --border: #e4e4e7;
+  --border2: #d4d4d8;
+  --text: #18181b;
+  --text2: #52525b;
+  --text3: #71717a;
+  --text4: #a1a1aa;
+  --danger: #a12b20;
+  --danger-soft: #faf2f1;
+  --warn: #8a5a1a;
+  --ok: #3f6b4f;
+  --shadow: 0 1px 2px rgba(24,24,27,.05);
+  --radius: 6px;
+  --radius-lg: 10px;
+  --safe-b: env(safe-area-inset-bottom, 0px);
+  --font: -apple-system, BlinkMacSystemFont, "Apple SD Gothic Neo", "Noto Sans KR", "Segoe UI", sans-serif;
+  --mono: ui-monospace, SFMono-Regular, "SF Mono", Menlo, Consolas, "Roboto Mono", monospace;
+}
+* { box-sizing: border-box; margin: 0; padding: 0; -webkit-tap-highlight-color: transparent; }
+html { -webkit-text-size-adjust: 100%; }
+body {
+  font-family: var(--font); background: var(--bg); color: var(--text);
+  font-size: 14px; line-height: 1.5; letter-spacing: -.005em;
+  min-height: 100dvh; -webkit-font-smoothing: antialiased;
+}
+[hidden] { display: none !important; }
+button { font-family: inherit; cursor: pointer; border: none; background: none; color: inherit; }
+button:disabled { opacity: .38; cursor: not-allowed; }
+input, select, textarea { font-family: inherit; color: inherit; font-size: 16px; -webkit-user-select: text; user-select: text; }
+::selection { background: #18181b; color: #fff; }
+:focus-visible { outline: 2px solid var(--text); outline-offset: 2px; }
+
+/* ===== Header ===== */
+.head {
+  position: sticky; top: 0; z-index: 30;
+  background: rgba(250,250,250,.96);
+  -webkit-backdrop-filter: saturate(1.4) blur(8px);
+  backdrop-filter: saturate(1.4) blur(8px);
+  border-bottom: 1px solid var(--border);
+}
+.topbar {
+  display: flex; align-items: center; gap: 8px;
+  padding: 10px 16px 9px;
+}
+@media (min-width: 760px) {
+  .topbar, .tabs { max-width: 820px; margin: 0 auto; }
+}
+.back {
+  display: inline-flex; align-items: center; gap: 4px; flex-shrink: 0;
+  font-size: 12px; color: var(--text2); text-decoration: none;
+  padding: 6px 2px; border-radius: 4px; white-space: nowrap;
+}
+.back:hover { color: var(--text); }
+.brand { display: flex; align-items: center; gap: 8px; min-width: 0; flex: 1; }
+.brand-mark {
+  font: 600 9px/1 var(--mono); letter-spacing: .1em; color: var(--text);
+  padding: 5px 5px 4px; border: 1px solid var(--text); border-radius: 3px; flex-shrink: 0;
+}
+.brand-text { font-size: 14.5px; font-weight: 650; letter-spacing: -.02em; white-space: nowrap; overflow: hidden; text-overflow: ellipsis; }
+.install-chip {
+  height: 28px; padding: 0 10px; display: inline-flex; align-items: center; gap: 4px;
+  background: var(--text); color: #fff; border: 1px solid var(--text);
+  border-radius: 999px; font-size: 11px; font-weight: 700; letter-spacing: -.01em;
+  white-space: nowrap; box-shadow: 0 1px 3px rgba(24,24,27,.18); flex-shrink: 0;
+}
+.install-chip:hover { background: #000; border-color: #000; }
+.sync-chip {
+  height: 26px; padding: 3px 9px; display: inline-flex; align-items: center; gap: 5px;
+  border: 1px solid var(--border2); border-radius: 999px; background: var(--paper);
+  font: 600 10.5px var(--mono); line-height: 1.3; letter-spacing: .02em; color: var(--text3);
+  white-space: nowrap; flex-shrink: 0; max-width: 118px; overflow: hidden;
+}
+.sync-chip:active { background: var(--surface2); }
+.sync-chip .dot { width: 5px; height: 5px; border-radius: 50%; background: var(--ok); flex-shrink: 0; }
+.sync-chip .txt { overflow: hidden; text-overflow: ellipsis; }
+.sync-chip.busy .dot { background: var(--text3); animation: syncPulse 1s ease-in-out infinite; }
+.sync-chip.dirty { color: var(--warn); border-color: #e3d5bf; }
+.sync-chip.dirty .dot { background: var(--warn); }
+.sync-chip.err { color: var(--danger); border-color: #e6cfcb; }
+.sync-chip.err .dot { background: var(--danger); }
+@keyframes syncPulse { 0%, 100% { opacity: 1; } 50% { opacity: .2; } }
+@media (max-width: 380px) { .sync-chip { max-width: 96px; padding: 3px 7px; } .brand-mark { display: none; } }
+
+.tabs { display: grid; grid-template-columns: repeat(3, 1fr); border-bottom: 1px solid var(--border); }
+.tab {
+  position: relative; height: 44px; font-size: 13px; font-weight: 600; color: var(--text3);
+  letter-spacing: -.01em; display: flex; align-items: center; justify-content: center; gap: 5px;
+  transition: color .12s;
+}
+.tab:hover { color: var(--text); }
+.tab.on { color: var(--text); }
+.tab.on::after { content: ""; position: absolute; left: 22%; right: 22%; bottom: -1px; height: 2px; background: var(--text); border-radius: 2px 2px 0 0; }
+.tab .cnt { font: 600 9.5px/1 var(--mono); color: var(--text4); }
+.tab.on .cnt { color: var(--text3); }
+
+/* ===== Layout ===== */
+main { padding: 0 16px calc(48px + var(--safe-b)); }
+@media (min-width: 760px) { main { max-width: 820px; margin: 0 auto; padding-left: 0; padding-right: 0; } }
+.view { display: none; }
+.view.on { display: block; animation: fade .18s ease; }
+@keyframes fade { from { opacity: 0; transform: translateY(3px); } to { opacity: 1; transform: none; } }
+
+.masthead { padding: 20px 0 14px; }
+.kicker { font: 500 9.5px/1 var(--mono); letter-spacing: .2em; color: var(--text4); margin-bottom: 8px; }
+.masthead h2 { font-size: 19px; font-weight: 650; letter-spacing: -.035em; }
+.masthead p { margin-top: 7px; font-size: 12.5px; color: var(--text3); line-height: 1.6; word-break: keep-all; }
+
+.card {
+  background: var(--paper); border: 1px solid var(--border); border-radius: var(--radius-lg);
+  box-shadow: var(--shadow); padding: 14px; margin-bottom: 10px;
+}
+.card-h { display: flex; align-items: center; gap: 8px; margin-bottom: 10px; }
+.card-h h3 { font-size: 13.5px; font-weight: 650; letter-spacing: -.02em; flex: 1; min-width: 0; }
+.card-sub { font: 500 9.5px/1 var(--mono); letter-spacing: .12em; color: var(--text4); flex-shrink: 0; }
+.card-note { font-size: 11.5px; color: var(--text3); line-height: 1.6; margin: -2px 0 10px; word-break: keep-all; }
+
+/* ===== Buttons ===== */
+.btn {
+  display: inline-flex; align-items: center; justify-content: center; gap: 5px;
+  min-height: 38px; padding: 0 13px;
+  border: 1px solid var(--border2); border-radius: var(--radius); background: var(--paper);
+  font-size: 12.5px; font-weight: 600; letter-spacing: -.01em; text-decoration: none; color: var(--text);
+  transition: background .12s, border-color .12s, color .12s;
+}
+.btn:hover { border-color: var(--text3); }
+.btn.primary { background: var(--text); border-color: var(--text); color: #fff; }
+.btn.primary:hover { background: #2b2b31; border-color: #2b2b31; }
+.btn.ghost { background: transparent; border-color: transparent; color: var(--text2); }
+.btn.ghost:hover { background: var(--surface2); color: var(--text); }
+.btn.danger { color: var(--danger); border-color: #e8d5d2; background: var(--paper); }
+.btn.danger:hover { background: var(--danger-soft); border-color: var(--danger); }
+.btn.sm { min-height: 30px; padding: 0 9px; font-size: 11.5px; }
+.btn.lg { min-height: 44px; font-size: 13.5px; }
+.btn.block { width: 100%; }
+
+/* ===== List tools ===== */
+.list-tools { display: flex; align-items: center; gap: 8px; margin-bottom: 12px; }
+.list-tools .btn { flex: 1; }
+.count-txt { font: 500 10.5px/1 var(--mono); letter-spacing: .06em; color: var(--text4); white-space: nowrap; }
+
+/* ===== Exam card ===== */
+.exam {
+  background: var(--paper); border: 1px solid var(--border); border-radius: var(--radius-lg);
+  box-shadow: var(--shadow); margin-bottom: 9px; overflow: hidden;
+}
+.exam-head {
+  width: 100%; display: flex; align-items: center; gap: 9px; padding: 12px 13px;
+  text-align: left;
+}
+.exam-head:active { background: var(--surface2); }
+.exam-date {
+  font: 600 10.5px/1 var(--mono); letter-spacing: .02em; color: var(--text3);
+  flex-shrink: 0; width: 40px;
+}
+.exam-main { flex: 1; min-width: 0; }
+.exam-name { display: block; font-size: 13.5px; font-weight: 650; letter-spacing: -.02em; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
+.exam-meta { display: block; margin-top: 3px; font-size: 11px; color: var(--text3); letter-spacing: -.005em; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
+.chev { color: var(--text4); font-size: 11px; flex-shrink: 0; transition: transform .15s; }
+.exam.open .chev { transform: rotate(180deg); }
+.exam-body { border-top: 1px solid var(--border); padding: 12px 13px 13px; background: #fcfcfd; }
+.exam.open .exam-body { display: block; }
+
+.score-table { width: 100%; border-collapse: collapse; font-variant-numeric: tabular-nums; }
+.score-table th, .score-table td {
+  padding: 6px 6px; border-bottom: 1px solid var(--border); text-align: right;
+  font-size: 12px;
+}
+.score-table th { font: 600 9.5px/1.4 var(--mono); letter-spacing: .06em; color: var(--text4); border-bottom-color: var(--border2); }
+.score-table th:first-child, .score-table td:first-child { text-align: left; padding-left: 0; }
+.score-table td:first-child { font-weight: 600; letter-spacing: -.01em; }
+.score-table tbody tr:last-child td { border-bottom: 0; }
+.score-table .sc { font-weight: 650; }
+.score-table .gr { color: var(--text2); }
+
+.subj-blocks { display: flex; flex-direction: column; gap: 9px; margin-top: 12px; }
+.subj-block { border-top: 1px dashed var(--border); padding-top: 9px; }
+.subj-block:first-child { border-top: 0; padding-top: 0; }
+.sb-head { display: flex; align-items: baseline; gap: 7px; }
+.sb-name { font-size: 12.5px; font-weight: 650; letter-spacing: -.015em; }
+.sb-score { font: 600 11px/1 var(--mono); color: var(--text2); }
+.sb-line { display: flex; gap: 5px; flex-wrap: wrap; margin-top: 6px; align-items: center; }
+.sb-line .chips { flex: 1 1 auto; min-width: 0; }
+.sb-tag { font: 600 9px/1 var(--mono); letter-spacing: .08em; color: var(--text4); flex-shrink: 0; width: 26px; }
+.chips { display: inline-flex; gap: 4px; flex-wrap: wrap; }
+.chip {
+  display: inline-flex; align-items: center; height: 21px; padding: 0 7px;
+  border: 1px solid var(--border2); border-radius: 999px; background: var(--paper);
+  font-size: 10.5px; letter-spacing: -.01em; color: var(--text2); white-space: nowrap;
+}
+.chip.wrong { border-color: var(--text3); color: var(--text); background: #f6f6f7; }
+.chip.right { border-color: var(--border); color: var(--text3); background: transparent; }
+.fix-line {
+  display: flex; align-items: flex-start; gap: 7px; margin-top: 7px;
+  padding: 7px 9px; border: 1px solid var(--border); border-radius: var(--radius);
+  background: var(--paper); font-size: 11.5px; line-height: 1.5; color: var(--text2);
+  text-align: left; width: 100%;
+}
+.fix-line.done { color: var(--text4); }
+.fix-line.done .fx-text { text-decoration: line-through; }
+.fix-box {
+  width: 15px; height: 15px; flex-shrink: 0; margin-top: 1px; border: 1px solid var(--text3);
+  border-radius: 3px; display: inline-flex; align-items: center; justify-content: center;
+  font-size: 10px; line-height: 1; color: #fff;
+}
+.fix-line.done .fix-box { background: var(--text); border-color: var(--text); }
+.fx-text { flex: 1; min-width: 0; word-break: keep-all; }
+.memo-line { margin-top: 10px; font-size: 11.5px; color: var(--text3); line-height: 1.6; white-space: pre-wrap; word-break: break-word; }
+.exam-actions { display: flex; gap: 6px; margin-top: 12px; }
+.exam-actions .btn { flex: 1; }
+
+/* ===== Empty ===== */
+.empty { text-align: center; padding: 26px 12px; border: 1px dashed var(--border2); border-radius: var(--radius-lg); background: var(--paper); }
+.empty b { display: block; font-size: 13px; font-weight: 650; letter-spacing: -.02em; }
+.empty p { margin: 6px 0 12px; font-size: 11.5px; color: var(--text3); line-height: 1.6; word-break: keep-all; }
+
+/* ===== Analysis ===== */
+.stat-row { display: flex; gap: 6px; margin-bottom: 10px; }
+.stat {
+  flex: 1; padding: 10px 8px; border: 1px solid var(--border); border-radius: var(--radius-lg);
+  background: var(--paper); text-align: center; box-shadow: var(--shadow);
+}
+.stat b { display: block; font: 650 17px/1.1 var(--mono); letter-spacing: -.02em; }
+.stat span { display: block; margin-top: 4px; font-size: 10px; color: var(--text4); letter-spacing: .02em; }
+.weak-sub { margin-bottom: 13px; }
+.weak-sub:last-child { margin-bottom: 0; }
+.weak-sub-h { display: flex; align-items: baseline; gap: 6px; margin-bottom: 7px; }
+.weak-sub-h b { font-size: 12.5px; font-weight: 650; letter-spacing: -.015em; }
+.weak-sub-h span { font: 500 9.5px/1 var(--mono); letter-spacing: .04em; color: var(--text4); }
+.w-row { display: flex; align-items: center; gap: 7px; margin-bottom: 5px; }
+.w-row:last-child { margin-bottom: 0; }
+.w-area { flex: 1; min-width: 0; font-size: 11.5px; color: var(--text2); overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
+.w-bar { width: 84px; height: 5px; border-radius: 3px; background: var(--surface3); flex-shrink: 0; overflow: hidden; }
+.w-bar i { display: block; height: 100%; background: var(--text); border-radius: 3px; }
+.w-num { font: 600 10px/1 var(--mono); color: var(--text3); width: 22px; text-align: right; flex-shrink: 0; }
+.strong-line { display: flex; align-items: center; gap: 7px; margin-bottom: 7px; flex-wrap: wrap; }
+.strong-line:last-child { margin-bottom: 0; }
+.strong-line .sl { font: 600 10.5px/1 var(--mono); color: var(--text4); width: 34px; flex-shrink: 0; }
+.fix-item {
+  display: flex; align-items: flex-start; gap: 8px; width: 100%; text-align: left;
+  padding: 9px 0; border-bottom: 1px solid var(--border);
+}
+.fix-item:last-child { border-bottom: 0; padding-bottom: 0; }
+.fix-item .fi-body { flex: 1; min-width: 0; }
+.fix-item .fi-sub { font: 600 9.5px/1 var(--mono); letter-spacing: .06em; color: var(--text4); }
+.fix-item .fi-text { display: block; margin-top: 4px; font-size: 12px; color: var(--text); line-height: 1.5; word-break: keep-all; }
+.fix-item .fi-meta { display: block; margin-top: 3px; font-size: 10.5px; color: var(--text4); }
+
+/* ===== Setup forms ===== */
+.field { margin-bottom: 10px; }
+.field > label, .flabel { display: block; font: 600 9.5px/1 var(--mono); letter-spacing: .1em; color: var(--text4); margin-bottom: 5px; }
+.input, .select, .textarea {
+  width: 100%; min-height: 40px; padding: 9px 10px;
+  border: 1px solid var(--border2); border-radius: var(--radius); background: var(--paper);
+  font-size: 16px; line-height: 1.4;
+}
+.textarea { min-height: 62px; resize: vertical; }
+.input:focus, .select:focus, .textarea:focus { outline: none; border-color: var(--text); box-shadow: 0 0 0 3px rgba(24,24,27,.06); }
+.field-row { display: flex; gap: 8px; }
+.field-row > .field { flex: 1; min-width: 0; }
+.field-row > .field.tight { flex: 0 0 96px; }
+.pw-row { display: flex; gap: 7px; align-items: stretch; }
+.pw-field { flex: 1; min-width: 0; position: relative; display: flex; }
+.pw-field .input { padding-right: 38px; }
+.pw-eye {
+  position: absolute; right: 4px; top: 50%; transform: translateY(-50%);
+  width: 32px; height: 32px; display: grid; place-items: center; color: var(--text4); border-radius: 5px;
+}
+.pw-eye:hover { color: var(--text); background: var(--surface2); }
+.pw-eye .eye-off { display: none; }
+.pw-eye[aria-pressed="true"] .eye-on { display: none; }
+.pw-eye[aria-pressed="true"] .eye-off { display: block; }
+.row-actions { display: flex; gap: 6px; flex-wrap: wrap; }
+.sync-status { margin-top: 9px; font-size: 11px; color: var(--text3); line-height: 1.55; word-break: keep-all; }
+.sync-status.ok { color: var(--ok); }
+.sync-status.err { color: var(--danger); }
+.foot { margin-top: 22px; padding-top: 13px; border-top: 1px solid var(--border); font: 500 10px/1.75 var(--mono); letter-spacing: .02em; color: var(--text4); }
+.foot a { color: var(--text3); }
+
+/* ===== Editor sheet ===== */
+.sheet-wrap {
+  position: fixed; inset: 0; z-index: 60; display: flex; flex-direction: column;
+  background: var(--bg); animation: sheetIn .18s ease;
+}
+@keyframes sheetIn { from { opacity: 0; transform: translateY(8px); } to { opacity: 1; transform: none; } }
+.sheet-head {
+  display: flex; align-items: center; gap: 10px; padding: 10px 16px;
+  border-bottom: 1px solid var(--border); background: var(--bg);
+  padding-top: calc(10px + env(safe-area-inset-top, 0px));
+}
+@media (min-width: 760px) { .sheet-head, .sheet-body { max-width: 820px; margin: 0 auto; width: 100%; } }
+.sheet-head h3 { flex: 1; text-align: center; font-size: 14px; font-weight: 650; letter-spacing: -.02em; }
+.sheet-head .btn { min-height: 32px; padding: 0 11px; font-size: 12px; }
+.sheet-body { flex: 1; overflow-y: auto; padding: 16px 16px calc(28px + var(--safe-b)); -webkit-overflow-scrolling: touch; }
+
+.sub-item { border: 1px solid var(--border); border-radius: var(--radius-lg); background: var(--paper); margin-bottom: 8px; overflow: hidden; }
+.sub-item.open { border-color: var(--border2); }
+.sub-head { width: 100%; display: flex; align-items: center; gap: 8px; padding: 11px 12px; text-align: left; }
+.sub-head:active { background: var(--surface2); }
+.sub-head .sn { font-size: 13px; font-weight: 650; letter-spacing: -.015em; flex-shrink: 0; }
+.sub-head .ss { flex: 1; min-width: 0; text-align: right; font: 600 10.5px/1 var(--mono); color: var(--text4); overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
+.sub-head .ss.has { color: var(--text2); }
+.sub-body { padding: 2px 12px 13px; border-top: 1px solid var(--border); }
+.sub-item:not(.open) .sub-body { display: none; }
+.chips-preview { display: flex; gap: 4px; flex-wrap: wrap; margin: -3px 0 9px; min-height: 0; }
+.chips-preview:empty { display: none; }
+.check { display: flex; align-items: center; gap: 8px; font-size: 12px; color: var(--text2); padding: 3px 0 1px; }
+.check input { width: 16px; height: 16px; accent-color: #18181b; flex-shrink: 0; }
+.hint { font-size: 10.5px; color: var(--text4); line-height: 1.5; margin: -2px 0 9px; }
+
+/* ===== Toast ===== */
+#toast {
+  position: fixed; left: 50%; bottom: calc(22px + var(--safe-b)); transform: translate(-50%, 12px);
+  z-index: 90; max-width: min(92vw, 420px);
+  padding: 10px 15px; border-radius: 999px;
+  background: #18181b; color: #fff; font-size: 12px; font-weight: 600; letter-spacing: -.01em;
+  box-shadow: 0 6px 20px rgba(24,24,27,.22);
+  opacity: 0; pointer-events: none; transition: opacity .16s, transform .16s;
+  white-space: nowrap; overflow: hidden; text-overflow: ellipsis;
+}
+#toast.show { opacity: 1; transform: translate(-50%, 0); }
+</style>
+</head>
+<body>
+<header class="head">
+  <div class="topbar">
+    <a class="back" href="../"><span aria-hidden="true">←</span> 허브</a>
+    <div class="brand">
+      <span class="brand-mark">EXAM</span>
+      <span class="brand-text">성적 관리 시스템</span>
+    </div>
+    <button class="install-chip" id="btn-install" type="button" hidden>↓ 설치</button>
+    <button class="sync-chip" id="sync-chip" type="button" hidden aria-label="지금 동기화">
+      <span class="dot" aria-hidden="true"></span><span class="txt" id="sync-chip-txt">동기화</span>
+    </button>
+  </div>
+  <nav class="tabs" role="tablist" aria-label="성적 관리 시스템 화면">
+    <button class="tab on" role="tab" data-tab="list" aria-selected="true">기록</button>
+    <button class="tab" role="tab" data-tab="analyze" aria-selected="false">약점 분석</button>
+    <button class="tab" role="tab" data-tab="setup" aria-selected="false">설정</button>
+  </nav>
+</header>
+
+<main>
+  <!-- ============ 기록 ============ -->
+  <section class="view on" id="view-list" role="tabpanel" aria-label="기록">
+    <div class="masthead">
+      <div class="kicker">EXAM RECORD</div>
+      <h2>시험별 점수와 영역</h2>
+      <p id="list-summary">시험을 한 번씩 남기면 과목 점수·등급, 맞은 영역과 틀린 영역이 차곡차곡 쌓여요.</p>
+    </div>
+
+    <div class="list-tools">
+      <button class="btn primary lg" id="btn-add" type="button">+ 시험 추가</button>
+      <span class="count-txt" id="exam-count">0회</span>
+    </div>
+
+    <div id="exam-list"></div>
+  </section>
+
+  <!-- ============ 약점 분석 ============ -->
+  <section class="view" id="view-analyze" role="tabpanel" aria-label="약점 분석">
+    <div class="masthead">
+      <div class="kicker">WEAKNESS</div>
+      <h2>반복되는 약점과 보완</h2>
+      <p>기록한 시험들의 틀린 영역·맞은 영역을 자동으로 세어, 자주 무너지는 곳과 아직 안 한 보완을 보여 줘요.</p>
+    </div>
+
+    <div class="stat-row" id="stat-row">
+      <div class="stat"><b id="st-exams">0</b><span>기록한 시험</span></div>
+      <div class="stat"><b id="st-weak">0</b><span>틀린 영역</span></div>
+      <div class="stat"><b id="st-fixopen">0</b><span>미완료 보완</span></div>
+    </div>
+
+    <div class="card">
+      <div class="card-h"><h3>반복해서 틀린 영역</h3><span class="card-sub">WEAK TOP</span></div>
+      <div id="weak-list"></div>
+    </div>
+
+    <div class="card">
+      <div class="card-h"><h3>자주 맞히는 영역</h3><span class="card-sub">STRONG</span></div>
+      <div id="strong-list"></div>
+    </div>
+
+    <div class="card">
+      <div class="card-h"><h3>아직 안 한 보완</h3><span class="card-sub" id="fix-count">0</span></div>
+      <div id="fix-list"></div>
+    </div>
+  </section>
+
+  <!-- ============ 설정 ============ -->
+  <section class="view" id="view-setup" role="tabpanel" aria-label="설정">
+    <div class="masthead">
+      <div class="kicker">SETUP</div>
+      <h2>동기화 · 백업</h2>
+      <p>스터디 플래너와 같은 비밀번호를 쓰면 두 앱이 같은 서버 기록을 나눠 씁니다. 어느 쪽에서 저장해도 서로의 기록은 지워지지 않아요.</p>
+    </div>
+
+    <div class="card">
+      <div class="card-h"><h3>동기화 (플래너와 같은 기록)</h3><span class="card-sub" id="sync-badge">꺼짐</span></div>
+      <p class="card-note">
+        <b>스터디 플래너의 동기화 비밀번호와 같은 값</b>을 넣으면, 플래너 리포트의 점수표와 이 앱이 같은 기록을 봅니다.
+        기록은 비밀번호로 암호화되어 저장되고, 플래너의 할 일·주차 계획은 그대로 보존됩니다.
+      </p>
+      <div class="pw-row">
+        <span class="pw-field">
+          <input class="input" id="sync-pw" type="password" placeholder="동기화 비밀번호" autocomplete="new-password" aria-label="동기화 비밀번호">
+          <button class="pw-eye" id="btn-sync-eye" type="button" aria-label="비밀번호 보기" aria-pressed="false" title="비밀번호 보기">
+            <svg class="eye-on" viewBox="0 0 24 24" width="17" height="17" fill="none" stroke="currentColor" stroke-width="1.7" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M2 12s3.7-6.6 10-6.6S22 12 22 12s-3.7 6.6-10 6.6S2 12 2 12z"/><circle cx="12" cy="12" r="2.7"/></svg>
+            <svg class="eye-off" viewBox="0 0 24 24" width="17" height="17" fill="none" stroke="currentColor" stroke-width="1.7" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M2 12s3.7-6.6 10-6.6S22 12 22 12s-3.7 6.6-10 6.6S2 12 2 12z"/><circle cx="12" cy="12" r="2.7"/><path d="M3.5 3.5l17 17"/></svg>
+          </button>
+        </span>
+        <button class="btn" id="btn-sync-on" type="button">켜기</button>
+      </div>
+      <div class="row-actions" style="margin-top:8px">
+        <button class="btn sm" id="btn-sync-now" type="button">지금 동기화</button>
+        <button class="btn sm" id="btn-sync-off" type="button">동기화 끄기</button>
+      </div>
+      <div class="sync-status" id="sync-status"></div>
+    </div>
+
+    <div class="card">
+      <div class="card-h"><h3>데이터</h3><span class="card-sub">BACKUP</span></div>
+      <p class="card-note">이 브라우저에 자동 저장됩니다. 백업 파일로 기기를 옮길 수 있어요.</p>
+      <div class="row-actions">
+        <button class="btn sm" id="btn-export" type="button">백업 내려받기</button>
+        <button class="btn sm" id="btn-import" type="button">백업 불러오기</button>
+        <input id="file-import" type="file" accept="application/json,.json" hidden>
+        <button class="btn sm danger" id="btn-reset" type="button">전체 비우기</button>
+      </div>
+      <div class="sync-status" id="data-status"></div>
+    </div>
+
+    <div class="card">
+      <div class="card-h"><h3>홈 화면 앱 설치</h3><span class="card-sub">PWA</span></div>
+      <p class="card-note">설치하면 주소창 없이 앱처럼 열리고, 비행기 모드에서도 기록이 열립니다.</p>
+      <div class="row-actions">
+        <button class="btn primary" id="btn-install-2" type="button">↓ 앱 설치</button>
+      </div>
+      <p class="card-note" style="margin:10px 0 0">버튼이 설치 창을 안 열면 크롬에서 <b>⋮ → 앱 설치</b>(또는 <b>홈 화면에 추가</b>)를 눌러 주세요.</p>
+    </div>
+
+    <p class="foot">
+      성적 관리 시스템 · <a href="../planner/">스터디 플래너</a> · <a href="../">학습 허브</a><br>
+      기록은 이 기기(localStorage)에 저장되고, 동기화를 켜면 플래너와 같은 암호화 저장소를 함께 씁니다.
+    </p>
+  </section>
+</main>
+
+<!-- ============ 시험 편집 시트 ============ -->
+<div class="sheet-wrap" id="editor" hidden>
+  <div class="sheet-head">
+    <button class="btn ghost" id="ed-cancel" type="button">취소</button>
+    <h3 id="ed-title">시험 추가</h3>
+    <button class="btn primary" id="ed-save" type="button">저장</button>
+  </div>
+  <div class="sheet-body">
+    <div class="field">
+      <label for="ed-name">시험명</label>
+      <input class="input" id="ed-name" type="text" placeholder="예: 3월 학평 · 성아 모의고사 0회" maxlength="40" autocomplete="off">
+    </div>
+    <div class="field-row">
+      <div class="field">
+        <label for="ed-date">시행일</label>
+        <input class="input" id="ed-date" type="date">
+      </div>
+      <div class="field tight">
+        <label>&nbsp;</label>
+        <button class="btn block" id="ed-today" type="button">오늘</button>
+      </div>
+    </div>
+    <div class="field">
+      <label for="ed-memo">전체 메모 (선택)</label>
+      <textarea class="textarea" id="ed-memo" placeholder="총평 · 시험지 난이도 · 시간 배분 실수" maxlength="500"></textarea>
+    </div>
+
+    <p class="flabel" style="margin:16px 0 7px">과목별 기록 — 입력한 과목만 점수표에 나와요</p>
+    <div id="ed-subjects"></div>
+
+    <div class="row-actions" style="margin-top:14px">
+      <button class="btn danger" id="ed-delete" type="button" hidden>이 시험 삭제</button>
+    </div>
+  </div>
+</div>
+
+<div id="toast" role="status" aria-live="polite"></div>
+
+<script>
+(function () {
+'use strict';
+
+/* ============================================================
+   0. 상수 · 유틸
+   ============================================================ */
+const KEY = 'gkc-exams-v1';
+const SYNC_PW_KEY = 'gkc-exams-sync-pw';     // 이 앱 전용 (플래너 키를 지우지 않도록 분리)
+const PLANNER_PW_KEY = 'gkc-planner-sync-pw'; // 처음 켤 때 값만 빌려 온다
+const SYNC_URL = 'https://gkc-notes-sync.youngja1479.workers.dev';
+const SYNC_KEY_PREFIX = 'gkc-planner-vault:'; // 플래너와 같은 서버 문서를 나눠 쓴다
+const PBKDF2_ITERS = 150000;
+const SUBJECTS = ['국어', '수학', '영어', '한국사', '통합사회', '통합과학'];
+
+const $ = (s, el) => (el || document).querySelector(s);
+const $$ = (s, el) => Array.prototype.slice.call((el || document).querySelectorAll(s));
+const uid = () => Date.now().toString(36) + Math.random().toString(36).slice(2, 7);
+const pad2 = (n) => String(n).padStart(2, '0');
+
+function esc(s) {
+  return String(s == null ? '' : s)
+    .replace(/&/g, '&amp;').replace(/</g, '&lt;').replace(/>/g, '&gt;')
+    .replace(/"/g, '&quot;').replace(/'/g, '&#39;');
+}
+function toast(msg) {
+  const t = $('#toast');
+  t.textContent = msg;
+  t.classList.add('show');
+  clearTimeout(t._tm);
+  t._tm = setTimeout(() => t.classList.remove('show'), 2400);
+}
+function ymd(d) { const x = d || new Date(); return x.getFullYear() + '-' + pad2(x.getMonth() + 1) + '-' + pad2(x.getDate()); }
+function fmtDot(key) {
+  const m = /^(\d{4})-(\d{2})-(\d{2})$/.exec(String(key || ''));
+  return m ? m[2] + '.' + m[3] : '';
+}
+function fmtDotYear(key) {
+  const m = /^(\d{4})-(\d{2})-(\d{2})$/.exec(String(key || ''));
+  return m ? m[1] + '.' + m[2] + '.' + m[3] : '';
+}
+function fmtHM(ts) { const d = new Date(ts); return pad2(d.getHours()) + ':' + pad2(d.getMinutes()); }
+/* 영역 문자열 — 쉼표·가운뎃점·슬래시·세미콜론·줄바꿈으로 나눈 조각들 */
+function splitAreas(text) {
+  return String(text || '')
+    .split(/[,、·\/;|\n]+/)
+    .map(s => s.trim())
+    .filter(Boolean);
+}
+
+/* ============================================================
+   1. 상태 · 저장
+   ============================================================ */
+function blankExamSubject() {
+  return { score: '', grade: '', right: '', wrong: '', fix: '', fixDone: false };
+}
+function blankExam() {
+  return { id: uid(), name: '', date: ymd(), memo: '', subjects: {}, updatedAt: 0 };
+}
+function blankState() {
+  return { v: 1, updatedAt: 0, mockExams: [], deletedMockExams: {} };
+}
+function sanitizeSubject(raw) {
+  const o = blankExamSubject();
+  if (!raw || typeof raw !== 'object') return o;
+  o.score = String(raw.score == null ? '' : raw.score).replace(/[^\d.]/g, '').slice(0, 6);
+  const g = String(raw.grade == null ? '' : raw.grade).replace(/[^\d]/g, '');
+  o.grade = (g && Number(g) >= 1 && Number(g) <= 9) ? g : '';
+  o.right = String(raw.right == null ? '' : raw.right).slice(0, 300);
+  o.wrong = String(raw.wrong == null ? '' : raw.wrong).slice(0, 300);
+  o.fix = String(raw.fix == null ? '' : raw.fix).slice(0, 400);
+  o.fixDone = raw.fixDone === true;
+  return o;
+}
+function subjectHasData(s) {
+  if (!s) return false;
+  return !!(s.score || s.grade || s.right || s.wrong || s.fix);
+}
+function sanitizeExam(raw) {
+  if (!raw || typeof raw !== 'object') return null;
+  const e = blankExam();
+  e.id = raw.id ? String(raw.id).slice(0, 40) : e.id;
+  e.name = String(raw.name == null ? '' : raw.name).trim().slice(0, 40);
+  e.date = /^\d{4}-\d{2}-\d{2}$/.test(String(raw.date || '')) ? String(raw.date) : '';
+  e.memo = String(raw.memo == null ? '' : raw.memo).slice(0, 500);
+  const subs = {};
+  if (raw.subjects && typeof raw.subjects === 'object') {
+    SUBJECTS.forEach(sub => {
+      const one = sanitizeSubject(raw.subjects[sub]);
+      if (subjectHasData(one)) subs[sub] = one;
+    });
+  }
+  e.subjects = subs;
+  e.updatedAt = Number(raw.updatedAt) || 0;
+  return e;
+}
+function examCoreJson(e) {
+  return JSON.stringify({
+    id: e.id, name: e.name, date: e.date, memo: e.memo, updatedAt: e.updatedAt,
+    subjects: SUBJECTS.reduce((o, s) => { if (e.subjects[s]) o[s] = e.subjects[s]; return o; }, {})
+  });
+}
+function normalizeExams(rawExams, rawDeleted) {
+  const list = [];
+  if (Array.isArray(rawExams)) {
+    rawExams.forEach(x => { const e = sanitizeExam(x); if (e) list.push(e); });
+  }
+  const del = {};
+  if (rawDeleted && typeof rawDeleted === 'object') {
+    Object.keys(rawDeleted).forEach(id => {
+      const ts = Number(rawDeleted[id]);
+      if (id && isFinite(ts) && ts > 0) del[String(id)] = ts;
+    });
+  }
+  return { mockExams: list, deletedMockExams: del };
+}
+function normalize(raw) {
+  const s = blankState();
+  if (!raw || typeof raw !== 'object') return s;
+  const n = normalizeExams(raw.mockExams, raw.deletedMockExams);
+  s.mockExams = n.mockExams;
+  s.deletedMockExams = n.deletedMockExams;
+  s.updatedAt = Number(raw.updatedAt) || 0;
+  return s;
+}
+let S = (function load() {
+  let raw = null;
+  try { raw = localStorage.getItem(KEY); } catch (e) {}
+  if (raw) {
+    try { return normalize(JSON.parse(raw)); } catch (e) { console.warn('exams: 저장된 기록을 읽지 못했습니다.', e); }
+  }
+  return blankState();
+})();
+function save(opts) {
+  S.updatedAt = Date.now();
+  try { localStorage.setItem(KEY, JSON.stringify(S)); } catch (e) { toast('저장 공간이 부족해 저장하지 못했어요'); }
+  if (!opts || opts.sync !== false) schedulePush();
+}
+function pruneTombstones() {
+  const ids = Object.keys(S.deletedMockExams || {});
+  if (ids.length <= 300) return;
+  ids.sort((a, b) => S.deletedMockExams[a] - S.deletedMockExams[b]);
+  ids.slice(0, ids.length - 300).forEach(id => { delete S.deletedMockExams[id]; });
+}
+
+/* ============================================================
+   2. 탭 · 화면 전환
+   ============================================================ */
+const TABS = ['list', 'analyze', 'setup'];
+let curTab = 'list';
+function showTab(name) {
+  if (TABS.indexOf(name) < 0) name = 'list';
+  curTab = name;
+  TABS.forEach(t => {
+    const v = $('#view-' + t);
+    if (v) v.classList.toggle('on', t === name);
+  });
+  $$('.tab').forEach(b => {
+    const on = b.dataset.tab === name;
+    b.classList.toggle('on', on);
+    b.setAttribute('aria-selected', on ? 'true' : 'false');
+  });
+  try { history.replaceState(null, '', '#' + name); } catch (e) {}
+  window.scrollTo(0, 0);
+}
+function initTabs() {
+  $$('.tab').forEach(b => b.addEventListener('click', () => showTab(b.dataset.tab)));
+  const h = (location.hash || '').replace('#', '');
+  if (TABS.indexOf(h) >= 0) showTab(h);
+}
+
+/* ============================================================
+   3. 기록 목록
+   ============================================================ */
+function sortedExams() {
+  return S.mockExams.slice().sort((a, b) => {
+    const ad = a.date || '', bd = b.date || '';
+    if (ad !== bd) {
+      if (!ad) return 1;
+      if (!bd) return -1;
+      return ad < bd ? 1 : -1;
+    }
+    return (Number(b.updatedAt) || 0) - (Number(a.updatedAt) || 0);
+  });
+}
+function examScoreLine(e) {
+  const parts = [];
+  SUBJECTS.forEach(sub => {
+    const s = e.subjects[sub];
+    if (!s || !subjectHasData(s)) return;
+    const v = s.score ? s.score : '';
+    const g = s.grade ? s.grade + '등급' : '';
+    parts.push(sub + ' ' + [v, g].filter(Boolean).join('·'));
+  });
+  return parts.join('  /  ');
+}
+function scoreRowsHtml(e) {
+  const rows = SUBJECTS.filter(sub => {
+    const s = e.subjects[sub];
+    return s && (s.score || s.grade);   // 점수·등급이 있는 과목만 표
+  }).map(sub => {
+    const s = e.subjects[sub];
+    return '<tr><td>' + esc(sub) + '</td>' +
+      '<td class="sc">' + (s.score ? esc(s.score) : '—') + '</td>' +
+      '<td class="gr">' + (s.grade ? esc(s.grade) + '등급' : '—') + '</td></tr>';
+  });
+  if (!rows.length) return '';
+  return '<table class="score-table"><thead><tr><th scope="col">과목</th><th scope="col">원점수</th><th scope="col">등급</th></tr></thead><tbody>' + rows.join('') + '</tbody></table>';
+}
+function subjectDetailHtml(e) {
+  const blocks = SUBJECTS.filter(sub => {
+    const s = e.subjects[sub];
+    return s && (splitAreas(s.right).length || splitAreas(s.wrong).length || s.fix);
+  }).map(sub => {
+    const s = e.subjects[sub];
+    const right = splitAreas(s.right).map(a => '<span class="chip right">' + esc(a) + '</span>').join('');
+    const wrong = splitAreas(s.wrong).map(a => '<span class="chip wrong">' + esc(a) + '</span>').join('');
+    let html = '<div class="subj-block"><div class="sb-head"><span class="sb-name">' + esc(sub) + '</span>' +
+      (s.score || s.grade ? '<span class="sb-score">' + [s.score || '', s.grade ? s.grade + '등급' : ''].filter(Boolean).join(' · ') + '</span>' : '') +
+      '</div>';
+    if (wrong) html += '<div class="sb-line"><span class="sb-tag">틀린</span><span class="chips">' + wrong + '</span></div>';
+    if (right) html += '<div class="sb-line"><span class="sb-tag">맞은</span><span class="chips">' + right + '</span></div>';
+    if (s.fix) {
+      html += '<button class="fix-line' + (s.fixDone ? ' done' : '') + '" type="button" data-act="toggle-fix" data-id="' + esc(e.id) + '" data-subject="' + esc(sub) + '" aria-pressed="' + (s.fixDone ? 'true' : 'false') + '">' +
+        '<span class="fix-box" aria-hidden="true">' + (s.fixDone ? '✓' : '') + '</span>' +
+        '<span class="fx-text">' + esc(s.fix) + '</span></button>';
+    }
+    return html + '</div>';
+  }).join('');
+  if (!blocks) return '';
+  return '<div class="subj-blocks">' + blocks + '</div>';
+}
+function renderList() {
+  const wrap = $('#exam-list');
+  const exams = sortedExams();
+  $('#exam-count').textContent = exams.length + '회';
+  if (!exams.length) {
+    $('#list-summary').textContent = '시험을 한 번씩 남기면 과목 점수·등급, 맞은 영역과 틀린 영역이 차곡차곡 쌓여요.';
+    wrap.innerHTML = '<div class="empty"><b>아직 기록한 시험이 없어요</b>' +
+      '<p>3월 학평·6모·성아 모의고사처럼 본 시험의 과목 점수와 등급,<br>맞은 영역과 틀린 영역을 남겨 보세요.</p>' +
+      '<button class="btn primary" type="button" data-act="add">+ 첫 시험 기록하기</button></div>';
+    return;
+  }
+  const latest = exams[0];
+  $('#list-summary').textContent = '최근 기록 ' + (latest.date ? fmtDotYear(latest.date) + ' ' : '') + latest.name +
+    ' · 과목별 점수와 영역을 눌러서 펼쳐 볼 수 있어요.';
+  wrap.innerHTML = exams.map(e => {
+    const nSub = SUBJECTS.filter(sub => e.subjects[sub] && subjectHasData(e.subjects[sub])).length;
+    const open = openExamId === e.id;
+    const line = examScoreLine(e);
+    return '<article class="exam' + (open ? ' open' : '') + '" data-id="' + esc(e.id) + '">' +
+      '<button class="exam-head" type="button" data-act="toggle" data-id="' + esc(e.id) + '" aria-expanded="' + (open ? 'true' : 'false') + '">' +
+        '<span class="exam-date">' + (e.date ? fmtDot(e.date) : '—') + '</span>' +
+        '<span class="exam-main"><span class="exam-name">' + esc(e.name || '이름 없는 시험') + '</span>' +
+        '<span class="exam-meta">' + (line ? esc(line) : nSub + '과목 기록') + '</span></span>' +
+        '<span class="chev" aria-hidden="true">▾</span>' +
+      '</button>' +
+      '<div class="exam-body"' + (open ? '' : ' hidden') + '>' +
+        (scoreRowsHtml(e) || '<p class="card-note" style="margin:0">점수·등급을 입력하지 않았어요.</p>') +
+        subjectDetailHtml(e) +
+        (e.memo ? '<p class="memo-line">' + esc(e.memo) + '</p>' : '') +
+        '<div class="exam-actions">' +
+          '<button class="btn sm" type="button" data-act="edit" data-id="' + esc(e.id) + '">수정</button>' +
+          '<button class="btn sm danger" type="button" data-act="delete" data-id="' + esc(e.id) + '">삭제</button>' +
+        '</div>' +
+      '</div>' +
+    '</article>';
+  }).join('');
+}
+let openExamId = '';
+
+/* ============================================================
+   4. 편집 시트
+   ============================================================ */
+let draft = null;
+let editingId = '';
+
+function openEditor(id) {
+  const src = id ? S.mockExams.filter(e => e.id === id)[0] : null;
+  editingId = src ? src.id : '';
+  draft = src ? sanitizeExam(src) : blankExam();
+  if (!draft.date) draft.date = ymd();
+  $('#ed-title').textContent = src ? '시험 수정' : '시험 추가';
+  $('#ed-name').value = draft.name;
+  $('#ed-date').value = draft.date;
+  $('#ed-memo').value = draft.memo;
+  $('#ed-delete').hidden = !src;
+  $('#ed-delete').textContent = '이 시험 삭제';
+  renderEditorSubjects();
+  $('#editor').hidden = false;
+  document.body.style.overflow = 'hidden';
+  setTimeout(() => { try { $('#ed-name').focus(); } catch (e) {} }, 60);
+}
+function closeEditor() {
+  $('#editor').hidden = true;
+  document.body.style.overflow = '';
+  draft = null;
+  editingId = '';
+}
+function gradeOptions(sel) {
+  let out = '<option value=""' + (!sel ? ' selected' : '') + '>—</option>';
+  for (let i = 1; i <= 9; i++) {
+    out += '<option value="' + i + '"' + (String(sel) === String(i) ? ' selected' : '') + '>' + i + '등급</option>';
+  }
+  return out;
+}
+function renderEditorSubjects() {
+  const wrap = $('#ed-subjects');
+  if (!wrap || !draft) return;
+  wrap.innerHTML = SUBJECTS.map(sub => {
+    const s = draft.subjects[sub] || blankExamSubject();
+    const open = draft.subjects[sub] && subjectHasData(s);
+    return '<div class="sub-item' + (open ? ' open' : '') + '" data-subject="' + esc(sub) + '">' +
+      '<button class="sub-head" type="button" data-act="toggle-sub">' +
+        '<span class="sn">' + esc(sub) + '</span>' +
+        '<span class="ss' + (subjectHasData(s) ? ' has' : '') + '" data-role="sum">' + esc(subSummary(s)) + '</span>' +
+        '<span class="chev" aria-hidden="true">▾</span>' +
+      '</button>' +
+      '<div class="sub-body">' +
+        '<div class="field-row" style="margin-top:10px">' +
+          '<div class="field"><label>원점수</label><input class="input" type="text" inputmode="numeric" data-f="score" value="' + esc(s.score) + '" placeholder="0" maxlength="4"></div>' +
+          '<div class="field tight"><label>등급</label><select class="select" data-f="grade">' + gradeOptions(s.grade) + '</select></div>' +
+        '</div>' +
+        '<div class="field"><label>맞은 영역 · 유형</label>' +
+          '<input class="input" type="text" data-f="right" value="' + esc(s.right) + '" placeholder="예: 독서, 문학, 어법" maxlength="300">' +
+          '<div class="chips-preview" data-role="right-chips" style="margin-top:6px">' + chipsPreview(s.right, 'right') + '</div></div>' +
+        '<div class="field"><label>틀린 영역 · 유형</label>' +
+          '<input class="input" type="text" data-f="wrong" value="' + esc(s.wrong) + '" placeholder="예: 화작, 고전시가, 빈칸추론" maxlength="300">' +
+          '<div class="chips-preview" data-role="wrong-chips" style="margin-top:6px">' + chipsPreview(s.wrong, 'wrong') + '</div></div>' +
+        '<p class="hint">쉼표(,)로 나눠 적으면 영역별로 세어 약점 분석에 쌓여요.</p>' +
+        '<div class="field"><label>보완할 점 · 복습 액션</label>' +
+          '<input class="input" type="text" data-f="fix" value="' + esc(s.fix) + '" placeholder="예: 고전시가 어휘 20개 정리" maxlength="400"></div>' +
+        '<label class="check"><input type="checkbox" data-f="fixDone"' + (s.fixDone ? ' checked' : '') + '> 보완 완료</label>' +
+      '</div>' +
+    '</div>';
+  }).join('');
+}
+function subSummary(s) {
+  const bits = [];
+  if (s.score) bits.push(s.score + '점');
+  if (s.grade) bits.push(s.grade + '등급');
+  if (splitAreas(s.wrong).length) bits.push('틀린 ' + splitAreas(s.wrong).length);
+  return bits.join(' · ');
+}
+function chipsPreview(text, kind) {
+  const list = splitAreas(text);
+  if (!list.length) return '';
+  return list.map(a => '<span class="chip ' + kind + '">' + esc(a) + '</span>').join('');
+}
+function readField(el) {
+  const item = el.closest('.sub-item');
+  const sub = item.dataset.subject;
+  const f = el.dataset.f;
+  if (!draft.subjects[sub]) draft.subjects[sub] = blankExamSubject();
+  const s = draft.subjects[sub];
+  if (f === 'fixDone') s.fixDone = el.checked === true;
+  else if (f === 'grade') s.grade = String(el.value || '').replace(/[^\d]/g, '');
+  else if (f === 'score') s.score = String(el.value || '').replace(/[^\d.]/g, '').slice(0, 4);
+  else s[f] = el.value;
+  /* 빈 칸만 남으면 과목 기록을 비워 둔다(점수표에 안 나오게) */
+  const sum = item.querySelector('[data-role="sum"]');
+  if (sum) {
+    sum.textContent = subSummary(s);
+    sum.classList.toggle('has', subjectHasData(s));
+  }
+  if (f === 'right' || f === 'wrong') {
+    const box = item.querySelector('[data-role="' + f + '-chips"]');
+    if (box) box.innerHTML = chipsPreview(el.value, f);
+  }
+}
+function saveEditor() {
+  if (!draft) return;
+  const wasEdit = !!editingId;
+  const name = ($('#ed-name').value || '').trim();
+  const date = $('#ed-date').value || '';
+  if (!name) { toast('시험명을 적어 주세요'); try { $('#ed-name').focus(); } catch (e) {} return false; }
+  const subjects = {};
+  SUBJECTS.forEach(sub => {
+    const s = sanitizeSubject(draft.subjects[sub]);
+    if (subjectHasData(s)) subjects[sub] = s;
+  });
+  if (!Object.keys(subjects).length) {
+    toast('과목을 하나 이상 기록해 주세요');
+    return false;
+  }
+  const e = sanitizeExam({
+    id: editingId || draft.id,
+    name: name,
+    date: date,
+    memo: $('#ed-memo').value || '',
+    subjects: subjects,
+    updatedAt: Date.now()
+  });
+  const idx = S.mockExams.findIndex(x => x.id === e.id);
+  if (idx >= 0) S.mockExams[idx] = e; else S.mockExams.push(e);
+  if (S.deletedMockExams[e.id]) delete S.deletedMockExams[e.id];
+  pruneTombstones();
+  save();
+  openExamId = e.id;
+  closeEditor();
+  renderAll();
+  toast(wasEdit ? '시험 기록을 고쳤어요' : '시험을 기록했어요');
+  return true;
+}
+let deleteArmed = 0;
+function deleteExam(id, btn) {
+  const e = S.mockExams.filter(x => x.id === id)[0];
+  if (!e) return;
+  if (Date.now() - deleteArmed > 3000) {
+    deleteArmed = Date.now();
+    if (btn) {
+      const old = btn.textContent;
+      btn.textContent = '한 번 더 누르면 삭제';
+      setTimeout(() => { btn.textContent = old; }, 3000);
+    }
+    toast('한 번 더 누르면 삭제해요');
+    return;
+  }
+  deleteArmed = 0;
+  S.deletedMockExams[id] = Date.now();
+  S.mockExams = S.mockExams.filter(x => x.id !== id);
+  if (openExamId === id) openExamId = '';
+  pruneTombstones();
+  save();
+  renderAll();
+  toast('시험 기록을 지웠어요');
+}
+
+/* ============================================================
+   5. 약점 분석
+   ============================================================ */
+/* 틀린·맞은 영역을 과목별로 세어 { 과목: [ {area, n, last} ] } 로 만든다 */
+function tallyAreas(kind) {
+  const out = {};
+  const exams = sortedExams();   // 최근 시험이 앞
+  exams.forEach(e => {
+    SUBJECTS.forEach(sub => {
+      const s = e.subjects[sub];
+      if (!s) return;
+      /* 한 시험 안에서 같은 영역을 두 번 적어도 1회로 센다 — 시험 몇 번에서 무너졌는지가 약점의 세기다. */
+      const seen = {};
+      splitAreas(s[kind]).forEach(area => {
+        if (seen[area]) return;
+        seen[area] = true;
+        if (!out[sub]) out[sub] = {};
+        const rec = out[sub][area] || { area: area, n: 0, last: '' };
+        rec.n += 1;
+        if (!rec.last) rec.last = e.date || '';
+        out[sub][area] = rec;
+      });
+    });
+  });
+  const res = {};
+  Object.keys(out).forEach(sub => {
+    res[sub] = Object.keys(out[sub]).map(k => out[sub][k])
+      .sort((a, b) => b.n - a.n || (a.last < b.last ? 1 : a.last > b.last ? -1 : 0) || a.area.localeCompare(b.area));
+  });
+  return res;
+}
+function fixItems(done) {
+  const items = [];
+  sortedExams().forEach(e => {
+    SUBJECTS.forEach(sub => {
+      const s = e.subjects[sub];
+      if (!s || !s.fix) return;
+      if (Boolean(s.fixDone) !== Boolean(done)) return;
+      items.push({ examId: e.id, examName: e.name, date: e.date, subject: sub, fix: s.fix });
+    });
+  });
+  return items;
+}
+function renderAnalyze() {
+  const weak = tallyAreas('wrong');
+  const strong = tallyAreas('right');
+  const openFixes = fixItems(false);
+
+  let weakCount = 0;
+  Object.keys(weak).forEach(sub => { weakCount += weak[sub].reduce((a, r) => a + r.n, 0); });
+  $('#st-exams').textContent = S.mockExams.length;
+  $('#st-weak').textContent = weakCount;
+  $('#st-fixopen').textContent = openFixes.length;
+
+  const weakSubs = SUBJECTS.filter(sub => weak[sub] && weak[sub].length);
+  if (!weakSubs.length) {
+    $('#weak-list').innerHTML = '<p class="card-note" style="margin:0">아직 틀린 영역이 기록되지 않았어요. 시험을 남길 때 <b>틀린 영역</b>을 적으면 여기에 반복 약점이 쌓입니다.</p>';
+  } else {
+    $('#weak-list').innerHTML = weakSubs.map(sub => {
+      const list = weak[sub].slice(0, 5);
+      const max = list[0].n || 1;
+      return '<div class="weak-sub"><div class="weak-sub-h"><b>' + esc(sub) + '</b><span>' + weak[sub].length + '종</span></div>' +
+        list.map(r => '<div class="w-row"><span class="w-area">' + esc(r.area) + '</span>' +
+          '<span class="w-bar"><i style="width:' + Math.max(8, Math.round(r.n / max * 100)) + '%"></i></span>' +
+          '<span class="w-num">' + r.n + '회</span></div>').join('') +
+        '</div>';
+    }).join('');
+  }
+
+  const strongSubs = SUBJECTS.filter(sub => strong[sub] && strong[sub].length);
+  if (!strongSubs.length) {
+    $('#strong-list').innerHTML = '<p class="card-note" style="margin:0">맞은 영역을 적으면 강점이 여기에 모입니다.</p>';
+  } else {
+    $('#strong-list').innerHTML = strongSubs.map(sub => {
+      const list = strong[sub].slice(0, 4);
+      return '<div class="strong-line"><span class="sl">' + esc(sub) + '</span><span class="chips">' +
+        list.map(r => '<span class="chip right">' + esc(r.area) + (r.n > 1 ? ' ×' + r.n : '') + '</span>').join('') +
+        '</span></div>';
+    }).join('');
+  }
+
+  $('#fix-count').textContent = openFixes.length ? openFixes.length + '건' : '0';
+  if (!openFixes.length) {
+    $('#fix-list').innerHTML = '<p class="card-note" style="margin:0">미완료 보완이 없어요. 시험을 펼쳐 <b>보완할 점</b>을 적어 두면 여기서 하나씩 체크할 수 있어요.</p>';
+  } else {
+    $('#fix-list').innerHTML = openFixes.map(it =>
+      '<button class="fix-item" type="button" data-act="toggle-fix" data-id="' + esc(it.examId) + '" data-subject="' + esc(it.subject) + '" aria-pressed="false">' +
+        '<span class="fix-box" aria-hidden="true"></span>' +
+        '<span class="fi-body"><span class="fi-sub">' + esc(it.subject) + '</span>' +
+        '<span class="fi-text">' + esc(it.fix) + '</span>' +
+        '<span class="fi-meta">' + esc(it.examName || '시험') + (it.date ? ' · ' + fmtDot(it.date) : '') + '</span></span>' +
+      '</button>').join('');
+  }
+}
+function toggleFix(examId, subject) {
+  const e = S.mockExams.filter(x => x.id === examId)[0];
+  if (!e || !e.subjects[subject]) return false;
+  const s = e.subjects[subject];
+  s.fixDone = !s.fixDone;
+  e.updatedAt = Date.now();
+  save();
+  renderAll();
+  toast(s.fixDone ? '보완 완료로 표시했어요' : '보완 미완료로 되돌렸어요');
+  return true;
+}
+
+/* ============================================================
+   6. 동기화 — 스터디 플래너와 같은 서버 문서를 나눠 쓴다
+   · 서버 문서는 플래너 상태(tasks·weeks·sessions …) + 이 앱의 mockExams 가 함께 든 한 덩어리다.
+   · 그래서 올리기 전에 반드시 서버 기록을 먼저 받아, 플래너 쪽 필드를 그대로 실어 되돌려 준다(덮어쓰기 방지).
+   · 암호화 형식(AES-GCM · PBKDF2 150000 · gkc-planner-vault: 키)은 플래너와 같다.
+   ============================================================ */
+const DIRTY_KEY = 'gkc-exams-sync-dirty';
+const SYNC_COOLDOWN = 15000;
+
+let syncPw = '';
+let syncPushTimer = null;
+let syncBusy = false;
+let syncDirty = false;
+let lastSyncAt = 0;
+let lastSyncTry = 0;
+let syncErrText = '';
+
+function hasSync() { return !!syncPw; }
+
+function syncChipPaint() {
+  const chip = $('#sync-chip');
+  if (!chip) return;
+  if (!hasSync()) { chip.hidden = true; return; }
+  chip.hidden = false;
+  let kind = '', text = '';
+  if (syncBusy) { kind = 'busy'; text = '동기화 중…'; }
+  else if (syncDirty) { kind = 'dirty'; text = navigator.onLine === false ? '오프라인 대기' : '동기화 대기'; }
+  else if (syncErrText) { kind = 'err'; text = '오류'; }
+  else if (lastSyncAt) { kind = 'ok'; text = '동기화됨 · ' + fmtHM(lastSyncAt); }
+  else { kind = 'ok'; text = '동기화 켜짐'; }
+  chip.className = 'sync-chip' + (kind === 'ok' ? '' : ' ' + kind);
+  const t = $('#sync-chip-txt');
+  if (t) t.textContent = text;
+  const label = text + ' · 눌러서 지금 동기화';
+  chip.setAttribute('aria-label', label);
+  chip.title = label;
+}
+function syncEnabledUI() {
+  const on = hasSync();
+  $('#sync-badge').textContent = on ? '켜짐' : '꺼짐';
+  $('#btn-sync-off').disabled = !on;
+  $('#btn-sync-now').disabled = !on || syncBusy;
+  syncChipPaint();
+}
+function setSyncStatus(kind, text) {
+  const el = $('#sync-status');
+  syncErrText = kind === 'err' ? (text || '오류') : '';
+  if (el) {
+    el.className = 'sync-status' + (kind ? ' ' + kind : '');
+    el.textContent = text || '';
+  }
+  syncChipPaint();
+}
+function persistDirty(on) {
+  try { if (on) localStorage.setItem(DIRTY_KEY, '1'); else localStorage.removeItem(DIRTY_KEY); } catch (e) {}
+}
+function markDirty() { syncDirty = true; persistDirty(true); syncChipPaint(); }
+function clearDirty() { syncDirty = false; persistDirty(false); syncChipPaint(); }
+
+function bufToB64(buf) {
+  const bytes = buf instanceof Uint8Array ? buf : new Uint8Array(buf);
+  let s = '';
+  for (let i = 0; i < bytes.length; i += 32768) s += String.fromCharCode.apply(null, bytes.subarray(i, i + 32768));
+  return btoa(s);
+}
+function b64ToBuf(b64) {
+  const s = atob(b64);
+  const out = new Uint8Array(s.length);
+  for (let i = 0; i < s.length; i++) out[i] = s.charCodeAt(i);
+  return out;
+}
+function bufToHex(buf) {
+  return Array.prototype.map.call(new Uint8Array(buf), b => b.toString(16).padStart(2, '0')).join('');
+}
+async function sha256Hex(str) {
+  const dig = await crypto.subtle.digest('SHA-256', new TextEncoder().encode(str));
+  return bufToHex(dig);
+}
+async function vaultId(pw) { return sha256Hex(SYNC_KEY_PREFIX + pw); }
+async function deriveKey(pw, salt) {
+  const base = await crypto.subtle.importKey('raw', new TextEncoder().encode(pw), 'PBKDF2', false, ['deriveKey']);
+  return crypto.subtle.deriveKey({ name: 'PBKDF2', salt: salt, iterations: PBKDF2_ITERS, hash: 'SHA-256' },
+    base, { name: 'AES-GCM', length: 256 }, false, ['encrypt', 'decrypt']);
+}
+function syncAvailable() { return !!(window.crypto && crypto.subtle && window.isSecureContext !== false); }
+async function encryptDoc(doc, pw) {
+  const salt = crypto.getRandomValues(new Uint8Array(16));
+  const iv = crypto.getRandomValues(new Uint8Array(12));
+  const key = await deriveKey(pw, salt);
+  const ct = await crypto.subtle.encrypt({ name: 'AES-GCM', iv: iv }, key,
+    new TextEncoder().encode(JSON.stringify(doc)));
+  return { v: 1, salt: bufToB64(salt), iv: bufToB64(iv), ct: bufToB64(ct), updatedAt: doc.updatedAt || Date.now() };
+}
+async function decryptDoc(env, pw) {
+  const key = await deriveKey(pw, b64ToBuf(env.salt));
+  const plain = await crypto.subtle.decrypt({ name: 'AES-GCM', iv: b64ToBuf(env.iv) }, key, b64ToBuf(env.ct));
+  return JSON.parse(new TextDecoder().decode(plain));
+}
+async function downloadDoc() {
+  const id = await vaultId(syncPw);
+  const res = await fetch(SYNC_URL + '/v1/' + id, { method: 'GET', cache: 'no-store' });
+  if (!res.ok) throw new Error('GET ' + res.status);
+  const text = (await res.text()).trim();
+  if (!text || text === 'null') return null;
+  const env = JSON.parse(text);
+  try {
+    const doc = await decryptDoc(env, syncPw);
+    return (doc && typeof doc === 'object') ? doc : null;
+  } catch (e) {
+    const err = new Error('decrypt');
+    err.code = 'decrypt';
+    throw err;
+  }
+}
+async function uploadDoc(doc) {
+  const env = await encryptDoc(doc, syncPw);
+  const id = await vaultId(syncPw);
+  /* keepalive 는 64KB까지만 실을 수 있어 쓰지 않는다 — 이 문서는 플래너 기록까지 함께 들어 크다. */
+  const res = await fetch(SYNC_URL + '/v1/' + id, {
+    method: 'PUT', headers: { 'Content-Type': 'application/json' },
+    body: JSON.stringify(env)
+  });
+  if (!res.ok) throw new Error('PUT ' + res.status);
+  lastSyncAt = Date.now();
+}
+/* 두 기록 합치기 — id 합집합, 같은 id는 updatedAt이 최신인 쪽, 삭제 표시가 더 나중이면 삭제 유지 */
+function mergeExamState(L, R) {
+  const deleted = {};
+  [L.deletedMockExams || {}, R.deletedMockExams || {}].forEach(m => Object.keys(m).forEach(id => {
+    deleted[id] = Math.max(Number(deleted[id]) || 0, Number(m[id]) || 0);
+  }));
+  const byId = {};
+  (L.mockExams || []).forEach(e => { byId[e.id] = { x: e, side: 'L' }; });
+  (R.mockExams || []).forEach(e => {
+    const cur = byId[e.id];
+    if (!cur) { byId[e.id] = { x: e, side: 'R' }; return; }
+    const a = Number(e.updatedAt) || 0, b = Number(cur.x.updatedAt) || 0;
+    if (a > b) byId[e.id] = { x: e, side: 'R' };
+  });
+  const mockExams = Object.keys(byId).map(k => byId[k].x).filter(e => {
+    const dead = Number(deleted[e.id]) || 0;
+    return !(dead && dead >= (Number(e.updatedAt) || 0));
+  });
+  return { mockExams: mockExams, deletedMockExams: deleted };
+}
+function coreJson(o) {
+  const n = normalizeExams(o.mockExams, o.deletedMockExams);
+  const list = n.mockExams.slice().sort((a, b) => a.id.localeCompare(b.id)).map(examCoreJson);
+  const del = {};
+  Object.keys(n.deletedMockExams).sort().forEach(k => { del[k] = n.deletedMockExams[k]; });
+  return JSON.stringify({ e: list, d: del });
+}
+
+function schedulePush() {
+  if (!hasSync()) return;
+  markDirty();
+  clearTimeout(syncPushTimer);
+  syncPushTimer = setTimeout(() => { syncPushTimer = null; syncNow(false); }, 4000);
+}
+
+/* 받기 → 합치기 → 필요할 때 올리기 (플래너 기록은 받은 그대로 실어 보낸다) */
+async function syncNow(manual) {
+  if (!hasSync()) { if (manual) toast('먼저 동기화를 켜 주세요'); return false; }
+  if (syncBusy) return false;
+  syncBusy = true; lastSyncTry = Date.now();
+  syncEnabledUI();
+  try {
+    setSyncStatus('', '확인 중…');
+    const remote = await downloadDoc();
+    const remoteEx = remote
+      ? normalizeExams(remote.mockExams, remote.deletedMockExams)
+      : { mockExams: [], deletedMockExams: {} };
+    const local = { mockExams: S.mockExams, deletedMockExams: S.deletedMockExams };
+    const merged = mergeExamState(local, remoteEx);
+    const localBefore = coreJson(local);
+    const remoteBefore = coreJson(remoteEx);
+    const mergedJson = coreJson(merged);
+
+    if (mergedJson !== localBefore) {
+      S.mockExams = merged.mockExams;
+      S.deletedMockExams = merged.deletedMockExams;
+      save({ sync: false });
+      renderAll();
+    }
+    let uploaded = false;
+    if (!remote) {
+      if (!S.mockExams.length && !Object.keys(S.deletedMockExams).length) {
+        lastSyncAt = Date.now();
+        clearDirty();
+        setSyncStatus('', '서버에 저장된 기록이 아직 없어요');
+        return true;
+      }
+      await uploadDoc(buildDoc(null));
+      uploaded = true;
+    } else if (mergedJson !== remoteBefore) {
+      await uploadDoc(buildDoc(remote));
+      uploaded = true;
+    } else {
+      lastSyncAt = Date.now();
+    }
+    clearDirty();
+    let msg;
+    if (!remote) msg = '이 기기 기록을 서버에 처음 올렸어요 · ' + fmtHM(lastSyncAt);
+    else if (mergedJson !== localBefore && uploaded) msg = '양쪽 기록을 합쳐 올렸어요 · ' + fmtHM(lastSyncAt);
+    else if (uploaded) msg = '올렸어요 · ' + fmtHM(lastSyncAt);
+    else if (mergedJson !== localBefore) msg = '다른 기기 기록을 더했어요 · ' + fmtHM(lastSyncAt);
+    else msg = '동기화됨 · ' + fmtHM(lastSyncAt);
+    setSyncStatus('ok', msg);
+    if (manual) toast(mergedJson !== localBefore ? '양쪽 기록을 합쳤어요' : '동기화했어요');
+    return true;
+  } catch (e) {
+    const msg = String(e && e.message || e);
+    if (e && e.code === 'decrypt') {
+      setSyncStatus('err', '비밀번호가 달라 서버 기록을 읽지 못했어요. 서버 기록은 덮어쓰지 않았어요.');
+      if (manual) toast('비밀번호를 확인해 주세요 (서버 기록은 그대로예요)');
+    } else {
+      markDirty();
+      setSyncStatus('err', '동기화 실패 — ' + msg);
+      if (manual) toast('동기화하지 못했어요');
+    }
+    return false;
+  } finally {
+    syncBusy = false;
+    syncEnabledUI();
+  }
+}
+/* 올릴 문서 — 서버에서 받은 플래너 필드를 그대로 두고 점수 기록만 갈아 끼운다 */
+function buildDoc(remote) {
+  const doc = (remote && typeof remote === 'object') ? Object.assign({}, remote) : { v: 1 };
+  doc.mockExams = S.mockExams;
+  doc.deletedMockExams = S.deletedMockExams;
+  doc.updatedAt = Date.now();
+  if (!doc.v) doc.v = 1;
+  return doc;
+}
+
+function setPwVisible(show) {
+  const inp = $('#sync-pw'), btn = $('#btn-sync-eye');
+  if (!inp || !btn) return;
+  inp.type = show ? 'text' : 'password';
+  btn.setAttribute('aria-pressed', show ? 'true' : 'false');
+  btn.setAttribute('aria-label', show ? '비밀번호 숨기기' : '비밀번호 보기');
+}
+function syncOn() {
+  const pw = ($('#sync-pw').value || '').trim();
+  if (pw.length < 4) { toast('비밀번호를 4자 이상으로 정해 주세요'); return; }
+  if (!syncAvailable()) { setSyncStatus('err', '이 환경에서는 암호화 저장소를 쓸 수 없어요 (https에서 열어 주세요)'); return; }
+  syncPw = pw;
+  try { localStorage.setItem(SYNC_PW_KEY, pw); } catch (e) {}
+  setPwVisible(false);
+  syncEnabledUI();
+  setSyncStatus('', '켜졌어요 · 서버 기록을 확인하는 중…');
+  toast('동기화를 켰어요');
+  syncNow(false);
+}
+function syncOff() {
+  syncPw = '';
+  syncDirty = false;
+  persistDirty(false);
+  clearTimeout(syncPushTimer);
+  syncPushTimer = null;
+  lastSyncAt = 0;
+  try { localStorage.removeItem(SYNC_PW_KEY); } catch (e) {}
+  if ($('#sync-pw')) $('#sync-pw').value = '';
+  setPwVisible(false);
+  syncEnabledUI();
+  setSyncStatus('', '동기화를 껐어요. 기록은 이 기기에 그대로 남아 있습니다.');
+  toast('동기화를 껐어요');
+}
+function initSyncAuto() {
+  syncDirty = (function () { try { return localStorage.getItem(DIRTY_KEY) === '1'; } catch (e) { return false; } })();
+  document.addEventListener('visibilitychange', () => {
+    if (!hasSync()) return;
+    if (document.hidden) return;
+    if (Date.now() - lastSyncTry < SYNC_COOLDOWN) return;
+    if (navigator.onLine === false) { syncChipPaint(); return; }
+    syncNow(false);
+  });
+  window.addEventListener('online', () => { if (hasSync()) { syncChipPaint(); syncNow(false); } });
+  window.addEventListener('offline', syncChipPaint);
+  syncChipPaint();
+}
+function initSyncUI() {
+  const saved = (function () { try { return localStorage.getItem(SYNC_PW_KEY) || ''; } catch (e) { return ''; } })();
+  const plannerPw = (function () { try { return localStorage.getItem(PLANNER_PW_KEY) || ''; } catch (e) { return ''; } })();
+  if (saved) {
+    syncPw = saved;
+    if ($('#sync-pw')) $('#sync-pw').value = saved;
+  } else if (plannerPw) {
+    /* 처음 켤 때는 플래너에 저장된 비밀번호를 칸에만 채워 둔다 (켜기는 사용자가) */
+    if ($('#sync-pw')) $('#sync-pw').value = plannerPw;
+  }
+  $('#btn-sync-on').addEventListener('click', syncOn);
+  $('#btn-sync-off').addEventListener('click', syncOff);
+  $('#btn-sync-now').addEventListener('click', () => syncNow(true));
+  $('#sync-chip').addEventListener('click', () => syncNow(true));
+  $('#btn-sync-eye').addEventListener('click', () => setPwVisible($('#sync-pw').type === 'password'));
+  $('#sync-pw').addEventListener('keydown', (e) => { if (e.key === 'Enter') syncOn(); });
+  syncEnabledUI();
+  if (syncPw) setSyncStatus('', '동기화 켜짐 · 서버 기록을 확인하는 중…');
+}
+
+/* ============================================================
+   7. 백업 · 가져오기 · 초기화
+   ============================================================ */
+function exportJSON() {
+  const data = JSON.stringify({ v: 1, exportedAt: Date.now(), mockExams: S.mockExams, deletedMockExams: S.deletedMockExams }, null, 2);
+  const blob = new Blob([data], { type: 'application/json' });
+  const a = document.createElement('a');
+  const d = new Date();
+  a.href = URL.createObjectURL(blob);
+  a.download = 'mock-exams-' + ymd(d) + '.json';
+  document.body.appendChild(a);
+  a.click();
+  setTimeout(() => { URL.revokeObjectURL(a.href); a.remove(); }, 1000);
+  $('#data-status').textContent = '백업 파일을 내려받았어요 (' + S.mockExams.length + '회).';
+  toast('백업 파일을 내려받았어요');
+}
+function importJSON(file) {
+  if (!file) return;
+  const reader = new FileReader();
+  reader.onload = () => {
+    try {
+      const raw = JSON.parse(String(reader.result || ''));
+      const n = normalizeExams(raw.mockExams, raw.deletedMockExams);
+      if (!n.mockExams.length) { toast('백업 파일에 시험 기록이 없어요'); return; }
+      const merged = mergeExamState({ mockExams: S.mockExams, deletedMockExams: S.deletedMockExams }, n);
+      S.mockExams = merged.mockExams;
+      S.deletedMockExams = merged.deletedMockExams;
+      save();
+      renderAll();
+      $('#data-status').textContent = '백업을 합쳤어요 — 지금 ' + S.mockExams.length + '회.';
+      toast('백업을 합쳤어요');
+    } catch (e) {
+      toast('백업 파일을 읽지 못했어요');
+    }
+  };
+  reader.readAsText(file);
+}
+let resetArmed = 0;
+function resetAll(btn) {
+  if (Date.now() - resetArmed > 3000) {
+    resetArmed = Date.now();
+    if (btn) {
+      const old = btn.textContent;
+      btn.textContent = '한 번 더 누르면 비움';
+      setTimeout(() => { btn.textContent = old; }, 3000);
+    }
+    toast('한 번 더 누르면 모든 시험 기록을 비워요');
+    return;
+  }
+  resetArmed = 0;
+  S = blankState();
+  save();
+  renderAll();
+  $('#data-status').textContent = '모든 시험 기록을 비웠어요.';
+  toast('비웠어요');
+}
+
+/* ============================================================
+   8. 설치 (PWA)
+   ============================================================ */
+let deferredPrompt = null;
+function initInstall() {
+  window.addEventListener('beforeinstallprompt', (e) => {
+    e.preventDefault();
+    deferredPrompt = e;
+    $('#btn-install').hidden = false;
+  });
+  window.addEventListener('appinstalled', () => {
+    deferredPrompt = null;
+    $('#btn-install').hidden = true;
+    toast('홈 화면에 설치했어요');
+  });
+  const ask = async () => {
+    if (!deferredPrompt) { toast('크롬 메뉴 ⋮ → 앱 설치를 눌러 주세요'); return; }
+    deferredPrompt.prompt();
+    try { await deferredPrompt.userChoice; } catch (e) {}
+    deferredPrompt = null;
+    $('#btn-install').hidden = true;
+  };
+  $('#btn-install').addEventListener('click', ask);
+  $('#btn-install-2').addEventListener('click', ask);
+  const standalone = window.matchMedia('(display-mode: standalone)').matches || navigator.standalone === true;
+  if (standalone) $('#btn-install').hidden = true;
+  if ('serviceWorker' in navigator) {
+    window.addEventListener('load', () => {
+      navigator.serviceWorker.register('./sw.js').catch(() => {});
+    });
+  }
+}
+
+/* ============================================================
+   9. 이벤트 · 초기화
+   ============================================================ */
+function renderAll() {
+  renderList();
+  renderAnalyze();
+}
+function initEvents() {
+  initTabs();
+  $('#btn-add').addEventListener('click', () => openEditor(''));
+  $('#exam-list').addEventListener('click', (e) => {
+    const b = e.target.closest('[data-act]');
+    if (!b) return;
+    const act = b.dataset.act;
+    const id = b.dataset.id || '';
+    if (act === 'add') { openEditor(''); return; }
+    if (act === 'toggle') {
+      openExamId = (openExamId === id) ? '' : id;
+      renderList();
+      return;
+    }
+    if (act === 'edit') { openEditor(id); return; }
+    if (act === 'delete') { deleteExam(id, b); return; }
+    if (act === 'toggle-fix') { toggleFix(id, b.dataset.subject); return; }
+  });
+  $('#fix-list').addEventListener('click', (e) => {
+    const b = e.target.closest('[data-act="toggle-fix"]');
+    if (!b) return;
+    toggleFix(b.dataset.id, b.dataset.subject);
+  });
+  /* 편집 시트 */
+  $('#ed-cancel').addEventListener('click', closeEditor);
+  $('#ed-save').addEventListener('click', saveEditor);
+  $('#ed-today').addEventListener('click', () => { $('#ed-date').value = ymd(); });
+  $('#ed-subjects').addEventListener('click', (e) => {
+    const head = e.target.closest('[data-act="toggle-sub"]');
+    if (!head) return;
+    const item = head.closest('.sub-item');
+    item.classList.toggle('open');
+  });
+  $('#ed-subjects').addEventListener('input', (e) => {
+    const el = e.target;
+    if (!el || !el.dataset || !el.dataset.f) return;
+    readField(el);
+  });
+  $('#ed-subjects').addEventListener('change', (e) => {
+    const el = e.target;
+    if (!el.dataset || !el.dataset.f) return;
+    readField(el);
+  });
+  $('#ed-delete').addEventListener('click', (e) => {
+    const id = editingId;
+    if (!id) return;
+    const b = e.currentTarget;
+    if (Date.now() - deleteArmed > 3000) {
+      deleteArmed = Date.now();
+      b.textContent = '한 번 더 누르면 삭제';
+      setTimeout(() => { b.textContent = '이 시험 삭제'; }, 3000);
+      toast('한 번 더 누르면 삭제해요');
+      return;
+    }
+    deleteArmed = 0;
+    S.deletedMockExams[id] = Date.now();
+    S.mockExams = S.mockExams.filter(x => x.id !== id);
+    pruneTombstones();
+    save();
+    closeEditor();
+    renderAll();
+    toast('시험 기록을 지웠어요');
+  });
+  /* 설정 */
+  $('#btn-export').addEventListener('click', exportJSON);
+  $('#btn-import').addEventListener('click', () => $('#file-import').click());
+  $('#file-import').addEventListener('change', (e) => {
+    importJSON(e.target.files && e.target.files[0]);
+    e.target.value = '';
+  });
+  $('#btn-reset').addEventListener('click', (e) => resetAll(e.currentTarget));
+  document.addEventListener('keydown', (e) => {
+    if (e.key === 'Escape' && !$('#editor').hidden) closeEditor();
+  });
+}
+
+/* 외부(플래너·피자)에서 병합 규칙을 확인할 수 있게 최소한만 노출 */
+window.__exams = {
+  state: () => S,
+  merge: mergeExamState,
+  normalize: normalize,
+  syncNow: syncNow,
+  render: renderAll
+};
+
+initEvents();
+initInstall();
+initSyncUI();
+initSyncAuto();
+renderAll();
+if (syncPw) syncNow(false);
+})();
+</script>
+</body>
+</html>
