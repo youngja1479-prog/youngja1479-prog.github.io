@@ -106,7 +106,13 @@ input, select, textarea { font-family: inherit; color: inherit; font-size: 16px;
 .sync-chip.err { color: var(--bad-text); border-color: #e6cfcb; }
 .sync-chip.err .dot { background: var(--bad); }
 @keyframes syncPulse { 0%, 100% { opacity: 1; } 50% { opacity: .2; } }
-@media (max-width: 380px) { .sync-chip { max-width: 98px; padding: 3px 8px; } .brand-mark { display: none; } }
+@media (max-width: 430px) {
+  .brand-mark { display: none; }
+  .back .back-txt { display: none; }
+  .brand-text { font-size: 15px; }
+  .sync-chip { max-width: 112px; padding: 3px 9px; font-size: 10.5px; }
+}
+@media (max-width: 360px) { .sync-chip { max-width: 92px; } .install-chip { padding: 0 9px; } }
 
 .tabs { display: grid; grid-template-columns: repeat(3, 1fr); border-bottom: 1px solid var(--border); }
 .tab {
@@ -432,7 +438,7 @@ main { padding: 0 16px calc(52px + var(--safe-b)); }
 <body>
 <header class="head">
   <div class="topbar">
-    <a class="back" href="../"><span aria-hidden="true">←</span> 허브</a>
+    <a class="back" href="../" aria-label="학습 허브로"><span aria-hidden="true">←</span><span class="back-txt">허브</span></a>
     <div class="brand">
       <span class="brand-mark">EXAM</span>
       <span class="brand-text">성적 관리 시스템</span>
