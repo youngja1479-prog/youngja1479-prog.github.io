@@ -2826,7 +2826,7 @@ function legacyKeyOf(x) {
 }
 function hasContent(s) {
   return !!(s.tasks.length || s.sessions.length || Object.keys(s.weeks).length || Object.keys(s.weekConcepts).length ||
-    s.cards.length || s.reviews.length || s.stucks.length);
+    (s.mockExams || []).length || s.cards.length || s.reviews.length || s.stucks.length);
 }
 /* 병합 비교용 — 화면에 영향을 주는 내용만(맨 위 updatedAt은 빼고) 문자열로 만든다. */
 function coreJson(state) {
