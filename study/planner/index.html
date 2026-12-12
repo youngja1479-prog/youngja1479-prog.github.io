@@ -1407,7 +1407,9 @@ function wkDayRow(t, key, isRoutine, routineList) {
     '<button class="tick' + (done ? ' on' : '') + '" data-act="wk-toggle" data-id="' + t.id + '" data-date="' + key + '" aria-pressed="' + done + '" aria-label="' + esc(t.title) + ' ' + (done ? '완료 취소' : '완료') + '">✓</button>' +
     '<span class="t" data-act="wk-edit" data-id="' + t.id + '" role="button" tabindex="0" aria-label="' + esc(t.title) + ' 수정">' + esc(t.title) + '</span>' +
     (cond ? '<span class="cond">' + esc(cond) + '</span>' : '') +
-    '<span class="s">' + (isRoutine ? '루틴' : esc(t.subject)) + '</span>' +
+    /* 루틴도 메인처럼 과목을 그대로 보여 준다 — ‘루틴’은 작은 배지로 따로 붙인다. */
+    (isRoutine ? '<span class="cond">루틴</span>' : '') +
+    '<span class="s">' + esc(t.subject || '기타') + '</span>' +
     (isRoutine ? orderBtns(t, routineList, key) : '') +
     '<button class="del" data-act="wk-del" data-id="' + t.id + '" data-date="' + key + '" aria-label="' + esc(t.title) + ' 삭제">×</button>' +
     '</li>';
@@ -1946,7 +1948,7 @@ function drawWeekPlanDays(m) {
       const tx = bx + bs + Math.round(12 * sc);
       const baseY = ly + Math.round(lh * 0.5 + fs * 0.36);
       g.font = '600 ' + Math.round(17 * sc) + 'px ' + PLAN_FAM;
-      const tag = it.routine ? '루틴' : String(it.subject || '');
+      const tag = (it.routine ? '루틴 · ' : '') + String(it.subject || '기타');
       const tagW = g.measureText(tag).width + Math.round(16 * sc);
       g.fillStyle = it.done ? INK4 : INK; g.font = (it.done ? '400 ' : '500 ') + fs + 'px ' + PLAN_FAM;
       const title = fitText(g, it.title, maxW - (tx - PAD) - tagW - 16);
