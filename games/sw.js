@@ -5,7 +5,7 @@
  * - 새 미니게임을 넣을 때는 아래 VERSION 을 올리면 옛 캐시가 activate 에서 지워집니다.
  */
 
-const VERSION = "6";
+const VERSION = "7";
 const CACHE = "gkc-games-v" + VERSION;
 const SCOPE = new URL("./", self.location.href).pathname;
 const OFFLINE_KEY = SCOPE + "__offline";
@@ -18,6 +18,11 @@ const SHELL = [
   "./icons/icon-512.png",
   "./icons/icon-maskable-512.png",
   "./icons/apple-touch-icon.png",
+  "./maker/",
+  "./maker/index.html",
+  "./maker/style.css",
+  "./maker/engine.js",
+  "./maker/app.js",
 ];
 
 const OFFLINE_HTML =
