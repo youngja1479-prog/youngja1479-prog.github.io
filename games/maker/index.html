@@ -1,0 +1,126 @@
+<!DOCTYPE html>
+<html lang="ko">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover, user-scalable=no">
+<title>🐾 커피&amp;인절미 Maker</title>
+<meta name="theme-color" content="#1b2752">
+<meta name="description" content="커피와 인절미로 만드는 2D 플랫포머 맵 에디터 — 만든 코스를 서버에 올려 겨루는 온라인 코스 월드">
+<link rel="icon" type="image/png" sizes="192x192" href="../icons/icon-192.png">
+<link rel="apple-touch-icon" href="../icons/apple-touch-icon.png">
+<meta name="apple-mobile-web-app-capable" content="yes">
+<meta name="mobile-web-app-capable" content="yes">
+<meta name="apple-mobile-web-app-status-bar-style" content="black-translucent">
+<meta name="apple-mobile-web-app-title" content="커피&amp;인절미 Maker">
+<link rel="stylesheet" href="style.css">
+</head>
+<body>
+<div id="app">
+  <header class="topbar">
+    <a class="backbtn" href="../" aria-label="로비로 돌아가기"><span class="ar">←</span>로비</a>
+    <div class="brand">
+      <b>🐾 커피&amp;인절미 Maker</b>
+      <span>만들고, 올리고, 겨뤄요</span>
+    </div>
+    <button class="icon-btn" id="soundBtn" type="button" aria-label="효과음 켜기/끄기">🔊</button>
+  </header>
+
+  <nav class="tabs" role="tablist">
+    <button class="tab on" type="button" data-tab="make" role="tab">🐾 만들기</button>
+    <button class="tab" type="button" data-tab="world" role="tab">🌐 코스 월드<i id="worldCount" hidden></i></button>
+  </nav>
+
+  <main id="main">
+    <!-- ================= 만들기 ================= -->
+    <section class="pane on" id="pane-make" aria-label="맵 만들기">
+      <div class="charsel">
+        <span class="lbl">주인공</span>
+        <button class="chip on" type="button" data-char="coffee">🐶 커피</button>
+        <button class="chip" type="button" data-char="injeolmi">🐹 인절미</button>
+        <span class="sp"></span>
+        <button class="mini" type="button" id="resetBtn">새 맵</button>
+      </div>
+
+      <div class="edwrap">
+        <div class="edscroll" id="edScroll">
+          <canvas id="edCanvas" width="1040" height="312" aria-label="맵 편집 그리드"></canvas>
+        </div>
+        <div class="edfoot">
+          <span id="edHint">칸을 눌러 타일을 놓아요</span>
+          <span id="edFill"></span>
+        </div>
+      </div>
+
+      <div class="tools">
+        <button class="tool on" type="button" data-tool="brush">🖌 놓기</button>
+        <button class="tool" type="button" data-tool="erase">🧽 지우개</button>
+        <button class="tool" type="button" data-tool="move">🖐 이동</button>
+      </div>
+
+      <div class="palette" id="palette"></div>
+
+      <div class="tips">
+        <b>이렇게 만들어요</b>
+        <ol>
+          <li>팔레트에서 타일을 골라 칸을 눌러 놓아요 · 옆으로 밀려면 🖐 이동</li>
+          <li>🐾 시작과 🏠 골인을 꼭 놓고 <b>▶ 테스트 플레이</b></li>
+          <li>골인까지 클리어하면 <b>업로드</b>가 열려요 (클리어 체크)</li>
+        </ol>
+      </div>
+
+      <div class="actions">
+        <button class="act test" type="button" id="testBtn">▶ 테스트 플레이</button>
+        <button class="act up" type="button" id="uploadBtn" disabled>✅ 클리어 체크 후 업로드</button>
+      </div>
+    </section>
+
+    <!-- ================= 코스 월드 ================= -->
+    <section class="pane" id="pane-world" aria-label="온라인 코스 목록">
+      <div class="filters">
+        <button class="f on" type="button" data-sort="new">최신</button>
+        <button class="f" type="button" data-sort="popular">인기</button>
+        <button class="f" type="button" data-sort="clear">클리어율</button>
+        <span class="sp"></span>
+        <button class="mini" type="button" id="refreshBtn" aria-label="새로고침">↻</button>
+      </div>
+      <div class="list" id="list">
+        <div class="empty">불러오는 중…</div>
+      </div>
+    </section>
+  </main>
+</div>
+
+<!-- ================= 플레이 화면 ================= -->
+<div class="play" id="play" hidden>
+  <div class="playbar">
+    <button class="backbtn" type="button" id="playExit"><span class="ar">←</span>나가기</button>
+    <div class="ptitle"><b id="playTitle">코스</b><span id="playAuthor"></span></div>
+    <button class="icon-btn" type="button" id="playPause" aria-label="일시정지">⏸</button>
+  </div>
+  <div class="stage" id="stage">
+    <canvas id="gameCanvas"></canvas>
+    <div class="hud">
+      <span class="t" id="hudTime">0.0</span>
+      <span class="c" id="hudCoin">🦴 0</span>
+    </div>
+    <div class="badge" id="checkBadge" hidden>클리어 체크</div>
+  </div>
+  <div class="pad">
+    <div class="dpad">
+      <button class="ctrl" type="button" data-dir="left" aria-label="왼쪽">◀</button>
+      <button class="ctrl" type="button" data-dir="right" aria-label="오른쪽">▶</button>
+    </div>
+    <button class="jump" type="button" id="jumpBtn" aria-label="점프">점프</button>
+  </div>
+</div>
+
+<!-- ================= 시트 / 결과 ================= -->
+<div class="overlay" id="overlay" hidden>
+  <div class="sheet" id="sheet"></div>
+</div>
+<div class="toast" id="toast" role="status" hidden></div>
+
+<script src="engine.js"></script>
+<script src="app.js"></script>
+</body>
+</html>
