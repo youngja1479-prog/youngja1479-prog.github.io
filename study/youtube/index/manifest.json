@@ -1,5 +1,5 @@
 {
-  "updatedAt": "2026-12-12T17:41:28Z",
+  "updatedAt": "2026-12-14T00:39:24Z",
   "channels": [
     {
       "id": "UC-JSzYAYzGI19jPtanJ3mEQ",
@@ -11,7 +11,7 @@
       "id": "UChvD-OcXLp7em-mu4LpWw_A",
       "name": "신영균 국어",
       "file": "UChvD-OcXLp7em-mu4LpWw_A.json",
-      "count": 1783
+      "count": 1784
     },
     {
       "id": "UCwpzqlsnZOOswsRE0xSKhpw",
@@ -59,8 +59,8 @@
       "id": "UCm6DJzDbULepAlByJP5Pyvg",
       "name": "악어오름",
       "file": "UCm6DJzDbULepAlByJP5Pyvg.json",
-      "count": 2327
+      "count": 2329
     }
   ],
-  "total": 30953
+  "total": 30956
 }
