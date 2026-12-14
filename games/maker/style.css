@@ -92,6 +92,7 @@ main { flex: 1; min-height: 0; min-width: 0; display: flex; }
 
 /* ------------------------------------------------------------ 에디터 */
 .edwrap { flex: 0 0 auto; display: flex; flex-direction: column; gap: 5px; min-width: 0; max-width: 100%; }
+.edstage { position: relative; min-width: 0; max-width: 100%; }
 .edscroll {
   max-width: 100%;
   border-radius: 14px; border: 1px solid #e2e8f5; background: #cfe9ff;
@@ -99,7 +100,42 @@ main { flex: 1; min-height: 0; min-width: 0; display: flex; }
   box-shadow: inset 0 2px 8px rgba(30,50,90,.10);
 }
 #edCanvas { display: block; touch-action: none; }
-.edfoot { display: flex; justify-content: space-between; font-size: 9.5px; font-weight: 700; color: #8b97b4; letter-spacing: -.01em; padding: 0 3px; }
+#edCanvas.panning { cursor: grabbing; }
+
+/* 좌우 원터치 이동 버튼 */
+.ednav {
+  position: absolute; top: 50%; transform: translateY(-50%); z-index: 3;
+  width: 36px; height: 36px; border-radius: 50%; border: 1px solid rgba(255,255,255,.85);
+  background: rgba(27,39,82,.42); color: #fff; font: inherit; font-size: 13px; line-height: 1;
+  display: grid; place-items: center; cursor: pointer; padding: 0;
+  backdrop-filter: blur(2px); box-shadow: 0 3px 10px rgba(16,24,52,.28);
+  transition: opacity .15s, transform .1s, background .15s;
+  touch-action: manipulation;
+}
+.ednav.prev { left: 5px; }
+.ednav.next { right: 5px; }
+.ednav:active { transform: translateY(-50%) scale(.9); background: rgba(27,39,82,.72); }
+.ednav:disabled { opacity: 0; pointer-events: none; }
+
+/* 미니 스크롤 트랙 (지금 보는 위치) */
+.edtrack {
+  position: relative; flex: 1 1 60px; min-width: 54px; height: 9px; border-radius: 999px;
+  background: #e8eefa; box-shadow: inset 0 1px 3px rgba(30,50,90,.12);
+  touch-action: none; cursor: pointer; overflow: hidden;
+}
+.edtrack::before {
+  content: ""; position: absolute; inset: 0;
+  background-image: repeating-linear-gradient(90deg, rgba(140,158,196,.34) 0 1px, transparent 1px 10%);
+  pointer-events: none;
+}
+.edwin {
+  position: absolute; top: 1.5px; bottom: 1.5px; left: 0; width: 30%;
+  border-radius: 999px; background: linear-gradient(180deg, #ffc066, #ff9f3d);
+  box-shadow: 0 1px 4px rgba(240,150,40,.45);
+  transition: left .06s linear;
+}
+.edfoot { display: flex; align-items: center; gap: 8px; font-size: 9.5px; font-weight: 700; color: #8b97b4; letter-spacing: -.01em; padding: 0 3px; }
+.edfoot > span { flex: 0 1 auto; white-space: nowrap; overflow: hidden; text-overflow: ellipsis; }
 
 .tools { display: flex; gap: 6px; margin-top: 8px; flex: 0 0 auto; }
 .tool {
@@ -107,6 +143,9 @@ main { flex: 1; min-height: 0; min-width: 0; display: flex; }
   color: #53618a; font: inherit; font-size: 11px; font-weight: 800; letter-spacing: -.02em; cursor: pointer;
 }
 .tool.on { background: #1b2752; border-color: #1b2752; color: #fff; }
+.tool.undo { flex: 0 0 auto; padding: 0 12px 0 10px; background: #fff2df; border-color: #ffc478; color: #a35a12; font-size: 11.5px; }
+.tool.undo:disabled { opacity: .42; background: #f7f9ff; border-color: #e3e8f5; color: #9aa4bd; }
+.tool.undo:not(:disabled):active { background: #ffe7c8; transform: scale(.96); }
 .tool:active { transform: scale(.96); }
 
 .palette {
@@ -292,7 +331,7 @@ main { flex: 1; min-height: 0; min-width: 0; display: flex; }
   transform: translate(-50%, 12px); background: rgba(16,23,48,.94); color: #eef2ff;
   border: 1px solid rgba(255,255,255,.16); padding: 10px 16px; border-radius: 999px;
   font-size: 11.5px; font-weight: 750; letter-spacing: -.02em; box-shadow: 0 12px 30px rgba(0,0,0,.35);
-  opacity: 0; pointer-events: none; transition: opacity .22s, transform .22s; z-index: 80; white-space: nowrap;
+  opacity: 0; pointer-events: none; transition: opacity .22s, transform .22s; z-index: 55; white-space: nowrap;
 }
 .toast[hidden] { display: none; }
 .toast.show { opacity: 1; transform: translate(-50%, 0); }

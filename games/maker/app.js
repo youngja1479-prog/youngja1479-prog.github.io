@@ -90,16 +90,37 @@
     }, 1900);
   }
 
-  function openSheet(html) {
+  let sheetDismiss = null; // 시트를 닫을 때 실행할 동작(없으면 그냥 닫기)
+  function openSheet(html, opts) {
     const ov = $("#overlay");
     $("#sheet").innerHTML = html;
     ov.hidden = false;
+    sheetDismiss = opts && typeof opts.onDismiss === "function" ? opts.onDismiss : null;
+    // 시트마다 새로 생기는 [data-close] 요소에 닫기 동작을 자동으로 물린다
+    $$("#sheet [data-close]").forEach((b) =>
+      b.addEventListener("click", (e) => {
+        e.preventDefault();
+        dismissSheet();
+      })
+    );
     return $("#sheet");
   }
   function closeSheet() {
+    sheetDismiss = null;
     $("#overlay").hidden = true;
     $("#sheet").innerHTML = "";
   }
+  // 배경(시트 바깥) 터치·[data-close] 공통 닫기 경로
+  function dismissSheet() {
+    const fn = sheetDismiss;
+    sheetDismiss = null;
+    if (fn) fn();
+    else closeSheet();
+  }
+  $("#overlay").addEventListener("click", (e) => {
+    if (e.target !== e.currentTarget) return; // 시트 안쪽 터치는 무시
+    dismissSheet();
+  });
 
   async function api(path, opts) {
     const res = await fetch(API + path, Object.assign({ headers: { "Content-Type": "application/json" } }, opts || {}));
@@ -262,11 +283,44 @@
     ctx.closePath();
   }
 
+  /* ---- 실행 취소(↩) : 한 획(획 시작~손 뗌)을 한 단계로 되돌린다 ---- */
+  const UNDO_MAX = 30;
+  const undoStack = [];
+  let strokeDirty = false; // 지금 그리고 있는 획이 실제로 맵을 바꿨는지
+
+  function pushUndo() {
+    undoStack.push(S.rows.slice());
+    if (undoStack.length > UNDO_MAX) undoStack.shift();
+    syncUndoBtn();
+  }
+  function syncUndoBtn() {
+    const b = $("#undoBtn");
+    if (!b) return;
+    b.disabled = undoStack.length === 0;
+    const depth = undoStack.length;
+    b.setAttribute("aria-label", depth ? "실행 취소 (" + depth + "단계 남음)" : "실행 취소");
+  }
+  function undoOnce() {
+    if (!undoStack.length) return toast("되돌릴 작업이 없어요");
+    S.rows = undoStack.pop();
+    S.cleared = false;
+    S.clearedMs = 0;
+    strokeDirty = false;
+    drawEditor();
+    updateEditorInfo();
+    syncUndoBtn();
+    toast(undoStack.length ? "↩ 한 단계 되돌렸어요" : "↩ 처음 상태로 돌아왔어요");
+  }
+
   function paintCell(cx, cy) {
     if (cx < 0 || cy < 0 || cx >= EDIT_W || cy >= EDIT_H) return;
     const ch = S.tool === "erase" ? "." : S.tile;
     const row = S.rows[cy];
     if (row[cx] === ch) return;
+    if (!strokeDirty) {
+      pushUndo();
+      strokeDirty = true;
+    }
     if (ch === "S" || ch === "G") {
       for (let y = 0; y < EDIT_H; y++) {
         S.rows[y] = S.rows[y].split("").map((c) => (c === ch ? "." : c)).join("");
@@ -298,13 +352,42 @@
       up.disabled = true;
       up.textContent = "✅ 클리어 체크 후 업로드";
     }
-    $("#edHint").textContent = hasS && hasG ? "칸을 눌러 타일을 놓아요" : "시작(🐾)과 골인(🏠)을 꼭 놓아요";
-    $("#edFill").textContent =
-      EDIT_W + "×" + EDIT_H + " · " + (hasS && hasG ? "완료 · ⇄ 밀어서 이동" : (hasS ? "" : "시작 필요") + (hasG ? "" : " 골인 필요"));
+    $("#edHint").textContent = hasS && hasG ? "칸 눌러 놓기 · 두 손가락 = 이동" : "시작(🐾)·골인(🚩)을 놓아요";
+    $("#edFill").textContent = EDIT_W + "×" + EDIT_H + (hasS && hasG ? " · 완료" : "");
   }
 
   let painting = false;
   let moveDrag = null;
+  let panTouch = null; // 두 손가락 팬 기준점 {x, left}
+  const pointers = new Map(); // pointerId -> {x, y}
+
+  function panAvgX() {
+    let sum = 0;
+    pointers.forEach((p) => (sum += p.x));
+    return pointers.size ? sum / pointers.size : 0;
+  }
+
+  // 두 손가락이 닿으면 그리기를 즉시 취소하고 팬으로 넘어간다
+  function beginTwoFingerPan() {
+    let reverted = false;
+    if (strokeDirty) {
+      // 방금 그린 부분을 되돌린다 (획 시작 때 넣은 스냅샷으로 복귀)
+      S.rows = undoStack.pop();
+      strokeDirty = false;
+      reverted = true;
+    }
+    painting = false;
+    moveDrag = null;
+    panTouch = { x: panAvgX(), left: edScroll.scrollLeft };
+    edCanvas.classList.add("panning");
+    if (reverted) {
+      drawEditor();
+      updateEditorInfo();
+      syncUndoBtn();
+      toast("두 손가락 이동 — 방금 그린 획은 취소했어요");
+    }
+  }
+
   function evCell(e) {
     const r = edCanvas.getBoundingClientRect();
     const x = Math.floor((e.clientX - r.left) / (r.width / (EDIT_W * CELL)) / CELL);
@@ -313,18 +396,30 @@
   }
 
   edCanvas.addEventListener("pointerdown", (e) => {
+    pointers.set(e.pointerId, { x: e.clientX, y: e.clientY });
+    try {
+      edCanvas.setPointerCapture(e.pointerId);
+    } catch (err) {}
+    if (pointers.size >= 2) {
+      beginTwoFingerPan(); // 연필·지우개를 쥐었어도 두 손가락은 이동
+      return;
+    }
     e.preventDefault();
     if (S.tool === "move") {
       moveDrag = { x: e.clientX, left: edScroll.scrollLeft };
-      edCanvas.setPointerCapture && edCanvas.setPointerCapture(e.pointerId);
       return;
     }
     painting = true;
-    edCanvas.setPointerCapture && edCanvas.setPointerCapture(e.pointerId);
+    strokeDirty = false;
     const c = evCell(e);
     paintCell(c.x, c.y);
   });
   edCanvas.addEventListener("pointermove", (e) => {
+    if (pointers.has(e.pointerId)) pointers.set(e.pointerId, { x: e.clientX, y: e.clientY });
+    if (panTouch) {
+      if (pointers.size >= 1) edScroll.scrollLeft = panTouch.left - (panAvgX() - panTouch.x);
+      return;
+    }
     if (moveDrag) {
       edScroll.scrollLeft = moveDrag.left - (e.clientX - moveDrag.x);
       return;
@@ -334,15 +429,27 @@
     const c = evCell(e);
     paintCell(c.x, c.y);
   });
-  function endPaint() {
-    painting = false;
-    moveDrag = null;
+  function endPointer(e) {
+    if (e && e.pointerId != null) pointers.delete(e.pointerId);
+    if (!pointers.size) {
+      painting = false;
+      strokeDirty = false;
+      moveDrag = null;
+      panTouch = null;
+      edCanvas.classList.remove("panning");
+      return;
+    }
+    // 두 손가락 중 하나만 떨어져도 남은 손가락으로 계속 이동한다(그리기로 돌아가지 않음)
+    if (panTouch) panTouch = { x: panAvgX(), left: edScroll.scrollLeft };
+    else painting = false;
   }
-  edCanvas.addEventListener("pointerup", endPaint);
-  edCanvas.addEventListener("pointercancel", endPaint);
-  edCanvas.addEventListener("pointerleave", () => {
-    painting = false;
+  edCanvas.addEventListener("pointerup", endPointer);
+  edCanvas.addEventListener("pointercancel", endPointer);
+  edCanvas.addEventListener("pointerleave", (e) => {
+    if (pointers.has(e.pointerId) && pointers.size === 1 && !panTouch) painting = false;
   });
+
+  $("#undoBtn").addEventListener("click", undoOnce);
 
   // 팔레트
   function buildPalette() {
@@ -420,12 +527,67 @@
     });
   }
 
+  /* ---- 좌우 원터치 이동 + 미니 스크롤 트랙 ---- */
+  const ED_STEP = CELL * 9; // 한 번에 9칸(270px)
+  function navEditor(dir) {
+    if (typeof edScroll.scrollBy === "function") {
+      edScroll.scrollBy({ left: dir * ED_STEP, behavior: "smooth" });
+    } else {
+      edScroll.scrollLeft += dir * ED_STEP;
+    }
+  }
+  $("#edPrev").addEventListener("click", () => navEditor(-1));
+  $("#edNext").addEventListener("click", () => navEditor(1));
+
+  const edTrack = $("#edTrack");
+  const edWin = $("#edWin");
+  function editorScrollMax() {
+    return Math.max(0, edScroll.scrollWidth - edScroll.clientWidth);
+  }
+  function syncScrollUI() {
+    const max = editorScrollMax();
+    const total = edScroll.scrollWidth || 1;
+    const vis = Math.max(0.08, Math.min(1, edScroll.clientWidth / total));
+    const p = max > 0 ? edScroll.scrollLeft / max : 0;
+    edWin.style.width = vis * 100 + "%";
+    edWin.style.left = p * (100 - vis * 100) + "%";
+    $("#edPrev").disabled = edScroll.scrollLeft <= 1;
+    $("#edNext").disabled = edScroll.scrollLeft >= max - 1;
+  }
+  edScroll.addEventListener("scroll", syncScrollUI, { passive: true });
+  window.addEventListener("resize", syncScrollUI);
+
+  // 트랙을 끌면 그 위치로 바로 이동
+  (function bindTrack() {
+    let drag = false;
+    const seek = (clientX) => {
+      const r = edTrack.getBoundingClientRect();
+      const p = Math.min(1, Math.max(0, (clientX - r.left) / (r.width || 1)));
+      edScroll.scrollLeft = p * editorScrollMax();
+    };
+    edTrack.addEventListener("pointerdown", (e) => {
+      e.preventDefault();
+      drag = true;
+      try {
+        edTrack.setPointerCapture(e.pointerId);
+      } catch (err) {}
+      seek(e.clientX);
+    });
+    edTrack.addEventListener("pointermove", (e) => {
+      if (drag) seek(e.clientX);
+    });
+    const stop = () => (drag = false);
+    edTrack.addEventListener("pointerup", stop);
+    edTrack.addEventListener("pointercancel", stop);
+  })();
+
   $("#resetBtn").addEventListener("click", () => {
     openSheet(
       '<h3>🆕 새 맵</h3><p>지금 만든 맵을 지우고 기본 바닥으로 되돌려요.</p>' +
         '<div class="row"><button class="act ghost" data-close>취소</button><button class="act danger" id="doReset">비우기</button></div>'
     );
     $("#doReset").addEventListener("click", () => {
+      pushUndo();
       S.rows = defaultRows();
       S.cleared = false;
       S.clearedMs = 0;
@@ -666,7 +828,15 @@
     $("#playPause").textContent = "▶";
     openSheet(
       '<h3>⏸ 잠깐 멈춤</h3><p>계속할까요?</p>' +
-        '<div class="row"><button class="act ghost" id="pOut">나가기</button><button class="act test" id="pGo">계속하기</button></div>'
+        '<div class="row"><button class="act ghost" id="pOut">나가기</button><button class="act test" id="pGo">계속하기</button></div>',
+      {
+        // 바깥을 눌러 닫아도 멈춘 채로 남지 않게 이어서 플레이
+        onDismiss: () => {
+          g.resume();
+          closeSheet();
+          $("#playPause").textContent = "⏸";
+        },
+      }
     );
     $("#pGo").addEventListener("click", () => {
       g.resume();
@@ -982,7 +1152,9 @@
     syncTools();
     drawEditor();
     updateEditorInfo();
+    syncUndoBtn();
     setTab("make");
+    requestAnimationFrame(syncScrollUI);
     // 디버그/검증용 훅
     window.__MKAPP = S;
     window.__MKGO = openCourse;
