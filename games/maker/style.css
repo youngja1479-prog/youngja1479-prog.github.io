@@ -57,7 +57,7 @@ body {
   border-radius: 999px; padding: 1px 5px; margin-left: 4px; position: relative; top: -1px;
 }
 main { flex: 1; min-height: 0; min-width: 0; display: flex; }
-.pane { flex: 1; min-height: 0; min-width: 0; display: none; flex-direction: column; padding: 10px 12px calc(10px + env(safe-area-inset-bottom, 0px)); }
+.pane { flex: 1; min-height: 0; min-width: 0; display: none; flex-direction: column; padding: 10px 12px calc(10px + env(safe-area-inset-bottom, 0px)); overflow-y: auto; overflow-x: hidden; -webkit-overflow-scrolling: touch; overscroll-behavior: contain; }
 .pane.on { display: flex; }
 
 /* ------------------------------------------------------------ 캐릭터 선택 */
@@ -144,8 +144,9 @@ main { flex: 1; min-height: 0; min-width: 0; display: flex; }
 }
 .tool.on { background: #1b2752; border-color: #1b2752; color: #fff; }
 .tool.undo { flex: 0 0 auto; padding: 0 12px 0 10px; background: #fff2df; border-color: #ffc478; color: #a35a12; font-size: 11.5px; }
-.tool.undo:disabled { opacity: .42; background: #f7f9ff; border-color: #e3e8f5; color: #9aa4bd; }
-.tool.undo:not(:disabled):active { background: #ffe7c8; transform: scale(.96); }
+.tool.undo.is-disabled, .tool.undo:disabled { opacity: .42; background: #f7f9ff; border-color: #e3e8f5; color: #9aa4bd; }
+.tool.undo.is-disabled:active { transform: none; background: #f7f9ff; }
+.tool.undo:not(:disabled):not(.is-disabled):active { background: #ffe7c8; transform: scale(.96); }
 .tool:active { transform: scale(.96); }
 
 .palette {
@@ -169,7 +170,8 @@ main { flex: 1; min-height: 0; min-width: 0; display: flex; }
 .act:active { transform: scale(.97); }
 .act.test { flex: 1.1; background: #ffd35e; color: #5d3c00; box-shadow: 0 8px 18px rgba(255,190,60,.35); }
 .act.up { flex: 1; background: #6ec5ff; color: #05304d; box-shadow: 0 8px 18px rgba(80,180,255,.3); }
-.act.up[disabled] { background: #e4e9f2; color: #98a3bb; box-shadow: none; }
+.act.up[disabled], .act.up.is-disabled { background: #e4e9f2; color: #98a3bb; box-shadow: none; }
+.act.up.is-disabled:active { transform: none; }
 .act.ghost { background: #eef2fa; color: #46557b; }
 .act.danger { background: #ffe7e7; color: #b43b3b; }
 
@@ -337,9 +339,9 @@ main { flex: 1; min-height: 0; min-width: 0; display: flex; }
 .toast.show { opacity: 1; transform: translate(-50%, 0); }
 
 @media (max-height: 700px) {
-  .pal { height: 54px; width: 52px; }
-  .pal .pi { font-size: 17px; }
-  .actions .act { height: 42px; }
+  .pal { height: 44px; }
+  .pal .pi { font-size: 15px; }
+  .actions .act { height: 44px; }
   .ctrl { width: 58px; height: 58px; }
   .jump { width: 78px; height: 78px; }
 }
