@@ -1,0 +1,21 @@
+{
+  "id": "/games/",
+  "name": "GKC 미니게임",
+  "short_name": "미니게임",
+  "description": "광고 없는 미니게임 5종 — 블록 블라스트 · 페인트 미로 · 슬라이드 퍼즐 · 화살표 탈출 · 보너스 네온 서바이벌(5분 체험판)",
+  "lang": "ko",
+  "dir": "ltr",
+  "start_url": "/games/",
+  "scope": "/games/",
+  "display": "standalone",
+  "display_override": ["standalone", "minimal-ui"],
+  "orientation": "portrait",
+  "background_color": "#1b2752",
+  "theme_color": "#1b2752",
+  "categories": ["games", "entertainment"],
+  "icons": [
+    { "src": "icons/icon-192.png", "sizes": "192x192", "type": "image/png", "purpose": "any" },
+    { "src": "icons/icon-512.png", "sizes": "512x512", "type": "image/png", "purpose": "any" },
+    { "src": "icons/icon-maskable-512.png", "sizes": "512x512", "type": "image/png", "purpose": "maskable" }
+  ]
+}
