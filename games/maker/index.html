@@ -41,6 +41,8 @@
         <button class="mini" type="button" id="resetBtn">새 맵</button>
       </div>
 
+      <div class="themes" id="themes" aria-label="배경 테마"></div>
+
       <div class="edwrap">
         <div class="edscroll" id="edScroll">
           <canvas id="edCanvas" width="1040" height="312" aria-label="맵 편집 그리드"></canvas>
@@ -62,9 +64,8 @@
       <div class="tips">
         <b>이렇게 만들어요</b>
         <ol>
-          <li>팔레트에서 타일을 골라 칸을 눌러 놓아요 · 옆으로 밀려면 🖐 이동</li>
-          <li>🐾 시작과 🏠 골인을 꼭 놓고 <b>▶ 테스트 플레이</b></li>
-          <li>골인까지 클리어하면 <b>업로드</b>가 열려요 (클리어 체크)</li>
+          <li>타일을 골라 칸을 눌러 놓아요 · 옆으로 밀려면 🖐 이동</li>
+          <li>🐾 시작과 🚩 깃발을 놓고 ▶ 테스트에서 골인하면 업로드 열림</li>
         </ol>
       </div>
 
@@ -110,7 +111,13 @@
       <button class="ctrl" type="button" data-dir="left" aria-label="왼쪽">◀</button>
       <button class="ctrl" type="button" data-dir="right" aria-label="오른쪽">▶</button>
     </div>
-    <button class="jump" type="button" id="jumpBtn" aria-label="점프">점프</button>
+    <div class="rightpad">
+      <div class="abils">
+        <button class="abil swap" type="button" id="swapBtn" aria-label="캐릭터 교대"><b>교대</b><small>🐹</small></button>
+        <button class="abil skill" type="button" id="skillBtn" aria-label="스킬 사용"><small>스킬</small><b>뼈다귀</b></button>
+      </div>
+      <button class="jump" type="button" id="jumpBtn" aria-label="점프">점프</button>
+    </div>
   </div>
 </div>
 
