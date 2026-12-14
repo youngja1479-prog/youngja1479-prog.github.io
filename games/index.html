@@ -2319,6 +2319,76 @@ if ("serviceWorker" in navigator) {
     ctx.restore();
   }
 
+  /* --- 탈출 슬라이딩(뱀/기차) ---
+     화살표를 통째로 띄우지 않고, 자기 선로를 따라 머리부터 빠져나가게 한다.
+     선로 = 원래 칸 중심들 + 머리 진행 방향으로 화면 밖까지의 직선 연장.
+     몸통은 선로 위 [이동거리 d, d + 몸길이] 구간만 남아 그려지므로,
+     꺾인 모퉁이는 머리가 앞서 지나가고 꼬리가 뒤따라 통과하며 자연스럽게 펴진다. */
+  function edgeDist(p, ux, uy) {
+    let t = Infinity;
+    if (ux > 0) t = Math.min(t, (view.w - p.x) / ux);
+    else if (ux < 0) t = Math.min(t, -p.x / ux);
+    if (uy > 0) t = Math.min(t, (view.h - p.y) / uy);
+    else if (uy < 0) t = Math.min(t, -p.y / uy);
+    return Math.max(0, Math.min(t, view.w + view.h));
+  }
+  function polyLen(pts) {
+    let s = 0;
+    for (let i = 1; i < pts.length; i++) s += Math.hypot(pts[i].x - pts[i - 1].x, pts[i].y - pts[i - 1].y);
+    return s;
+  }
+  function trackOf(a) {
+    const pts = a.cells.map((x) => pt(x[0], x[1]));
+    const ux = DC[a.dir], uy = DR[a.dir];
+    const head = pts[pts.length - 1];
+    const body = polyLen(pts);
+    // 꼬리까지 완전히 빠져나가려면 '몸길이 + 화면 밖까지의 거리'만큼 이동해야 한다
+    const far = body + edgeDist(head, ux, uy) + view.cell * 1.6;
+    const track = pts.concat([{ x: head.x + ux * far, y: head.y + uy * far }]);
+    const cum = [0];
+    for (let i = 1; i < track.length; i++) {
+      cum.push(cum[i - 1] + Math.hypot(track[i].x - track[i - 1].x, track[i].y - track[i - 1].y));
+    }
+    return { track: track, cum: cum, body: body, far: far, ux: ux, uy: uy, dir: a.dir };
+  }
+  function trackPoint(g, s) {
+    const t = g.track, cum = g.cum;
+    if (s <= 0) return t[0];
+    for (let i = 1; i < t.length; i++) {
+      if (s <= cum[i]) {
+        const seg = cum[i] - cum[i - 1] || 1;
+        const k = (s - cum[i - 1]) / seg;
+        return { x: t[i - 1].x + (t[i].x - t[i - 1].x) * k, y: t[i - 1].y + (t[i].y - t[i - 1].y) * k };
+      }
+    }
+    return t[t.length - 1];
+  }
+  function drawSlide(g, d, alpha, color) {
+    const headS = g.body + d;
+    const head = trackPoint(g, headS);
+    const spine = [trackPoint(g, d)];
+    for (let i = 0; i < g.track.length; i++) {
+      if (g.cum[i] > d && g.cum[i] < headS) spine.push(g.track[i]);
+    }
+    spine.push(head);
+    const bx = head.x - g.ux * view.cell * 0.05;
+    const by = head.y - g.uy * view.cell * 0.05;
+    ctx.save();
+    ctx.globalAlpha = alpha;
+    ctx.strokeStyle = color;
+    ctx.fillStyle = color;
+    ctx.lineWidth = Math.max(3, view.cell * 0.19);
+    ctx.lineJoin = "round";
+    ctx.lineCap = "round";
+    ctx.beginPath();
+    ctx.moveTo(spine[0].x, spine[0].y);
+    for (let i = 1; i < spine.length - 1; i++) ctx.lineTo(spine[i].x, spine[i].y);
+    ctx.lineTo(bx, by);
+    ctx.stroke();
+    drawHead(head.x, head.y, g.dir, color, view.cell);
+    ctx.restore();
+  }
+
   function draw() {
     const th = THEMES[themeIdx % THEMES.length];
     const w = view.w, h = view.h;
@@ -2348,7 +2418,7 @@ if ("serviceWorker" in navigator) {
         if (k >= 1) { bump = null; }
         else {
           const s = Math.sin(k * Math.PI * 5) * (1 - k) * view.cell * 0.22;
-          dx = DR[a.dir] * s; dy = DC[a.dir] * s;
+          dx = DC[a.dir] * s; dy = DR[a.dir] * s;
           color = "#e5484d";
         }
       }
@@ -2367,10 +2437,9 @@ if ("serviceWorker" in navigator) {
     }
     for (let i = 0; i < flying.length; i++) {
       const f = flying[i];
-      const k = Math.min(1, (now - f.t0) / 380);
-      const ease = 1 - Math.pow(1 - k, 3);
-      const dist = (Math.max(R, C) + 2) * view.cell * ease;
-      drawArrow(f.a, DR[f.a.dir] * dist, DC[f.a.dir] * dist, 1 - k * 0.9, th.ink);
+      const k = Math.min(1, (now - f.t0) / f.dur);
+      const ease = k * k * (3 - 2 * k);
+      drawSlide(f.g, ease * f.g.far, 1 - k * 0.55, th.ink);
     }
     ctx.restore();
   }
@@ -2379,7 +2448,7 @@ if ("serviceWorker" in navigator) {
     if (raf) return;
     const loop = function () {
       const now = performance.now();
-      flying = flying.filter((f) => now - f.t0 < 400);
+      flying = flying.filter((f) => now - f.t0 < f.dur + 24);
       const hintActive = hintId >= 0 && now - hintT < 2600;
       if (!hintActive) hintId = -1;
       if (shakeT && now - shakeT > 320) shakeT = 0;
@@ -2429,12 +2498,13 @@ if ("serviceWorker" in navigator) {
     if (rayFree(a, aliveIds())) {
       a.alive = false;
       escaped++;
-      flying.push({ a: a, t0: performance.now() });
+      const g = trackOf(a);
+      flying.push({ a: a, t0: performance.now(), g: g, dur: Math.min(680, 340 + g.far * 0.9) });
       Snd.tone({ f: 700, f2: 1400, dur: 0.16, type: "sine", vol: 0.05 });
       Snd.tone({ f: 300, f2: 900, dur: 0.12, type: "triangle", vol: 0.03, delay: 0.02 });
       updateProgress();
       kick();
-      if (escaped >= total) setTimeout(win, 460);
+      if (escaped >= total) setTimeout(win, 720);
     } else {
       lives--;
       renderLives();
