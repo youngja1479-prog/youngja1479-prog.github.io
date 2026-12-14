@@ -5,6 +5,7 @@
   "use strict";
 
   const API = "https://gkc-games-world.youngja1479.workers.dev";
+  const API_TIMEOUT = 10000;
   const EDIT_W = 40;
   const EDIT_H = 12;
   const CELL = 30;
@@ -123,7 +124,28 @@
   });
 
   async function api(path, opts) {
-    const res = await fetch(API + path, Object.assign({ headers: { "Content-Type": "application/json" } }, opts || {}));
+    const o = Object.assign({ headers: { "Content-Type": "application/json" } }, opts || {});
+    // 네트워크가 늦거나 끊겨도 무한 대기하지 않게 10초 타임아웃을 건다
+    // (타임아웃이 없으면 코스 카드를 눌렀을 때 S.busy 가 영구히 잠겨 모든 클릭이 먹통이 됨)
+    let timer = 0;
+    if (typeof AbortController === "function" && !o.signal) {
+      const ctrl = new AbortController();
+      o.signal = ctrl.signal;
+      timer = setTimeout(() => {
+        try {
+          ctrl.abort();
+        } catch (e) {}
+      }, API_TIMEOUT);
+    }
+    let res;
+    try {
+      res = await fetch(API + path, o);
+    } catch (err) {
+      if (err && err.name === "AbortError") throw new Error("응답이 없어요(10초 초과)");
+      throw err;
+    } finally {
+      clearTimeout(timer);
+    }
     let body = null;
     try {
       body = await res.json();
@@ -133,6 +155,21 @@
       throw new Error(msg);
     }
     return body;
+  }
+
+  /* ---- 비활성 모양은 유지하되 클릭은 막지 않는다 --------------------------
+     네이티브 disabled 를 쓰면 브라우저가 클릭 이벤트를 삼켜서
+     "먼저 골인해 주세요" 같은 안내 토스트조차 뜨지 않는다(먹통 버튼).
+     그래서 aria-disabled + .is-disabled 클래스로 스타일만 바꾼다. */
+  function setSoftDisabled(el, off) {
+    if (!el) return;
+    if (off) {
+      el.setAttribute("aria-disabled", "true");
+      el.classList.add("is-disabled");
+    } else {
+      el.removeAttribute("aria-disabled");
+      el.classList.remove("is-disabled");
+    }
   }
 
   /* ------------------------------------------------------------------ 탭 */
@@ -296,8 +333,8 @@
   function syncUndoBtn() {
     const b = $("#undoBtn");
     if (!b) return;
-    b.disabled = undoStack.length === 0;
     const depth = undoStack.length;
+    setSoftDisabled(b, depth === 0);
     b.setAttribute("aria-label", depth ? "실행 취소 (" + depth + "단계 남음)" : "실행 취소");
   }
   function undoOnce() {
@@ -343,13 +380,13 @@
     const hasS = flat.indexOf("S") >= 0;
     const hasG = flat.indexOf("G") >= 0;
     const btn = $("#testBtn");
-    btn.disabled = !(hasS && hasG);
+    setSoftDisabled(btn, !(hasS && hasG));
     const up = $("#uploadBtn");
     if (S.cleared) {
-      up.disabled = false;
+      setSoftDisabled(up, false);
       up.textContent = "⬆ 업로드 (클리어 " + fmtTime(S.clearedMs) + ")";
     } else {
-      up.disabled = true;
+      setSoftDisabled(up, true);
       up.textContent = "✅ 클리어 체크 후 업로드";
     }
     $("#edHint").textContent = hasS && hasG ? "칸 눌러 놓기 · 두 손가락 = 이동" : "시작(🐾)·골인(🚩)을 놓아요";
@@ -739,7 +776,10 @@
               b.classList.add("on");
               b.textContent = "❤ 좋아요 " + lr.likes;
             })
-            .catch(() => toast("좋아요를 보낼 수 없어요"));
+            .catch(() => {
+              b.disabled = false;
+              toast("좋아요를 보낼 수 없어요");
+            });
         });
         $("#again").addEventListener("click", () => {
           closeSheet();
@@ -1100,13 +1140,31 @@
       .replace(/"/g, "&quot;");
   }
 
+  /* 코스 카드 클릭 잠금(S.busy)은 어떤 경우에도 풀리게 한다.
+     api() 타임아웃(10초) + 감시 타이머(12초) 이중 안전장치. */
+  let busyWatchdog = 0;
+  function setBusy(on) {
+    S.busy = !!on;
+    clearTimeout(busyWatchdog);
+    if (on) {
+      busyWatchdog = setTimeout(() => {
+        if (!S.busy) return;
+        S.busy = false;
+        toast("응답이 느려요. 잠시 후 다시 시도해 주세요");
+      }, API_TIMEOUT + 2000);
+    }
+  }
+
   function openCourse(id, silent) {
-    if (S.busy) return;
-    S.busy = true;
+    if (S.busy) {
+      toast("코스를 불러오는 중이에요…");
+      return;
+    }
+    setBusy(true);
     if (!silent) toast("코스를 불러오는 중…");
     api("/courses/" + encodeURIComponent(id))
       .then((res) => {
-        S.busy = false;
+        setBusy(false);
         const c = res.course;
         startPlay({
           mode: "online",
@@ -1120,7 +1178,7 @@
         });
       })
       .catch((err) => {
-        S.busy = false;
+        setBusy(false);
         toast("코스를 열 수 없어요: " + err.message);
       });
   }

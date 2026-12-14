@@ -301,7 +301,8 @@ body[data-game="lobby"]{
   display:grid;place-items:center;transition:transform .12s,opacity .2s
 }
 .pm-undo:active{transform:scale(.92)}
-.pm-undo[disabled]{opacity:.35;cursor:default}
+.pm-undo[disabled],.pm-undo.is-disabled{opacity:.35;cursor:default}
+.pm-undo.is-disabled:active{transform:none}
 .pm-hint{
   width:60px;height:60px;border-radius:50%;border:0;font-size:26px;cursor:pointer;
   background:radial-gradient(circle at 35% 25%,#ffd67a,#f5a623);
@@ -466,7 +467,6 @@ body[data-game="lobby"]{
         <span>다음 업데이트에서 열려요</span>
       </div>
     </div>
-    <div class="toast" id="toast" role="status" hidden></div>
   </section>
 
   <!-- ===== 1. 블록 블라스트 ===== -->
@@ -596,6 +596,9 @@ body[data-game="lobby"]{
       <div class="nt-foot">본편 「네온 서바이벌」은 youngja1479-prog.github.io/neon-survivor/heroes/</div>
     </div>
   </section>
+
+  <!-- 모든 화면 공용 토스트 (뷰 안에 두면 숨은 화면에서 안 보인다) -->
+  <div class="toast" id="toast" role="status" hidden></div>
 </div>
 
 <script>
@@ -1623,7 +1626,11 @@ if ("serviceWorker" in navigator) {
   }
 
   function undo() {
-    if (busy || won || !history.length) return;
+    if (busy || won) return;
+    if (!history.length) {
+      if (window.__toast) window.__toast("되돌릴 이동이 없어요");
+      return;
+    }
     cancelAnim();
     queue = [];
     const h = history.pop();
@@ -1648,7 +1655,12 @@ if ("serviceWorker" in navigator) {
   }
   function syncUndo() {
     const b = document.getElementById("pmUndo");
-    if (b) b.disabled = !history.length;
+    if (!b) return;
+    // 네이티브 disabled 는 클릭을 통째로 삼켜 아무 안내도 못 하게 만든다 → 모양만 흐리게
+    const off = !history.length;
+    b.classList.toggle("is-disabled", off);
+    if (off) b.setAttribute("aria-disabled", "true");
+    else b.removeAttribute("aria-disabled");
   }
 
   function win() {
