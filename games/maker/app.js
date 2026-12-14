@@ -32,15 +32,19 @@
     { c: "B", emoji: "📦", name: "박스", color: "#e0b062", solid: true },
     { c: "^", emoji: "🔻", name: "가시", color: "#cdd6e6" },
     { c: "J", emoji: "🟨", name: "점프대", color: "#f6d34a" },
-    { c: "C", emoji: "🦴", name: "간식", color: "#fff3dc" },
+    { c: "C", emoji: "🥣", name: "사료", color: "#e29a4a" },
     { c: "E", emoji: "🤖", name: "청소기", color: "#4a5570" },
     { c: "S", emoji: "🐾", name: "시작", color: "#ffd7b0" },
-    { c: "G", emoji: "🏠", name: "골인", color: "#ffd95e" },
+    { c: "G", emoji: "🚩", name: "깃발", color: "#ffd95e" },
+    { c: "F", emoji: "🧱", name: "무너발판", color: "#b9a98a", solid: true },
+    { c: "V", emoji: "⏩", name: "대시패드", color: "#3fb6e8" },
+    { c: "R", emoji: "🔥", name: "파이어바", color: "#ff7a1a" },
   ];
 
   const S = {
     tab: "make",
     char: LS.get("gkc_maker_char", "coffee") === "injeolmi" ? "injeolmi" : "coffee",
+    theme: parseInt(LS.get("gkc_maker_theme", "0"), 10) || 0,
     tool: "brush",
     tile: "#",
     rows: null,
@@ -136,14 +140,21 @@
 
   const tileOf = (c) => TILES.find((t) => t.c === c);
 
+  let edTiles = null;
+  let edTileTheme = -1;
+
   function drawEditor() {
     const ctx = edCtx;
     const W = EDIT_W * CELL;
     const H = EDIT_H * CELL;
+    const th = MK.THEMES[S.theme] || MK.THEMES[0];
+    if (!edTiles || edTileTheme !== S.theme) {
+      edTiles = MK.buildTiles(S.theme);
+      edTileTheme = S.theme;
+    }
     const sky = ctx.createLinearGradient(0, 0, 0, H);
-    sky.addColorStop(0, "#bfe6ff");
-    sky.addColorStop(0.6, "#e6f6ff");
-    sky.addColorStop(1, "#fff4dd");
+    sky.addColorStop(0, th.sky[0]);
+    sky.addColorStop(1, th.sky[1]);
     ctx.fillStyle = sky;
     ctx.fillRect(0, 0, W, H);
 
@@ -151,64 +162,65 @@
       const row = S.rows[y];
       for (let x = 0; x < EDIT_W; x++) {
         const c = row[x];
+        if (c === "." || !c) continue;
         const px = x * CELL;
         const py = y * CELL;
-        if (c === "." || !c) continue;
         const t = tileOf(c);
         if (!t) continue;
-        if (t.solid) {
+        if (c === "#") {
           const above = y > 0 ? S.rows[y - 1][x] : ".";
-          const cap = c === "#" && !(above === "#" || above === "D" || above === "B");
-          ctx.fillStyle = c === "#" ? (cap ? "#79c96b" : "#a9743f") : t.color;
-          roundRect(ctx, px + 0.5, py + 0.5, CELL - 1, CELL - 1, 5);
-          ctx.fill();
-          if (cap) {
-            ctx.fillStyle = "#a9743f";
-            ctx.fillRect(px + 0.5, py + 7, CELL - 1, CELL - 7.5);
-            ctx.fillStyle = "#5fb754";
-            ctx.fillRect(px + 0.5, py + 5, CELL - 1, 3);
-          }
-          if (c === "D") {
-            ctx.fillStyle = "#7a4c22";
-            ctx.beginPath();
-            ctx.arc(px + 8, py + 10, 1.6, 0, Math.PI * 2);
-            ctx.arc(px + 17, py + 16, 1.6, 0, Math.PI * 2);
-            ctx.fill();
-          }
-          if (c === "B") {
-            ctx.strokeStyle = "#b8833c";
-            ctx.lineWidth = 1.6;
-            ctx.beginPath();
-            ctx.moveTo(px + 5, py + 5);
-            ctx.lineTo(px + CELL - 5, py + CELL - 5);
-            ctx.moveTo(px + CELL - 5, py + 5);
-            ctx.lineTo(px + 5, py + CELL - 5);
-            ctx.stroke();
-          }
+          const img = y === 0 || above === "." ? edTiles.top : edTiles.fill[(x + y) & 1];
+          ctx.drawImage(img, px, py, CELL, CELL);
+        } else if (c === "D") {
+          ctx.drawImage(edTiles.fill[(x + y) & 1], px, py, CELL, CELL);
+        } else if (c === "B") {
+          ctx.drawImage(edTiles.brick, px, py, CELL, CELL);
+        } else if (c === "^") {
+          ctx.drawImage(edTiles.spike, px, py, CELL, CELL);
         } else {
-          if (c === "^") {
-            ctx.fillStyle = "#c3cee2";
-            for (let i = 0; i < 3; i++) {
-              ctx.beginPath();
-              ctx.moveTo(px + i * (CELL / 3), py + CELL - 3);
-              ctx.lineTo(px + i * (CELL / 3) + CELL / 6, py + 7);
-              ctx.lineTo(px + (i + 1) * (CELL / 3), py + CELL - 3);
-              ctx.closePath();
-              ctx.fill();
-            }
-          } else if (c === "J" || c === "G") {
-            ctx.fillStyle = c === "J" ? "#ffe066" : "#ffd95e";
-            roundRect(ctx, px + 2, py + 8, CELL - 4, CELL - 11, 6);
+          if (c === "J") {
+            ctx.fillStyle = "#ffe066";
+            roundRect(ctx, px + 2, py + 9, CELL - 4, CELL - 12, 6);
             ctx.fill();
             ctx.strokeStyle = "#d8ab1f";
             ctx.lineWidth = 1.4;
-            roundRect(ctx, px + 2, py + 8, CELL - 4, CELL - 11, 6);
+            roundRect(ctx, px + 2, py + 9, CELL - 4, CELL - 12, 6);
             ctx.stroke();
+          } else if (c === "V") {
+            ctx.fillStyle = "#3fb6e8";
+            roundRect(ctx, px + 2, py + 10, CELL - 4, CELL - 12, 5);
+            ctx.fill();
+          } else if (c === "F") {
+            ctx.fillStyle = "#b9a98a";
+            roundRect(ctx, px + 1, py + 1, CELL - 2, CELL - 2, 4);
+            ctx.fill();
+            ctx.strokeStyle = "#7d6f58";
+            ctx.lineWidth = 1.4;
+            ctx.beginPath();
+            ctx.moveTo(px + 8, py + 2);
+            ctx.lineTo(px + 13, py + 14);
+            ctx.lineTo(px + 7, py + CELL - 3);
+            ctx.stroke();
+          } else if (c === "R") {
+            ctx.fillStyle = "#3a3446";
+            ctx.beginPath();
+            ctx.arc(px + CELL / 2, py + CELL / 2, 7, 0, Math.PI * 2);
+            ctx.fill();
+          } else if (c === "G") {
+            ctx.fillStyle = "#e8e8f0";
+            ctx.fillRect(px + CELL / 2 - 1.5, py + 4, 3, CELL - 8);
+            ctx.fillStyle = "#ff5a5a";
+            ctx.beginPath();
+            ctx.moveTo(px + CELL / 2, py + 5);
+            ctx.lineTo(px + CELL - 4, py + 11);
+            ctx.lineTo(px + CELL / 2, py + 17);
+            ctx.closePath();
+            ctx.fill();
           }
-          ctx.font = "13px system-ui, Apple Color Emoji, Segoe UI Emoji";
+          ctx.font = "14px system-ui, Apple Color Emoji, Segoe UI Emoji";
           ctx.textAlign = "center";
           ctx.textBaseline = "middle";
-          ctx.fillText(t.emoji, px + CELL / 2, py + CELL / 2 - (c === "J" || c === "G" ? 2 : 0));
+          ctx.fillText(t.emoji, px + CELL / 2, py + CELL / 2 - (c === "J" || c === "V" ? 3 : 0));
         }
         if (c === "S" || c === "G") {
           ctx.strokeStyle = c === "S" ? "#ff9a3c" : "#e0a91a";
@@ -219,7 +231,7 @@
       }
     }
     // 그리드
-    ctx.strokeStyle = "rgba(30,50,90,.10)";
+    ctx.strokeStyle = "rgba(20,30,60,.14)";
     ctx.lineWidth = 1;
     for (let x = 0; x <= EDIT_W; x++) {
       ctx.beginPath();
@@ -387,6 +399,27 @@
     });
   });
 
+  // 배경 테마
+  function buildThemes() {
+    const box = $("#themes");
+    if (!box) return;
+    box.innerHTML = "";
+    MK.THEMES.forEach((t, i) => {
+      const b = document.createElement("button");
+      b.type = "button";
+      b.className = "thm" + (S.theme === i ? " on" : "");
+      b.dataset.theme = String(i);
+      b.innerHTML = '<i style="background:' + t.sky[0] + '"></i>' + t.name;
+      b.addEventListener("click", () => {
+        S.theme = i;
+        LS.set("gkc_maker_theme", i);
+        $$("#themes .thm").forEach((o) => o.classList.toggle("on", o === b));
+        drawEditor();
+      });
+      box.appendChild(b);
+    });
+  }
+
   $("#resetBtn").addEventListener("click", () => {
     openSheet(
       '<h3>🆕 새 맵</h3><p>지금 만든 맵을 지우고 기본 바닥으로 되돌려요.</p>' +
@@ -411,23 +444,28 @@
     $("#app").style.visibility = on ? "hidden" : "visible";
   }
 
+  const kindOf = (ch) => (ch === "injeolmi" || ch === "guinea" ? "guinea" : "poodle");
+
   function startPlay(o) {
     S.play = { mode: o.mode, course: o.course || null, won: false, sentAttempt: false, startAt: Date.now() };
     $("#playTitle").textContent = o.title || "코스";
-    $("#playAuthor").textContent = o.author ? "by " + o.author : "";
+    $("#playAuthor").textContent = (o.author ? "by " + o.author : "") + (o.themeName ? " · " + o.themeName : "");
     $("#checkBadge").hidden = o.mode !== "test" || !S.cleared;
     showPlayUI(true);
-    $("#hudCoin").textContent = (S.char === "injeolmi" || (o.course && o.course.character === "injeolmi") ? "🥕" : "🦴") + " 0";
+    $("#hudCoin").textContent = "🥣 0";
     $("#hudTime").textContent = "0.00";
 
     if (S.game) S.game.stop();
     const character = o.character || S.char;
+    const theme = o.theme != null ? o.theme : S.theme;
     S.game = new MK.Game(gameCanvas, {
-      character: character,
+      character: kindOf(character),
+      theme: theme,
       onWin: (r) => onWin(r),
       onDeath: () => onDeath(),
     });
-    S.game.load(o.rows, character);
+    S.game.load(o.rows, kindOf(character), theme);
+    updateSkillUI();
     requestAnimationFrame(() => {
       S.game.resize();
       S.game.start();
@@ -436,8 +474,28 @@
     hudTimer = setInterval(() => {
       if (!S.game) return;
       $("#hudTime").textContent = fmtTime(S.game.ms);
-      $("#hudCoin").textContent = (character === "injeolmi" ? "🥕 " : "🦴 ") + S.game.coins;
+      $("#hudCoin").textContent = "🥣 " + S.game.coins;
+      updateSkillUI();
     }, 90);
+  }
+
+  function updateSkillUI() {
+    const g = S.game;
+    if (!g || !g.player) return;
+    const kind = g.player.kind;
+    const sk = MK.SKILLS[kind];
+    const btn = $("#skillBtn");
+    if (!btn) return;
+    const cd = g.cd[kind];
+    btn.innerHTML = '<small>' + (cd > 0 ? cd.toFixed(1) + "s" : "스킬") + "</small><b>" + sk.short + "</b>";
+    btn.classList.toggle("cool", cd > 0);
+    btn.classList.toggle("poodleSkill", kind === "poodle");
+    btn.classList.toggle("guineaSkill", kind === "guinea");
+    const sw = $("#swapBtn");
+    if (sw) {
+      const other = kind === "poodle" ? "\uD83D\uDC39" : "\uD83D\uDC36";
+      sw.innerHTML = "<b>교대</b><small>" + other + "</small>";
+    }
   }
 
   function stopPlay() {
@@ -637,6 +695,16 @@
       S.game.setJump(true);
       e.preventDefault();
     }
+    if (e.code === "KeyX" || e.code === "ShiftLeft" || e.code === "ShiftRight") {
+      S.game.useSkill();
+      updateSkillUI();
+      e.preventDefault();
+    }
+    if (e.code === "Tab") {
+      S.game.swap();
+      updateSkillUI();
+      e.preventDefault();
+    }
   });
   window.addEventListener("keyup", (e) => {
     if (!S.game) return;
@@ -695,6 +763,26 @@
     }
   );
 
+  $("#skillBtn").addEventListener("pointerdown", (e) => {
+    e.preventDefault();
+    MK.Sfx.unlock();
+    if (S.game) S.game.useSkill();
+    updateSkillUI();
+    $("#skillBtn").classList.add("press");
+  });
+  $("#skillBtn").addEventListener("pointerup", () => $("#skillBtn").classList.remove("press"));
+  $("#skillBtn").addEventListener("pointercancel", () => $("#skillBtn").classList.remove("press"));
+
+  $("#swapBtn").addEventListener("pointerdown", (e) => {
+    e.preventDefault();
+    MK.Sfx.unlock();
+    if (S.game) S.game.swap();
+    updateSkillUI();
+    $("#swapBtn").classList.add("press");
+  });
+  $("#swapBtn").addEventListener("pointerup", () => $("#swapBtn").classList.remove("press"));
+  $("#swapBtn").addEventListener("pointercancel", () => $("#swapBtn").classList.remove("press"));
+
   // 창 크기 변화
   window.addEventListener("resize", () => {
     if (S.game) S.game.resize();
@@ -720,6 +808,7 @@
         '<div class="field"><label>난이도</label><select id="upDiff">' +
         ["easy", "normal", "hard"].map((d) => '<option value="' + d + '"' + (S.difficulty === d ? " selected" : "") + ">" + diffName(d) + "</option>").join("") +
         "</select></div>" +
+        '<p style="margin:-2px 0 2px">배경 테마: <b>' + (MK.THEMES[S.theme] || MK.THEMES[0]).name + "</b> (만들기 탭에서 바꿀 수 있어요)</p>" +
         '<div class="row"><button class="act ghost" id="upCancel">취소</button><button class="act up" id="upGo">서버에 올리기</button></div>'
     );
     $("#upCancel").addEventListener("click", closeSheet);
@@ -742,6 +831,7 @@
           author: author,
           character: S.char,
           difficulty: difficulty,
+          theme: S.theme,
           verified: true,
           clearTimeMs: S.clearedMs,
           map: { rows: S.rows },
@@ -816,11 +906,12 @@
       .map((c) => {
         const avatar = c.character === "injeolmi" ? "🐹" : "🐶";
         const wr = c.wrMs ? '<span class="wr">🏆 ' + fmtTime(c.wrMs) + "</span>" : '<span class="wr none">🏆 기록 없음</span>';
+        const th = MK.THEMES[c.theme || 0] || MK.THEMES[0];
         const mine = highlightId && highlightId === c.id ? ' style="border-color:#ffc478;box-shadow:0 8px 22px rgba(255,170,70,.28)"' : "";
         return (
           '<div class="card" data-id="' + c.id + '"' + mine + ">" +
           '<div class="ctop"><span class="cavatar">' + avatar + "</span><b>" + escHtml(c.title) + "</b>" + diffBadge(c.difficulty) + "</div>" +
-          '<div class="cmeta"><span>by ' + escHtml(c.author) + '</span><i class="dot"></i><span>' + c.w + "×" + c.h + '</span><i class="dot"></i><span>시도 ' + c.attempts + " · 클리어 " + c.clears + "</span></div>" +
+          '<div class="cmeta"><span>by ' + escHtml(c.author) + '</span><i class="dot"></i><span>' + th.name + '</span><i class="dot"></i><span>시도 ' + c.attempts + " · 클리어 " + c.clears + "</span></div>" +
           '<div class="cstats"><span>❤ ' + c.likes + "</span><span>🏁 " + c.clearRate + "%</span>" + wr + '<span class="playchip">▶ 플레이</span></div>' +
           "</div>"
         );
@@ -854,6 +945,8 @@
           author: c.author,
           rows: c.rows,
           character: c.character,
+          theme: c.theme || 0,
+          themeName: (MK.THEMES[c.theme || 0] || MK.THEMES[0]).name,
         });
       })
       .catch((err) => {
@@ -885,6 +978,7 @@
     S.rows = defaultRows();
     setupEditorCanvas();
     buildPalette();
+    buildThemes();
     syncTools();
     drawEditor();
     updateEditorInfo();
