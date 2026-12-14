@@ -5,7 +5,7 @@
 <meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover">
 <title>미니게임 · GKC</title>
 <meta name="theme-color" content="#1b2752">
-<meta name="description" content="광고 없는 미니게임 4종 — 블록 블라스트, 페인트 미로, 슬라이드 퍼즐, 네온 서바이벌 체험판">
+<meta name="description" content="광고 없는 미니게임 5종 — 블록 블라스트, 페인트 미로, 슬라이드 퍼즐, 화살표 탈출, 보너스 네온 서바이벌 체험판">
 <link rel="manifest" href="manifest.json">
 <link rel="icon" type="image/png" sizes="192x192" href="icons/icon-192.png">
 <link rel="apple-touch-icon" href="icons/apple-touch-icon.png">
@@ -51,26 +51,17 @@ body[data-game="neon"]{
 }
 #app{display:flex;flex-direction:column;height:100dvh;max-width:520px;margin:0 auto}
 
-.topbar{padding:calc(7px + env(safe-area-inset-top,0px)) 10px 5px;display:flex;align-items:center;gap:6px}
-.tabs{flex:1;display:flex;gap:3px;background:var(--surf);border:1px solid var(--line);border-radius:15px;padding:4px}
-.tab{
-  flex:1;min-width:0;border:0;background:transparent;color:var(--dim);font:inherit;
-  font-size:9.5px;font-weight:650;letter-spacing:-.03em;line-height:1.12;
-  padding:5px 1px 6px;border-radius:11px;display:flex;flex-direction:column;align-items:center;gap:2px;
-  cursor:pointer;transition:background .18s,color .18s,transform .12s;
+/* ============ 게임 상단 바 (← 로비) ============ */
+.gamebar{padding:calc(6px + env(safe-area-inset-top,0px)) 12px 0;display:flex;align-items:center;gap:8px;flex:0 0 auto}
+.gamebar[hidden]{display:none}
+.backbtn{
+  height:32px;padding:0 12px 0 9px;border-radius:11px;border:1px solid var(--line);background:var(--surf);
+  color:inherit;font:inherit;font-size:11.5px;font-weight:800;letter-spacing:-.02em;
+  display:flex;align-items:center;gap:4px;cursor:pointer;transition:background .15s,transform .12s;
 }
-.tab .ico{font-size:14px;line-height:1}
-.tab .lbl{
-  text-align:center;max-width:100%;word-break:keep-all;min-height:21px;line-height:1.12;
-}
-.tab .lbl em{
-  display:block;font-style:normal;font-size:8px;font-weight:850;letter-spacing:.04em;
-  color:var(--badge,#7de3ff);line-height:1.25;text-transform:uppercase;
-}
-.tab.on{background:var(--pill);color:var(--pillfg);box-shadow:0 2px 10px rgba(0,0,0,.16)}
-.tab[disabled]{opacity:.45;cursor:default}
-.tab[disabled]:active{transform:none}
-.tab:active{transform:scale(.97)}
+.backbtn .ar{font-size:13px;line-height:1;position:relative;top:-.5px}
+.backbtn:active{transform:scale(.94);background:var(--pill)}
+.gbar-sp{flex:1}
 .icon-btn{
   flex:0 0 auto;width:38px;height:38px;border-radius:12px;border:1px solid var(--line);
   background:var(--surf);color:inherit;font-size:16px;line-height:1;display:grid;place-items:center;
@@ -79,6 +70,73 @@ body[data-game="neon"]{
 .icon-btn:active{transform:scale(.93);background:var(--pill)}
 #installBtn{display:none;font-size:11px;font-weight:700;width:56px;letter-spacing:-.03em}
 #installBtn.show{display:grid}
+
+/* ============ 로비(홈) ============ */
+body[data-game="lobby"]{
+  --bg:radial-gradient(125% 72% at 50% -12%,#354a8b 0%,#1f2b56 46%,#111a37 100%);
+  --fg:#eef2ff;--dim:#94a3ca;--surf:rgba(255,255,255,.06);--line:rgba(255,255,255,.11);
+  --pill:rgba(255,255,255,.16);--pillfg:#fff;--tc:#1b2752;
+}
+#view-lobby{padding:0;align-items:stretch}
+.lobby{
+  flex:1;min-height:0;width:100%;overflow-y:auto;overscroll-behavior:contain;-webkit-overflow-scrolling:touch;
+  padding:calc(11px + env(safe-area-inset-top,0px)) 12px calc(11px + env(safe-area-inset-bottom,0px));
+  display:flex;flex-direction:column;gap:9px;
+}
+.lobby-head{display:flex;align-items:center;gap:8px;padding:0 2px 1px;flex:0 0 auto}
+.lobby-head h1{font-size:17px;font-weight:850;letter-spacing:-.04em;line-height:1.2}
+.lobby-head p{margin-top:2px;font-size:10px;font-weight:650;color:var(--dim);letter-spacing:-.01em}
+.install-chip{
+  margin-left:auto;height:30px;padding:0 12px;border-radius:999px;border:1px solid rgba(255,255,255,.18);
+  background:rgba(255,255,255,.08);color:#dfe7ff;font:inherit;font-size:10.5px;font-weight:800;
+  letter-spacing:-.02em;cursor:pointer;display:none;
+}
+.install-chip.show{display:block}
+.install-chip:active{transform:scale(.95)}
+.lsec{position:relative;border-radius:20px;display:flex;flex-direction:column;min-height:0}
+.lsec.play{
+  flex:0 0 auto;padding:11px;gap:9px;
+  background:linear-gradient(180deg,rgba(255,255,255,.105) 0%,rgba(255,255,255,.035) 100%);
+  border:1px solid rgba(255,255,255,.14);
+  box-shadow:0 16px 38px rgba(5,10,28,.36),inset 0 1px 0 rgba(255,255,255,.10);
+}
+.sec-head{display:flex;align-items:center;gap:6px;flex:0 0 auto;font-size:11px;font-weight:850;color:#dbe3ff;letter-spacing:-.02em}
+.sec-head i{width:6px;height:6px;border-radius:50%;background:#7de3ff;box-shadow:0 0 9px #7de3ff}
+.sec-head b{margin-left:auto;font-size:9px;font-weight:800;color:#a9b8e4;background:rgba(255,255,255,.08);border-radius:999px;padding:2px 7px}
+.game-row{display:grid;grid-template-columns:repeat(5,1fr);gap:6px}
+.gcard{
+  position:relative;min-width:0;height:142px;border:1px solid rgba(255,255,255,.14);border-radius:15px;
+  background:linear-gradient(180deg,rgba(255,255,255,.14),rgba(255,255,255,.035));
+  color:inherit;font:inherit;display:flex;flex-direction:column;align-items:center;justify-content:center;
+  padding:10px 2px;cursor:pointer;overflow:hidden;
+  box-shadow:inset 0 1px 0 rgba(255,255,255,.12);
+  transition:transform .14s cubic-bezier(.2,1.3,.5,1),background .18s;
+}
+.gcard:active{transform:scale(.94);background:rgba(255,255,255,.2)}
+.gcard .gi{font-size:27px;line-height:1;filter:drop-shadow(0 3px 8px rgba(0,0,0,.45))}
+.gcard .gn{margin-top:9px;font-size:9px;font-weight:800;line-height:1.32;letter-spacing:-.045em;word-break:keep-all;text-align:center;color:#f4f7ff}
+.gcard .gr{margin-top:9px;font-size:8px;font-weight:750;color:#96a8d8;letter-spacing:-.02em;white-space:nowrap}
+.gcard .gr.on{color:#7de3ff}
+.gcard .gb{margin-top:3px;font-size:6.5px;font-weight:900;letter-spacing:.06em;color:#06232b;background:#7de3ff;border-radius:999px;padding:1px 4px;line-height:1.35}
+.gcard.neon{border-color:rgba(125,227,255,.34);background:linear-gradient(180deg,rgba(125,227,255,.17),rgba(80,160,255,.05))}
+.lsec.soon{
+  flex:1;min-height:96px;align-items:center;justify-content:center;gap:1px;text-align:center;cursor:pointer;
+  border:1.5px dashed rgba(255,255,255,.16);background:rgba(255,255,255,.022);
+  transition:background .18s;
+}
+.lsec.soon:active{background:rgba(255,255,255,.055)}
+.lsec.soon .si{font-size:25px;line-height:1;opacity:.9;margin-bottom:7px}
+.lsec.soon b{font-size:12px;font-weight:850;color:#b9c6ea;letter-spacing:-.02em}
+.lsec.soon span{font-size:9.5px;font-weight:650;color:#7987b0;letter-spacing:-.01em}
+.toast{
+  position:fixed;left:50%;bottom:calc(22px + env(safe-area-inset-bottom,0px));transform:translate(-50%,12px);
+  background:rgba(12,18,40,.94);color:#e8eeff;border:1px solid rgba(255,255,255,.16);
+  padding:10px 16px;border-radius:999px;font-size:11.5px;font-weight:750;letter-spacing:-.02em;
+  box-shadow:0 12px 30px rgba(0,0,0,.45);opacity:0;pointer-events:none;transition:opacity .22s,transform .22s;
+  z-index:50;white-space:nowrap;
+}
+.toast[hidden]{display:none}
+.toast.show{opacity:1;transform:translate(-50%,0)}
 
 .view{position:relative;display:none;flex:1;min-height:0;flex-direction:column;align-items:center;padding:2px 12px calc(8px + env(safe-area-inset-bottom,0px))}
 .view.on{display:flex}
@@ -349,21 +407,52 @@ body[data-game="neon"]{
 }
 </style>
 </head>
-<body data-game="blocks">
+<body data-game="lobby">
 <div id="app">
-  <header class="topbar">
-    <nav class="tabs" id="tabs" aria-label="게임 선택">
-      <button class="tab on" data-game="blocks" type="button" title="블록 블라스트"><span class="ico">🧱</span><span class="lbl">블록 블라스트</span></button>
-      <button class="tab" data-game="maze" type="button" title="페인트 미로"><span class="ico">🎨</span><span class="lbl">페인트 미로</span></button>
-      <button class="tab" data-game="slide" type="button" title="슬라이드 퍼즐"><span class="ico">🧩</span><span class="lbl">슬라이드 퍼즐</span></button>
-      <button class="tab" data-game="arrows" type="button" title="화살표 탈출"><span class="ico">🏹</span><span class="lbl">화살표 탈출</span></button>
-      <button class="tab" data-game="neon" type="button" title="보너스 · 네온 서바이벌 체험판"><span class="ico">⚡</span><span class="lbl"><em>보너스</em>네온 서바이벌</span></button>
-    </nav>
+  <header class="gamebar" id="gamebar" hidden>
+    <button class="backbtn" id="backBtn" type="button" aria-label="로비로 돌아가기"><span class="ar">←</span>로비</button>
+    <span class="gbar-sp"></span>
     <button class="icon-btn" id="installBtn" type="button" aria-label="앱으로 설치">설치</button>
   </header>
 
+  <!-- ===== 로비(홈) ===== -->
+  <section class="view on" id="view-lobby" aria-label="게임 선택">
+    <div class="lobby">
+      <div class="lobby-head">
+        <div>
+          <h1>🎮 미니게임 모음집</h1>
+          <p>하고 싶은 게임을 골라요</p>
+        </div>
+        <button class="install-chip" id="installLobby" type="button">설치</button>
+      </div>
+
+      <div class="lsec play">
+        <div class="sec-head"><i></i>지금 바로 플레이<b>5종</b></div>
+        <div class="game-row">
+          <button class="gcard" type="button" data-game="blocks" aria-label="블록 블라스트 시작"><span class="gi">🧱</span><span class="gn">블록<br>블라스트</span><span class="gr">최고 —</span></button>
+          <button class="gcard" type="button" data-game="maze" aria-label="페인트 미로 시작"><span class="gi">🎨</span><span class="gn">페인트<br>미로</span><span class="gr">Lv.1</span></button>
+          <button class="gcard" type="button" data-game="slide" aria-label="슬라이드 퍼즐 시작"><span class="gi">🧩</span><span class="gn">슬라이드<br>퍼즐</span><span class="gr">4×4</span></button>
+          <button class="gcard" type="button" data-game="arrows" aria-label="화살표 탈출 시작"><span class="gi">🏹</span><span class="gn">화살표<br>탈출</span><span class="gr">Lv.1</span></button>
+          <button class="gcard neon" type="button" data-game="neon" aria-label="보너스 네온 서바이벌 5분 체험판 시작"><span class="gi">⚡</span><span class="gn">네온<br>서바이벌</span><span class="gb">보너스</span><span class="gr">최고 —</span></button>
+        </div>
+      </div>
+
+      <div class="lsec soon" aria-label="공사 중, 새 게임 준비 중">
+        <span class="si">🚧</span>
+        <b>공사 중</b>
+        <span>새 게임을 준비하고 있어요</span>
+      </div>
+      <div class="lsec soon" aria-label="공사 중, 다음 업데이트에서 열림">
+        <span class="si">🚧</span>
+        <b>공사 중</b>
+        <span>다음 업데이트에서 열려요</span>
+      </div>
+    </div>
+    <div class="toast" id="toast" role="status" hidden></div>
+  </section>
+
   <!-- ===== 1. 블록 블라스트 ===== -->
-  <section class="view on" id="view-blocks" aria-label="블록 블라스트">
+  <section class="view" id="view-blocks" aria-label="블록 블라스트">
     <div class="bb-wrap">
       <div class="bb-head">
         <div class="bb-best"><span>👑</span><b id="bbBest">0</b></div>
@@ -571,49 +660,132 @@ const Snd = (function () {
   };
 })();
 
-const THEME_COLOR = { blocks: "#1b2752", maze: "#fdf9ea", slide: "#2c4b61", arrows: "#fbfcff", neon: "#04060f" };
+const THEME_COLOR = { lobby: "#1b2752", blocks: "#1b2752", maze: "#fdf9ea", slide: "#2c4b61", arrows: "#fbfcff", neon: "#04060f" };
 const onEnter = { blocks: null, maze: null, slide: null, neon: null };
 const onLeave = { blocks: null, maze: null, slide: null, neon: null };
-let activeGame = "blocks";
+const GAME_IDS = ["blocks", "maze", "slide", "arrows", "neon"];
+let activeGame = "lobby";
 
-function switchGame(id, opts) {
-  if (!id || id === activeGame || !document.getElementById("view-" + id)) return;
-  if (onLeave[activeGame]) onLeave[activeGame]();
-  activeGame = id;
+function setRoute(hash, push) {
+  const url = location.pathname + location.search + (hash ? "#" + hash : "");
+  const state = { view: hash || "lobby" };
+  try {
+    if (push) history.pushState(state, "", url);
+    else history.replaceState(state, "", url);
+  } catch (e) {}
+}
+
+function showView(id) {
   document.body.dataset.game = id;
-  document.querySelectorAll(".tab").forEach((b) => b.classList.toggle("on", b.dataset.game === id));
   document.querySelectorAll(".view").forEach((v) => v.classList.toggle("on", v.id === "view-" + id));
   const meta = document.querySelector('meta[name="theme-color"]');
-  if (meta) meta.setAttribute("content", THEME_COLOR[id]);
-  if (!opts || opts.hash !== false) {
-    try { history.replaceState(null, "", "#" + id); } catch (e) {}
-  }
+  if (meta) meta.setAttribute("content", THEME_COLOR[id] || "#1b2752");
+  const bar = document.getElementById("gamebar");
+  if (bar) bar.hidden = id === "lobby";
+}
+
+function num(n) { return Number(n || 0).toLocaleString("ko-KR"); }
+
+/* 로비 카드의 최고 기록 · 도달 레벨 */
+function renderLobby() {
+  const g = {};
+  GAME_IDS.forEach((id) => { g[id] = (store[id] && typeof store[id] === "object") ? store[id] : {}; });
+  const size = Number(g.slide.size) || 4;
+  const best = g.slide["best" + size];
+  const text = {
+    blocks: Number(g.blocks.best) > 0 ? "최고 " + num(g.blocks.best) : "최고 —",
+    maze: "Lv." + Math.max(1, Number(g.maze.level) || 1),
+    slide: best ? size + "×" + size + " " + best.moves + "수" : size + "×" + size,
+    arrows: "Lv." + Math.max(1, Number(g.arrows.level) || 1),
+    neon: Number(g.neon.best) > 0 ? "최고 " + num(g.neon.best) : "최고 —"
+  };
+  const has = {
+    blocks: Number(g.blocks.best) > 0,
+    maze: (Number(g.maze.level) || 1) > 1,
+    slide: !!best,
+    arrows: (Number(g.arrows.level) || 1) > 1,
+    neon: Number(g.neon.best) > 0
+  };
+  GAME_IDS.forEach((id) => {
+    const el = document.querySelector('.gcard[data-game="' + id + '"] .gr');
+    if (!el) return;
+    el.textContent = text[id];
+    el.classList.toggle("on", !!has[id]);
+  });
+}
+
+function showLobby(opts) {
+  opts = opts || {};
+  if (activeGame !== "lobby" && onLeave[activeGame]) onLeave[activeGame]();
+  activeGame = "lobby";
+  showView("lobby");
+  const scroller = document.querySelector(".lobby");
+  if (scroller) scroller.scrollTop = 0;
+  renderLobby();
+  if (!opts.silent) setRoute("", !!opts.push);
+}
+
+function switchGame(id, opts) {
+  opts = opts || {};
+  if (!id || id === "lobby" || !document.getElementById("view-" + id)) { showLobby(opts); return; }
+  if (id === activeGame) return;
+  if (activeGame !== "lobby" && onLeave[activeGame]) onLeave[activeGame]();
+  activeGame = id;
+  showView(id);
+  if (!opts.silent) setRoute(id, !!opts.push);
   if (onEnter[id]) onEnter[id]();
 }
-document.getElementById("tabs").addEventListener("click", (e) => {
-  const b = e.target.closest(".tab");
+
+document.querySelector(".game-row").addEventListener("click", (e) => {
+  const b = e.target.closest(".gcard");
   if (!b) return;
   Snd.unlock();
-  switchGame(b.dataset.game);
+  switchGame(b.dataset.game, { push: true });
 });
 
-/* PWA 설치 버튼 */
+document.getElementById("backBtn").addEventListener("click", () => {
+  Snd.unlock();
+  showLobby();
+});
+
+/* 공사 중 블록: 들어가지 않고 안내 토스트만 */
+(function () {
+  const toastEl = document.getElementById("toast");
+  let hideTimer = 0;
+  function toast(msg) {
+    if (!toastEl) return;
+    toastEl.textContent = msg;
+    toastEl.hidden = false;
+    toastEl.classList.add("show");
+    clearTimeout(hideTimer);
+    hideTimer = setTimeout(() => {
+      toastEl.classList.remove("show");
+      setTimeout(() => { toastEl.hidden = true; }, 240);
+    }, 1800);
+  }
+  window.__toast = toast;
+  document.querySelectorAll(".lsec.soon").forEach((el) => {
+    el.addEventListener("click", () => toast("🚧 다음 게임을 준비하고 있어요"));
+  });
+})();
+
+/* PWA 설치 버튼 (로비 · 게임 화면 공통) */
 (function () {
   let deferred = null;
-  const btn = document.getElementById("installBtn");
+  const btns = [document.getElementById("installBtn"), document.getElementById("installLobby")].filter(Boolean);
   window.addEventListener("beforeinstallprompt", (e) => {
     e.preventDefault();
     deferred = e;
-    btn.classList.add("show");
+    btns.forEach((b) => b.classList.add("show"));
   });
-  btn.addEventListener("click", () => {
-    if (!deferred) { btn.classList.remove("show"); return; }
+  btns.forEach((btn) => btn.addEventListener("click", () => {
+    if (!deferred) { btns.forEach((b) => b.classList.remove("show")); return; }
     const p = deferred;
     deferred = null;
-    btn.classList.remove("show");
+    btns.forEach((b) => b.classList.remove("show"));
     try { p.prompt(); } catch (e) {}
-  });
-  window.addEventListener("appinstalled", () => { btn.classList.remove("show"); deferred = null; });
+  }));
+  window.addEventListener("appinstalled", () => { btns.forEach((b) => b.classList.remove("show")); deferred = null; });
 })();
 
 /* 서비스 워커 */
@@ -1646,7 +1818,7 @@ if ("serviceWorker" in navigator) {
 
   function startTimer() {
     if (timer) return;
-    started = Date.now();
+    started = Date.now() - elapsed * 1000;
     timer = setInterval(function () {
       elapsed = Math.floor((Date.now() - started) / 1000);
       timeEl.textContent = fmt(elapsed);
@@ -1779,6 +1951,7 @@ if ("serviceWorker" in navigator) {
   sizesEl.querySelectorAll("button").forEach((b) => b.classList.toggle("on", Number(b.dataset.n) === size));
   newGame();
   onEnter.slide = function () { requestAnimationFrame(function () { render(); }); };
+  onLeave.slide = function () { stopTimer(); };
 
   window.__games = window.__games || {};
   window.__games.slide = {
@@ -2779,14 +2952,19 @@ if ("serviceWorker" in navigator) {
 })();
 </script>
 <script>
-/* 시작 탭: 주소 해시(#maze 등) 또는 기본 블록 */
+/* 시작 화면: 주소 해시(#maze 등)가 있으면 그 게임, 없으면 로비 */
 (function () {
-  const h = (location.hash || "").replace("#", "");
-  if (h && document.getElementById("view-" + h)) switchGame(h, { hash: false });
-  window.addEventListener("hashchange", function () {
+  function routeFromHash() {
     const id = (location.hash || "").replace("#", "");
-    if (id) switchGame(id, { hash: false });
-  });
+    if (!id || id === "lobby") showLobby({ silent: true });
+    else switchGame(id, { silent: true });
+  }
+  const h = (location.hash || "").replace("#", "");
+  if (h && h !== "lobby" && document.getElementById("view-" + h)) switchGame(h, { silent: true });
+  else showLobby({ silent: true });
+  try { history.replaceState({ view: activeGame }, "", location.href); } catch (e) {}
+  window.addEventListener("hashchange", routeFromHash);
+  window.addEventListener("popstate", routeFromHash);
 })();
 </script>
 </body>
