@@ -996,17 +996,23 @@ if ("serviceWorker" in navigator) {
 
   function clearPreview() {
     cells.forEach((el) => el.classList.remove("ghost", "hit"));
+    // 미리보기 잔상 방지: 실제 보드 상태로 다시 그려 빈 칸의 .on 을 100% 지운다
+    renderBoard();
   }
 
   function preview(p, r0, c0) {
     clearPreview();
     if (!canPlace(p, r0, c0)) return false;
     const mark = {};
+    const col = COLORS[p.color];
     p.cells.forEach(function (x) {
       const r = r0 + x[0], c = c0 + x[1];
       mark[r + "," + c] = true;
       const el = cells[idx(r, c)];
-      paintCell(r, c, p.color);
+      // .on 은 붙이지 않는다(빈 칸이 채워진 것처럼 남는 버그의 원인). 색만 입혀 .ghost 로 보여 준다
+      el.style.setProperty("--l", col[0]);
+      el.style.setProperty("--b", col[1]);
+      el.style.setProperty("--d", col[2]);
       el.classList.add("ghost");
     });
     // 놓으면 완성될 줄 미리보기
