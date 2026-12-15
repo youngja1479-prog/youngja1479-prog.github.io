@@ -841,14 +841,18 @@
     const bw = (x1 - x0 + 3) * CS;
     const bh = (y1 - y0 + 2) * CS;
     const rad = Math.max(2.5, CS * 0.26);
+    const lw = Math.max(1.5, CS * 0.095);
     c.beginPath();
     rr(c, bx, by, bw, bh, rad);
     c.fillStyle = 'rgba(4,7,15,.92)';
     c.fill();
-    c.lineWidth = Math.max(1.4, CS * 0.085);
-    c.strokeStyle = 'rgba(150,172,255,.75)';
-    c.shadowColor = 'rgba(120,150,255,.65)';
-    c.shadowBlur = CS * 0.35;
+    c.lineWidth = lw * 4.6;
+    c.strokeStyle = 'rgba(112,144,255,.12)';
+    c.stroke();
+    c.lineWidth = lw;
+    c.strokeStyle = 'rgba(170,190,255,.95)';
+    c.shadowColor = 'rgba(132,162,255,.8)';
+    c.shadowBlur = CS * 0.4;
     c.stroke();
     c.shadowBlur = 0;
     // 게이트(유령이 나오는 문) — 위 가장자리에 붙어 있는 분홍 비임
