@@ -1,0 +1,146 @@
+<!DOCTYPE html>
+<html lang="ko">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover, user-scalable=no">
+<title>👻 팩맨 vs 유령</title>
+<meta name="theme-color" content="#0a0f24">
+<meta name="description" content="방 코드로 즐기는 1:1 실시간 술래잡기 팩맨 — 팩맨 1명 vs 유령 1명, 미로의 점을 다 먹으면 팩맨 승리">
+<link rel="icon" type="image/png" sizes="192x192" href="../icons/icon-192.png">
+<link rel="apple-touch-icon" href="../icons/apple-touch-icon.png">
+<meta name="apple-mobile-web-app-capable" content="yes">
+<meta name="mobile-web-app-capable" content="yes">
+<meta name="apple-mobile-web-app-status-bar-style" content="black-translucent">
+<meta name="apple-mobile-web-app-title" content="팩맨 vs 유령">
+<link rel="stylesheet" href="style.css">
+</head>
+<body>
+<div id="app">
+  <header class="topbar">
+    <a class="backbtn" href="../" aria-label="로비로 돌아가기"><span class="ar">←</span>로비</a>
+    <div class="brand">
+      <b>👻 팩맨 vs 유령</b>
+      <span id="brandSub">1:1 실시간 술래잡기</span>
+    </div>
+    <button class="icon-btn" id="soundBtn" type="button" aria-label="효과음 켜기/끄기">🔊</button>
+  </header>
+
+  <main id="main">
+    <!-- ================= 메뉴 ================= -->
+    <section class="screen on" id="scrMenu" aria-label="게임 모드 선택">
+      <div class="sec"><i></i>🌐 2인 온라인 <b>1:1 실시간</b></div>
+      <button class="card online" type="button" id="btnCreate" aria-label="2인 온라인 1대1 대전 방 만들기">
+        <span class="ic">🌐</span>
+        <span class="ct"><b>방 만들기 (2인 온라인)</b><em>4자리 코드로 1:1 · 친구가 없으면 AI와 바로</em></span>
+        <span class="go">방 만들기</span>
+      </button>
+      <button class="card" type="button" id="btnJoin" aria-label="방 코드 입력해서 참가">
+        <span class="ic">🔑</span>
+        <span class="ct"><b>코드 입력 입장</b><em>친구가 알려 준 4자리 코드로 참가</em></span>
+        <span class="go">입장</span>
+      </button>
+      <div class="sec"><i></i>🤖 1인 vs AI <b>바로 시작</b></div>
+      <button class="card" type="button" id="btnSoloPac" aria-label="1인 플레이, 내가 팩맨 대 AI 유령">
+        <span class="ic">😄</span>
+        <span class="ct"><b>1인 · 내가 팩맨</b><em>AI 유령 1마리를 피해 점을 다 먹으면 승리</em></span>
+        <span class="go">▶</span>
+      </button>
+      <button class="card" type="button" id="btnSoloGhost" aria-label="1인 플레이, 내가 유령 대 AI 팩맨">
+        <span class="ic">👻</span>
+        <span class="ct"><b>1인 · 내가 유령</b><em>AI 팩맨을 쫓아 목숨을 모두 빼앗으면 승리</em></span>
+        <span class="go">▶</span>
+      </button>
+
+      <div class="rules">
+        <b>규칙</b>
+        <ul>
+          <li>😄 <b>팩맨</b>: 미로의 점을 <b>전부 먹으면 승리</b> · 목숨 3개</li>
+          <li>👻 <b>유령</b>: 팩맨 목숨을 <b>모두 빼앗으면 승리</b></li>
+          <li>🍪 <b>파워 쿠키</b> 4개 — 먹으면 6초간 유령이 겁먹고 느려져요(역으로 잡기 가능)</li>
+          <li>👻 유령은 살짝 더 빠르고 <b>돌진</b>(쿨타임 4초)을 쓸 수 있어요</li>
+          <li>조작: <b>화면 스와이프</b> · 하단 <b>십자키</b> · 키보드 방향키/WASD</li>
+        </ul>
+      </div>
+    </section>
+
+    <!-- ================= 방 ================= -->
+    <section class="screen" id="scrRoom" aria-label="온라인 방">
+      <div class="panel">
+        <div class="panel-h">🌐 온라인 1:1 대전</div>
+        <div class="codebox">
+          <span class="lbl">방 코드</span>
+          <b id="roomCode">----</b>
+          <button class="mini" type="button" id="copyCode">복사</button>
+        </div>
+        <div class="row">
+          <span class="lbl">내 역할</span>
+          <div class="chips" id="roleChips">
+            <button class="chip on" type="button" data-role="pac">😄 내가 팩맨</button>
+            <button class="chip" type="button" data-role="ghost">👻 내가 유령</button>
+          </div>
+        </div>
+        <div class="peers" id="roomPeers">
+          <div class="prow me"><span class="dot pac"></span><b>나</b><em id="myRoleText">팩맨</em></div>
+          <div class="prow"><span class="dot"></span><b>친구</b><em id="peerRoleText">대기 중…</em></div>
+        </div>
+        <div class="msg" id="roomMsg"></div>
+        <button class="btn primary wide" type="button" id="btnStart" disabled>친구 입장을 기다리는 중…</button>
+        <button class="btn wide ai" type="button" id="btnAiStart">🤖 AI 상대로 바로 시작</button>
+        <p class="hint" id="aiHint">친구가 들어오지 않아도 AI가 나머지 1명을 맡아 바로 1:1로 시작해요</p>
+        <button class="btn wide ghost" type="button" id="btnCancel">나가기</button>
+      </div>
+    </section>
+
+    <!-- ================= 코드 입력 ================= -->
+    <section class="screen" id="scrJoin" aria-label="방 코드 입력">
+      <div class="panel">
+        <div class="panel-h">🔑 코드 입력</div>
+        <input id="joinCode" class="codeinput" inputmode="numeric" pattern="[0-9]*" maxlength="4"
+               placeholder="0000" autocomplete="off" aria-label="4자리 방 코드">
+        <div class="msg" id="joinMsg"></div>
+        <button class="btn primary wide" type="button" id="btnJoinGo">참가</button>
+        <button class="btn wide ghost" type="button" id="btnJoinBack">뒤로</button>
+      </div>
+    </section>
+
+    <!-- ================= 플레이 ================= -->
+    <section class="screen play" id="scrPlay" aria-label="플레이">
+      <div class="hud">
+        <span class="role" id="hudRole">😄 팩맨</span>
+        <span class="lives" id="hudLives">❤❤❤</span>
+        <span class="dots" id="hudDots">0/0</span>
+        <span class="time" id="hudTime">0:00</span>
+      </div>
+      <div class="stage" id="stage">
+        <canvas id="cv" aria-label="팩맨 미로"></canvas>
+        <div class="banner" id="banner" hidden></div>
+        <div class="count" id="count" hidden></div>
+      </div>
+      <div class="pad">
+        <div class="dpad" id="dpad">
+          <button class="d up" type="button" data-dir="up" aria-label="위">▲</button>
+          <button class="d left" type="button" data-dir="left" aria-label="왼쪽">◀</button>
+          <button class="d right" type="button" data-dir="right" aria-label="오른쪽">▶</button>
+          <button class="d down" type="button" data-dir="down" aria-label="아래">▼</button>
+        </div>
+        <button class="dash" type="button" id="dashBtn" hidden>
+          <b>돌진</b><small id="dashState">준비</small>
+        </button>
+      </div>
+    </section>
+  </main>
+
+  <div class="overlay" id="overlay" hidden>
+    <div class="sheet">
+      <h2 id="ovTitle">결과</h2>
+      <p class="ovSub" id="ovSub"></p>
+      <div class="stats" id="ovStats"></div>
+      <div class="ovbtns" id="ovBtns"></div>
+    </div>
+  </div>
+  <div class="toast" id="toast" role="status" hidden></div>
+</div>
+
+<script src="game.js"></script>
+</body>
+</html>
