@@ -157,7 +157,8 @@ main{flex:1;min-height:0;display:flex;flex-direction:column}
 .btn:disabled{opacity:.45}
 
 /* ============ 플레이 ============ */
-#scrPlay{padding:0 8px calc(6px + env(safe-area-inset-bottom,0px))}
+/* 하단 여백은 .pad 가 맡는다(십자키 ▼ 가 제스처 영역에 깔리지 않게) */
+#scrPlay{padding:0 8px 0}
 .hud{
   flex:0 0 auto;display:flex;align-items:center;gap:7px;padding:5px 6px 6px;
   font-size:11px;font-weight:800;letter-spacing:-.02em;
@@ -186,7 +187,7 @@ main{flex:1;min-height:0;display:flex;flex-direction:column}
 }
 .pad{
   flex:0 0 auto;display:flex;align-items:flex-end;justify-content:space-between;gap:10px;
-  padding:4px 6px 0;
+  padding:4px 6px max(32px, calc(env(safe-area-inset-bottom,0px) + 24px));
 }
 .dpad{
   position:relative;width:132px;height:132px;display:grid;

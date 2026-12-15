@@ -5,7 +5,7 @@
 <meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover">
 <title>미니게임 · GKC</title>
 <meta name="theme-color" content="#1b2752">
-<meta name="description" content="광고 없는 미니게임 10종 솔로 플레이 + 온라인 코스 공유 《커피&인절미 Maker》">
+<meta name="description" content="광고 없는 미니게임 10종 솔로 플레이 + 온라인 2종 《커피&인절미 Maker》·《팩맨 vs 유령》">
 <link rel="manifest" href="manifest.json">
 <link rel="icon" type="image/png" sizes="192x192" href="icons/icon-192.png">
 <link rel="apple-touch-icon" href="icons/apple-touch-icon.png">
@@ -130,26 +130,9 @@ body[data-game="lobby"]{
   border:1px solid rgba(125,227,255,.30);
   box-shadow:0 16px 38px rgba(5,10,28,.36),inset 0 1px 0 rgba(255,255,255,.10);
 }
-.ocard{
-  display:flex;align-items:center;gap:10px;padding:11px 12px;border-radius:16px;text-decoration:none;
-  background:linear-gradient(135deg,rgba(255,255,255,.16),rgba(255,255,255,.04));
-  border:1px solid rgba(255,255,255,.16);color:inherit;
-  box-shadow:inset 0 1px 0 rgba(255,255,255,.14);
-  transition:transform .14s cubic-bezier(.2,1.3,.5,1),background .18s;min-width:0;
-}
-.ocard:active{transform:scale(.97);background:rgba(255,255,255,.22)}
-.oc-ic{
-  flex:0 0 auto;width:40px;height:40px;border-radius:13px;display:grid;place-items:center;font-size:22px;
-  background:linear-gradient(180deg,#ffe8b8,#ffc86b);box-shadow:0 6px 14px rgba(255,180,60,.3);
-}
-.ocard.pac .oc-ic{background:linear-gradient(180deg,#cfe6ff,#7fb6ff);box-shadow:0 6px 14px rgba(80,140,255,.32)}
-.oc-t{flex:1;min-width:0;display:flex;flex-direction:column;gap:2px}
-.oc-t b{font-size:12.5px;font-weight:850;letter-spacing:-.04em;color:#f4f7ff;white-space:nowrap;overflow:hidden;text-overflow:ellipsis}
-.oc-t em{font-style:normal;font-size:9.5px;font-weight:700;color:#a9b8e4;letter-spacing:-.02em;white-space:nowrap;overflow:hidden;text-overflow:ellipsis}
-.oc-go{
-  flex:0 0 auto;width:30px;height:30px;border-radius:50%;display:grid;place-items:center;
-  background:rgba(125,227,255,.9);color:#06232b;font-size:11px;font-weight:900;
-}
+/* 온라인 게임 카드: 솔로 카드(.gcard)와 같은 폭·높이, <a> 로 링크만 얹는다 */
+.gcard.oc{text-decoration:none;border-color:rgba(125,227,255,.30)}
+.gcard.oc:active{background:rgba(255,255,255,.2)}
 .lsec.soon{
   flex:0 0 auto;min-height:104px;max-height:132px;align-items:center;justify-content:center;gap:1px;text-align:center;cursor:pointer;
   border:1.5px dashed rgba(255,255,255,.16);background:rgba(255,255,255,.022);
@@ -784,17 +767,11 @@ body[data-game="neonflight"]{
       </div>
 
       <div class="lsec online" aria-label="온라인 게임, 서버에 올려 함께 즐기는 게임">
-        <div class="sec-head"><i></i>🌐 온라인 게임<b>ONLINE</b></div>
-        <a class="ocard" href="maker/" aria-label="커피&인절미 Maker — 코스를 만들고 올려 함께 플레이">
-          <span class="oc-ic">🐾</span>
-          <span class="oc-t"><b>커피&amp;인절미 Maker</b><em>만들고 · 올리고 · 겨루는 플랫포머</em></span>
-          <span class="oc-go">▶</span>
-        </a>
-        <a class="ocard pac" href="pacman/" aria-label="팩맨 vs 유령 — 방 코드로 1대1 실시간 술래잡기">
-          <span class="oc-ic">👻</span>
-          <span class="oc-t"><b>팩맨 vs 유령</b><em>1:1 실시간 술래잡기 팩맨 · 방 코드 대전</em></span>
-          <span class="oc-go">▶</span>
-        </a>
+        <div class="sec-head"><i></i>🌐 온라인 게임<b>ONLINE · 2종</b></div>
+        <div class="game-row">
+          <a class="gcard oc" href="maker/" aria-label="커피&인절미 Maker — 코스를 만들고 올려 함께 플레이"><span class="gi">🐾</span><span class="gn">커피&amp;인절미<br>Maker</span><span class="gr on">플랫포머</span></a>
+          <a class="gcard oc" href="pacman/" aria-label="팩맨 vs 유령 — 방 코드로 1대1 실시간 술래잡기"><span class="gi">👻</span><span class="gn">팩맨<br>vs 유령</span><span class="gr on">1:1 대전</span></a>
+        </div>
       </div>
       <div class="lsec soon" aria-label="공사 중, 다음 업데이트에서 열림">
         <span class="si">🚧</span>
@@ -1251,7 +1228,7 @@ function switchGame(id, opts) {
   if (onEnter[id]) onEnter[id]();
 }
 
-document.querySelector(".game-row").addEventListener("click", (e) => {
+document.querySelector(".lsec.play .game-row").addEventListener("click", (e) => {
   const b = e.target.closest(".gcard");
   if (!b) return;
   Snd.unlock();
