@@ -157,8 +157,9 @@ main{flex:1;min-height:0;display:flex;flex-direction:column}
 .btn:disabled{opacity:.45}
 
 /* ============ 플레이 ============ */
-/* 하단 여백은 .pad 가 맡는다(십자키 ▼ 가 제스처 영역에 깔리지 않게) */
-#scrPlay{padding:0 8px 0}
+/* .stage 는 캔버스 높이에 딱 맞게 줄어들고, 남는 세로 공간은 십자키 아래로 보낸다.
+   → 미로 바로 밑에 십자키가 붙고, 십자키는 화면 바닥에서 넉넉히 떨어진다. */
+#scrPlay{padding:0 8px 0;justify-content:flex-start}
 .hud{
   flex:0 0 auto;display:flex;align-items:center;gap:7px;padding:5px 6px 6px;
   font-size:11px;font-weight:800;letter-spacing:-.02em;
@@ -170,7 +171,7 @@ main{flex:1;min-height:0;display:flex;flex-direction:column}
 .hud .dots{margin-left:auto;color:#9db0e0;font-variant-numeric:tabular-nums}
 .hud .time{color:#8fa2d4;font-variant-numeric:tabular-nums;min-width:38px;text-align:right}
 
-.stage{flex:1;min-height:0;position:relative;display:grid;place-items:center;touch-action:none}
+.stage{flex:0 1 auto;min-height:0;position:relative;display:grid;place-items:center;touch-action:none;margin-top:auto}
 #cv{display:block;border-radius:14px;background:#060a18;
   box-shadow:0 0 0 1px rgba(120,170,255,.16),0 18px 40px rgba(0,0,0,.5)}
 .banner{
@@ -187,7 +188,8 @@ main{flex:1;min-height:0;display:flex;flex-direction:column}
 }
 .pad{
   flex:0 0 auto;display:flex;align-items:flex-end;justify-content:space-between;gap:10px;
-  padding:4px 6px max(32px, calc(env(safe-area-inset-bottom,0px) + 24px));
+  /* 앞 여백 = 미로와 십자키 사이 간격(캔버스 안쪽 4px 여백과 합쳐 시각적으로 10~14px) */
+  padding:10px 6px max(32px, calc(env(safe-area-inset-bottom,0px) + 24px));margin-bottom:auto;
 }
 .dpad{
   position:relative;width:132px;height:132px;display:grid;
