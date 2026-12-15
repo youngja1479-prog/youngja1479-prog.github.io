@@ -5,7 +5,7 @@
 <meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover">
 <title>미니게임 · GKC</title>
 <meta name="theme-color" content="#1b2752">
-<meta name="description" content="광고 없는 미니게임 6종 솔로 플레이 + 온라인 코스 공유 《커피&인절미 Maker》">
+<meta name="description" content="광고 없는 미니게임 7종 솔로 플레이 + 온라인 코스 공유 《커피&인절미 Maker》">
 <link rel="manifest" href="manifest.json">
 <link rel="icon" type="image/png" sizes="192x192" href="icons/icon-192.png">
 <link rel="apple-touch-icon" href="icons/apple-touch-icon.png">
@@ -494,6 +494,76 @@ body[data-game="emoji"]{
 .em-rows .btn{flex:1;padding:13px 10px;background:#2b2f45;color:#fff}
 .em-rows .btn.ghost{background:transparent;color:#2b2f45;border:1px solid rgba(43,47,69,.16)}
 
+/* ============ 7. Ball & Run (5레인 3D 원근 러너) ============ */
+body[data-game="ballrun"]{
+  --bg:radial-gradient(120% 72% at 50% 0%,#26497f 0%,#142748 55%,#0a1428 100%);
+  --fg:#eaf2ff; --dim:#9db1d6; --surf:rgba(255,255,255,.07); --line:rgba(255,255,255,.14);
+  --pill:rgba(255,255,255,.18); --pillfg:#fff; --tc:#12203c;
+}
+#view-ballrun{padding:0}
+.br-wrap{position:relative;flex:1;min-height:0;width:100%;display:flex;overflow:hidden}
+.br-canvas{position:absolute;inset:0;display:block;touch-action:none;cursor:grab}
+.br-hud{
+  position:absolute;top:0;left:0;right:0;z-index:5;display:flex;flex-direction:column;gap:6px;
+  padding:calc(6px + env(safe-area-inset-top,0px)) 12px 0;pointer-events:none
+}
+.br-top{display:flex;align-items:center;gap:6px}
+.br-stage{
+  font-size:10px;font-weight:850;letter-spacing:-.02em;color:#fff;background:rgba(6,14,32,.5);
+  border:1px solid rgba(255,255,255,.2);border-radius:999px;padding:6px 11px;white-space:nowrap;
+  backdrop-filter:blur(8px);-webkit-backdrop-filter:blur(8px)
+}
+.br-stage em{font-style:normal;color:#8fe3ff;font-weight:850;margin-left:3px}
+.br-gem{
+  font-size:11px;font-weight:850;color:#fff;background:rgba(6,14,32,.5);border:1px solid rgba(255,255,255,.2);
+  border-radius:999px;padding:6px 10px;white-space:nowrap;backdrop-filter:blur(8px);-webkit-backdrop-filter:blur(8px)
+}
+.br-tools{margin-left:auto;display:flex;gap:6px;pointer-events:auto}
+.br-tools .icon-btn{width:34px;height:34px;font-size:15px;background:rgba(6,14,32,.5);border-color:rgba(255,255,255,.2);color:#fff}
+.br-pbar{
+  height:7px;border-radius:999px;background:rgba(6,14,32,.5);border:1px solid rgba(255,255,255,.18);
+  overflow:hidden;flex:0 0 auto
+}
+.br-pbar i{
+  display:block;height:100%;width:0;border-radius:999px;
+  background:linear-gradient(90deg,#7de3ff,#a48bff);box-shadow:0 0 12px rgba(125,227,255,.8);
+  transition:width .14s linear
+}
+.br-pnum{
+  font-size:10px;font-weight:850;color:#e6f1ff;text-align:right;text-shadow:0 2px 8px rgba(0,0,0,.65);
+  letter-spacing:-.01em;line-height:1
+}
+.br-hint{
+  position:absolute;left:50%;bottom:calc(14px + env(safe-area-inset-bottom,0px));transform:translateX(-50%);
+  z-index:4;font-size:10.5px;font-weight:750;color:#eef4ff;letter-spacing:-.02em;text-align:center;
+  background:rgba(6,14,32,.55);border:1px solid rgba(255,255,255,.18);border-radius:999px;padding:7px 14px;
+  pointer-events:none;transition:opacity .5s;white-space:nowrap
+}
+.br-hint.off{opacity:0}
+.br-flash{position:absolute;inset:0;z-index:3;pointer-events:none;opacity:0;background:radial-gradient(70% 70% at 50% 62%,rgba(255,86,86,.55),rgba(255,50,50,.12))}
+.br-flash.on{animation:brFlash .5s ease-out}
+@keyframes brFlash{0%{opacity:1}100%{opacity:0}}
+.br-over{
+  position:absolute;inset:0;z-index:60;display:grid;place-items:center;padding:22px;
+  background:rgba(6,12,28,.74);backdrop-filter:blur(7px);-webkit-backdrop-filter:blur(7px)
+}
+.br-card{
+  width:100%;max-width:320px;background:linear-gradient(180deg,#1c2c4f 0%,#101a31 100%);
+  border:1px solid rgba(255,255,255,.14);border-radius:22px;padding:20px 18px;text-align:center;
+  box-shadow:0 26px 60px rgba(0,0,0,.55);animation:bbRise .3s cubic-bezier(.2,1.2,.4,1)
+}
+.br-card h2{font-size:18.5px;font-weight:850;color:#fff;letter-spacing:-.03em}
+.br-card p{font-size:12px;color:#a9bcdd;margin-top:6px;line-height:1.6}
+.br-big{margin-top:10px;font-size:46px;font-weight:900;letter-spacing:-.06em;line-height:1;color:#7de3ff;text-shadow:0 0 26px rgba(125,227,255,.5)}
+.br-big small{font-size:20px;font-weight:850;margin-left:1px;letter-spacing:-.02em}
+.br-stats{display:flex;gap:7px;margin-top:14px}
+.br-stats div{flex:1;background:rgba(255,255,255,.06);border-radius:13px;padding:9px 4px}
+.br-stats em{display:block;font-style:normal;font-size:9px;font-weight:800;color:#8fa4c9;letter-spacing:-.01em}
+.br-stats b{display:block;margin-top:3px;font-size:14.5px;font-weight:850;color:#fff;letter-spacing:-.03em}
+.br-rows{display:flex;flex-direction:column;gap:8px;margin-top:14px}
+.br-rows .btn{width:100%;padding:13px 10px;background:#7de3ff;color:#08243a;font-weight:850;font-size:13.5px}
+.br-rows .btn.ghost{background:transparent;color:#cfe0ff;border:1px solid rgba(255,255,255,.22);font-weight:800}
+
 /* ============ 5. 네온 서바이벌 체험판 ============ */
 .nt-wrap{width:100%;flex:1;display:flex;flex-direction:column;min-height:0}
 .nt-head{width:100%;display:flex;align-items:center;justify-content:space-between;padding:2px 12px 8px}
@@ -535,7 +605,7 @@ body[data-game="emoji"]{
       </div>
 
       <div class="lsec play">
-        <div class="sec-head"><i></i>솔로 게임<b>6종</b></div>
+        <div class="sec-head"><i></i>솔로 게임<b>7종</b></div>
         <div class="game-row">
           <button class="gcard" type="button" data-game="blocks" aria-label="블록 블라스트 시작"><span class="gi">🧱</span><span class="gn">블록<br>블라스트</span><span class="gr">최고 —</span></button>
           <button class="gcard" type="button" data-game="maze" aria-label="페인트 미로 시작"><span class="gi">🎨</span><span class="gn">페인트<br>미로</span><span class="gr">Lv.1</span></button>
@@ -543,6 +613,7 @@ body[data-game="emoji"]{
           <button class="gcard" type="button" data-game="arrows" aria-label="화살표 탈출 시작"><span class="gi">🏹</span><span class="gn">화살표<br>탈출</span><span class="gr">Lv.1</span></button>
           <button class="gcard neon" type="button" data-game="neon" aria-label="보너스 네온 서바이벌 5분 체험판 시작"><span class="gi">⚡</span><span class="gn">네온<br>서바이벌</span><span class="gb">보너스</span><span class="gr on">5분 체험</span></button>
           <button class="gcard" type="button" data-game="emoji" aria-label="이모지 찾기 시작"><span class="gi">🔍</span><span class="gn">이모지<br>찾기</span><span class="gr">Lv.1</span></button>
+          <button class="gcard" type="button" data-game="ballrun" aria-label="Ball &amp; Run 시작"><span class="gi">⚽</span><span class="gn">Ball<br>&amp; Run</span><span class="gr">최고 0%</span></button>
         </div>
       </div>
 
@@ -727,6 +798,44 @@ body[data-game="emoji"]{
     </div>
   </section>
 
+  <!-- ===== 7. Ball & Run ===== -->
+  <section class="view" id="view-ballrun" aria-label="Ball &amp; Run">
+    <div class="br-wrap">
+      <canvas class="br-canvas" id="brCanvas" aria-label="Ball &amp; Run 게임 화면"></canvas>
+      <div class="br-hud">
+        <div class="br-top">
+          <div class="br-stage" id="brStage">STAGE 1<em>스카이</em></div>
+          <div class="br-gem" id="brGemPill">💎 <b id="brGems">0</b></div>
+          <div class="br-tools">
+            <button class="icon-btn" id="brSound" type="button" aria-label="효과음">🔊</button>
+            <button class="icon-btn" id="brRestart" type="button" aria-label="다시 시작">↻</button>
+          </div>
+        </div>
+        <div class="br-pbar"><i id="brPBar"></i></div>
+        <div class="br-pnum" id="brPNum">0%</div>
+      </div>
+      <div class="br-hint" id="brHint">좌우로 드래그! 노란 발판은 저절로 점프</div>
+      <div class="br-flash" id="brFlash"></div>
+    </div>
+    <div class="br-over" id="brOver" hidden>
+      <div class="br-card">
+        <h2 id="brOverTitle">게임 오버</h2>
+        <p id="brOverSub">빈 칸으로 떨어졌어요.</p>
+        <div class="br-big"><span id="brOverPct">0</span><small>%</small></div>
+        <div class="br-stats">
+          <div><em>최고 기록</em><b id="brOverBest">0%</b></div>
+          <div><em>보석</em><b id="brOverGems">0</b></div>
+          <div><em>스테이지</em><b id="brOverStage">1 / 3</b></div>
+        </div>
+        <div class="br-rows">
+          <button class="btn" id="brAgain" type="button">다시 하기</button>
+          <button class="btn" id="brNext" type="button" hidden>다음 스테이지</button>
+          <button class="btn ghost" id="brToLobby" type="button">로비로</button>
+        </div>
+      </div>
+    </div>
+  </section>
+
   <!-- 모든 화면 공용 토스트 (뷰 안에 두면 숨은 화면에서 안 보인다) -->
   <div class="toast" id="toast" role="status" hidden></div>
 </div>
@@ -798,10 +907,10 @@ const Snd = (function () {
   };
 })();
 
-const THEME_COLOR = { lobby: "#1b2752", blocks: "#1b2752", maze: "#fdf9ea", slide: "#2c4b61", arrows: "#fbfcff", neon: "#04060f", emoji: "#fdfaff" };
-const onEnter = { blocks: null, maze: null, slide: null, neon: null, emoji: null };
-const onLeave = { blocks: null, maze: null, slide: null, neon: null, emoji: null };
-const GAME_IDS = ["blocks", "maze", "slide", "arrows", "neon", "emoji"];
+const THEME_COLOR = { lobby: "#1b2752", blocks: "#1b2752", maze: "#fdf9ea", slide: "#2c4b61", arrows: "#fbfcff", neon: "#04060f", emoji: "#fdfaff", ballrun: "#0b1a33" };
+const onEnter = { blocks: null, maze: null, slide: null, neon: null, emoji: null, ballrun: null };
+const onLeave = { blocks: null, maze: null, slide: null, neon: null, emoji: null, ballrun: null };
+const GAME_IDS = ["blocks", "maze", "slide", "arrows", "neon", "emoji", "ballrun"];
 let activeGame = "lobby";
 
 function setRoute(hash, push) {
@@ -836,7 +945,8 @@ function renderLobby() {
     slide: best ? size + "×" + size + " " + best.moves + "수" : size + "×" + size,
     arrows: "Lv." + Math.max(1, Number(g.arrows.level) || 1),
     neon: "5분 체험",
-    emoji: "Lv." + Math.max(1, Number(g.emoji.best) || 1)
+    emoji: "Lv." + Math.max(1, Number(g.emoji.best) || 1),
+    ballrun: Number(g.ballrun.best) > 0 ? "최고 " + Math.round(Number(g.ballrun.best)) + "%" : "최고 0%"
   };
   const has = {
     blocks: Number(g.blocks.best) > 0,
@@ -844,7 +954,8 @@ function renderLobby() {
     slide: !!best,
     arrows: (Number(g.arrows.level) || 1) > 1,
     neon: true,
-    emoji: (Number(g.emoji.best) || 1) > 1
+    emoji: (Number(g.emoji.best) || 1) > 1,
+    ballrun: Number(g.ballrun.best) > 0
   };
   GAME_IDS.forEach((id) => {
     const el = document.querySelector('.gcard[data-game="' + id + '"] .gr');
@@ -3193,6 +3304,877 @@ if ("serviceWorker" in navigator) {
         cell: Math.round(c.width), font: getComputedStyle(boardEl).fontSize,
         scrollH: document.documentElement.scrollHeight, innerH: window.innerHeight
       };
+    }
+  };
+})();
+
+/* =====================================================================
+   7. Ball & Run — 5레인 3D 원근 공 러너 (《롤링 스카이》 스타일)
+   · 사각 투영(피치 10°)으로 지평선에서 다가오는 5레인 트랙
+   · 좌우 드래그/키보드로 공 이동 · 빈 칸 낙하 · 점프대 · 장애물 · 보석
+   ===================================================================== */
+(function () {
+  const canvas = document.getElementById("brCanvas");
+  if (!canvas) return;
+  const wrap = canvas.parentElement;
+  const ctx = canvas.getContext("2d");
+  const $id = function (id) { return document.getElementById(id); };
+  const overEl = $id("brOver"), overTitle = $id("brOverTitle"), overSub = $id("brOverSub");
+  const overPctEl = $id("brOverPct"), overBestEl = $id("brOverBest");
+  const overGemsEl = $id("brOverGems"), overStageEl = $id("brOverStage");
+  const nextBtn = $id("brNext"), againBtn = $id("brAgain"), lobbyBtn = $id("brToLobby");
+  const pBar = $id("brPBar"), pNum = $id("brPNum"), stageEl = $id("brStage"), gemsEl = $id("brGems");
+  const soundBtn = $id("brSound"), hintEl = $id("brHint"), flashEl = $id("brFlash");
+  const restartBtn = $id("brRestart");
+
+  /* ---------- 스테이지 정의 ---------- */
+  const STAGES = [
+    {
+      key: "sky", name: "스카이", rows: 176, speed: 7.0, gap: 0.30, obs: 0.34, gapLen: 3,
+      sky: ["#0b2a52", "#3273b4", "#8fd0f5", "#e2f3ff"],
+      pit: ["#12335c", "#050c1a"], glow: "rgba(196,238,255,.5)",
+      tileA: "#f7fdff", tileB: "#d9edf9", edge: "#a6d8f2",
+      front: "#6ba4c8", side: "#578bab",
+      pad: "#ffe27a", padEdge: "#ffae26", haz: "#4b5a78", gem: "#5fe0ff",
+      ballHi: "#fff7e6", ballMid: "#ff8f4d", ballLo: "#a92d15"
+    },
+    {
+      key: "neon", name: "네온", rows: 200, speed: 7.6, gap: 0.34, obs: 0.40, gapLen: 3,
+      sky: ["#070214", "#1c0738", "#41125f", "#7a2187"],
+      pit: ["#150829", "#04010c"], glow: "rgba(255,96,240,.42)",
+      tileA: "#3b2368", tileB: "#241349", edge: "#ff5cf0",
+      front: "#170b31", side: "#26114c",
+      pad: "#6cf7ff", padEdge: "#00b4ff", haz: "#ff4dcf", gem: "#ffe066",
+      ballHi: "#ffffff", ballMid: "#7fe6ff", ballLo: "#0f5488"
+    },
+    {
+      key: "lava", name: "용암", rows: 224, speed: 8.1, gap: 0.38, obs: 0.44, gapLen: 4,
+      sky: ["#14040a", "#51100c", "#a53b10", "#ffbe6d"],
+      pit: ["#2c0806", "#0a0202"], glow: "rgba(255,140,54,.55)",
+      tileA: "#46251d", tileB: "#2c1613", edge: "#ff7a2e",
+      front: "#180907", side: "#261111",
+      pad: "#ffd166", padEdge: "#ff9f1c", haz: "#ff5a2e", gem: "#66ffcc",
+      ballHi: "#ffffff", ballMid: "#dde7f7", ballLo: "#76849e"
+    }
+  ];
+
+  /* ---------- 월드 상수 ---------- */
+  const LANES = 5;
+  const ROW_LEN = 1;
+  const BALL_Z = 7.6;          // 카메라 앞 공까지 거리
+  const CAM_H = 4.4;           // 카메라 높이(레인 단위)
+  const PITCH = 10 * Math.PI / 180;
+  const COSP = Math.cos(PITCH), SINP = Math.sin(PITCH);
+  const V_FOV = 66 * Math.PI / 180;
+  const BALL_R = 0.48;
+  const TILE_H = 0.58;
+  const GRAV = 21;
+  const JUMP_V = 8.4;
+  const NEAR_Z = 3.2;
+  const VIEW_ROWS = 104;
+  const CAM_FOLLOW = 0.55;
+
+  /* ---------- 화면 좌표 ---------- */
+  let W = 0, H = 0, f = 650, cx = 195, cy = 422, horizonY = 300, dprS = 1;
+  let skyline = [];
+  let camX = 0;
+
+  function layout() {
+    const rect = wrap.getBoundingClientRect();
+    W = Math.max(1, Math.round(rect.width || 0));
+    H = Math.max(1, Math.round(rect.height || 0));
+    if (W < 2 || H < 2) { W = 0; H = 0; return; }
+    dprS = Math.min(2, window.devicePixelRatio || 1);
+    canvas.width = Math.round(W * dprS);
+    canvas.height = Math.round(H * dprS);
+    canvas.style.width = W + "px";
+    canvas.style.height = H + "px";
+    ctx.setTransform(dprS, 0, 0, dprS, 0, 0);
+    f = (H / 2) / Math.tan(V_FOV / 2);
+    cx = W / 2;
+    cy = H / 2;
+    horizonY = cy - f * Math.tan(PITCH);
+    buildSkyline();
+  }
+
+  function buildSkyline() {
+    skyline = [];
+    if (!W) return;
+    let x = -30;
+    while (x < W + 40) {
+      const w = 16 + Math.random() * 30;
+      skyline.push({ x: x, w: w, h: 22 + Math.random() * 92, lit: Math.random() });
+      x += w + 3 + Math.random() * 9;
+    }
+  }
+
+  function rowGeom(y, z) {
+    const ry = y - CAM_H;
+    const yc = ry * COSP + z * SINP;
+    const zc = -ry * SINP + z * COSP;
+    const s = f / zc;
+    return { sy: cy - yc * s, s: s };
+  }
+  function P(x, y, z) {
+    const ry = y - CAM_H;
+    const yc = ry * COSP + z * SINP;
+    const zc = -ry * SINP + z * COSP;
+    const s = f / zc;
+    return { x: cx + (x - camX) * s, y: cy - yc * s, s: s };
+  }
+  function rgba(hex, a) {
+    const v = parseInt(String(hex).replace("#", ""), 16);
+    return "rgba(" + ((v >> 16) & 255) + "," + ((v >> 8) & 255) + "," + (v & 255) + "," + a + ")";
+  }
+  function poly(pts, color) {
+    ctx.beginPath();
+    ctx.moveTo(pts[0].x, pts[0].y);
+    for (let i = 1; i < pts.length; i++) ctx.lineTo(pts[i].x, pts[i].y);
+    ctx.closePath();
+    ctx.fillStyle = color;
+    ctx.fill();
+  }
+
+  /* ---------- 트랙 생성 ---------- */
+  let rows = [];
+  let stageIdx = 0;
+  let totalDist = 1;
+
+  function newRow() {
+    return { cells: [1, 1, 1, 1, 1], pad: -1, gem: -1, obs: [] };
+  }
+
+  function buildStage(si) {
+    stageIdx = Math.max(0, Math.min(STAGES.length - 1, si));
+    const S = STAGES[stageIdx];
+    const total = S.rows;
+    rows = [];
+    for (let i = 0; i < total; i++) rows.push(newRow());
+    totalDist = Math.max(1, (total - 1) * ROW_LEN);
+
+    const start = 13, end = total - 8;
+    let r = start;
+    while (r < end) {
+      const roll = Math.random();
+      if (roll < S.gap) {
+        const len = 1 + Math.floor(Math.random() * S.gapLen);
+        const laneA = Math.floor(Math.random() * LANES);
+        const lanes = [laneA];
+        if (Math.random() < 0.16 + 0.1 * si) {
+          const laneB = laneA + (Math.random() < 0.5 ? 1 : -1);
+          if (laneB >= 0 && laneB < LANES) lanes.push(laneB);
+        }
+        for (let k = 0; k < len; k++) {
+          const rr = r + k;
+          if (rr >= end) break;
+          for (let q = 0; q < lanes.length; q++) rows[rr].cells[lanes[q]] = 0;
+        }
+        const prev = rows[r - 1];
+        if (len >= 2 && r - 1 >= start && prev.cells[lanes[0]] === 1 &&
+            !prev.obs.some(function (o) { return o.lane === lanes[0]; }) &&
+            Math.random() < 0.75) {
+          prev.pad = lanes[0];
+        }
+        r += len + 3;
+        continue;
+      }
+      if (roll < S.gap + S.obs) {
+        const kinds = si === 0 ? ["spike", "spike", "pillar"]
+          : si === 1 ? ["spike", "pillar", "pillar", "mover"]
+            : ["spike", "pillar", "pillar", "mover", "mover"];
+        const kind = kinds[Math.floor(Math.random() * kinds.length)];
+        const lane = Math.floor(Math.random() * LANES);
+        const row = rows[r];
+        if (row.cells[lane] === 1 && row.pad !== lane && !row.obs.length) {
+          const h = kind === "spike" ? 0.66 : kind === "pillar" ? 2.3 : 1.4;
+          row.obs.push({ type: kind, lane: lane, h: h, ph: Math.random() * Math.PI * 2 });
+        }
+        r += 2 + Math.floor(Math.random() * 2);
+        continue;
+      }
+      r += 2 + Math.floor(Math.random() * 3);
+    }
+
+    for (let g = start + 5; g < end - 2; g += 7 + Math.floor(Math.random() * 9)) {
+      const lane = Math.floor(Math.random() * LANES);
+      if (rows[g].cells[lane] === 1 && rows[g].pad !== lane) rows[g].gem = lane;
+    }
+
+    /* 어느 줄에서도 장애물을 걷어 최소 2레인은 그냥 지나갈 수 있게 */
+    for (let i = 0; i < rows.length; i++) {
+      const row = rows[i];
+      let free = 0;
+      for (let l = 0; l < LANES; l++) {
+        let blocked = false;
+        for (let q = 0; q < row.obs.length; q++) {
+          if (row.obs[q].lane === l) blocked = true;
+        }
+        if (row.cells[l] === 1 && !blocked) free++;
+      }
+      if (free < 2) row.obs = [];
+    }
+  }
+
+  function obsX(o) {
+    const base = o.lane - 2;
+    if (o.type !== "mover") return base;
+    return base + Math.sin(runT * 1.7 + o.ph) * 0.3;
+  }
+
+  /* ---------- 진행 상태 ---------- */
+  const data = gameData("ballrun");
+  let bestPct = Math.max(0, Math.min(100, Math.round(Number(data.best) || 0)));
+
+  let state = "idle";     // play | fall | crash | clear | over
+  let d = 0, ballX = 0, targetX = 0, laneIdx = 2;
+  let ballY = 0, vy = 0, jumping = false;
+  let roll = 0, squash = 0, runT = 0, endT = 0, shakeT = 0, hintT = 0;
+  let gemsGot = 0;
+  let particles = [];
+  let running = false, raf = 0, lastT = 0;
+  let hudPct = -1, hudGems = -1;
+  let dprGuard = 0;
+
+  function laneX(l) { return l - 2; }
+  function nearestLane(x) {
+    let l = Math.round(x + 2);
+    if (l < 0) l = 0;
+    if (l > LANES - 1) l = LANES - 1;
+    return l;
+  }
+
+  function updateHud(force) {
+    const pct = Math.max(0, Math.min(100, Math.round((d / totalDist) * 100)));
+    if (force || pct !== hudPct) {
+      hudPct = pct;
+      if (pBar) pBar.style.width = pct + "%";
+      if (pNum) pNum.textContent = pct + "%";
+    }
+    if (force || gemsGot !== hudGems) {
+      hudGems = gemsGot;
+      if (gemsEl) gemsEl.textContent = String(gemsGot);
+    }
+  }
+
+  /* ---------- 시작 / 종료 ---------- */
+  function startRun(si) {
+    buildStage(typeof si === "number" ? si : stageIdx);
+    const S = STAGES[stageIdx];
+    state = "play";
+    d = 0; ballX = 0; targetX = 0; laneIdx = 2;
+    ballY = 0; vy = 0; jumping = false;
+    roll = 0; squash = 0; runT = 0; endT = 0; shakeT = 0;
+    gemsGot = 0;
+    particles = [];
+    camX = 0;
+    overEl.hidden = true;
+    nextBtn.hidden = true;
+    if (stageEl) stageEl.innerHTML = "STAGE " + (stageIdx + 1) + "<em>" + S.name + "</em>";
+    if (soundBtn) soundBtn.textContent = Snd.muted ? "🔇" : "🔊";
+    layout();
+    updateHud(true);
+    if (hintEl) { hintEl.classList.remove("off"); hintT = 4; }
+    hudPct = -1;
+    running = true;
+    lastT = 0;
+    if (!raf) raf = requestAnimationFrame(frame);
+    draw();
+  }
+
+  function showOver(kind) {
+    running = false;
+    state = "over";
+    raf = 0;
+    const S = STAGES[stageIdx];
+    const pct = kind === "clear" ? 100 : Math.min(99, Math.round((d / totalDist) * 100));
+    if (pct > bestPct) { bestPct = pct; }
+    data.best = bestPct;
+    if (gemsGot > (Number(data.gems) || 0)) data.gems = gemsGot;
+    if (kind === "clear") {
+      data.clears = (Number(data.clears) || 0) + 1;
+      data.stage = Math.max(Number(data.stage) || 1, Math.min(STAGES.length, stageIdx + 2));
+    }
+    data.plays = (Number(data.plays) || 0) + 1;
+    data.last = pct;
+    saveStore();
+    renderLobby();
+
+    overTitle.textContent = kind === "clear" ? "스테이지 클리어! 🎉" : "게임 오버";
+    overSub.textContent = kind === "clear" ? S.name + " 스테이지 100% 완주!"
+      : kind === "fall" ? "빈 칸으로 떨어졌어요." : "장애물에 부딪혔어요.";
+    overPctEl.textContent = String(pct);
+    overBestEl.textContent = bestPct + "%";
+    overGemsEl.textContent = String(gemsGot);
+    overStageEl.textContent = (stageIdx + 1) + " / " + STAGES.length;
+    const canNext = kind === "clear" && stageIdx < STAGES.length - 1;
+    nextBtn.hidden = !canNext;
+    if (canNext) nextBtn.textContent = "다음 스테이지 · " + STAGES[stageIdx + 1].name;
+    againBtn.classList.toggle("ghost", canNext);
+    if (pBar) pBar.style.width = pct + "%";
+    if (pNum) pNum.textContent = pct + "%";
+    overEl.hidden = false;
+  }
+
+  /* ---------- 판정 ---------- */
+  function cellSolid(row, lane) {
+    const r = rows[row];
+    if (!r) return true;
+    return r.cells[lane] === 1;
+  }
+  function supportedAt(x) {
+    const lane = nearestLane(x);
+    const r0 = Math.floor((d - 0.3) / ROW_LEN);
+    const r1 = Math.floor((d + 0.3) / ROW_LEN);
+    for (let r = r0; r <= r1; r++) if (cellSolid(r, lane)) return true;
+    return false;
+  }
+
+  function doJump() {
+    jumping = true;
+    vy = JUMP_V;
+    ballY = 0.02;
+    squash = 0;
+    Snd.tone({ f: 430, f2: 940, dur: 0.18, type: "sine", vol: 0.05 });
+  }
+
+  function startFall() {
+    if (state !== "play") return;
+    state = "fall";
+    vy = -1.4;
+    endT = 1.0;
+    Snd.tone({ f: 640, f2: 110, dur: 0.55, type: "sine", vol: 0.055 });
+  }
+
+  function doCrash() {
+    if (state !== "play") return;
+    state = "crash";
+    endT = 0.9;
+    shakeT = 0.5;
+    Snd.hit();
+    Snd.tone({ f: 150, f2: 58, dur: 0.4, type: "sawtooth", vol: 0.06 });
+    if (flashEl) { flashEl.classList.remove("on"); void flashEl.offsetWidth; flashEl.classList.add("on"); }
+    const S = STAGES[stageIdx];
+    const p = P(ballX, ballY + BALL_R, BALL_Z);
+    for (let i = 0; i < 18; i++) {
+      const a = Math.random() * Math.PI * 2, sp = 80 + Math.random() * 340;
+      particles.push({
+        x: p.x, y: p.y, vx: Math.cos(a) * sp, vy: Math.sin(a) * sp - 130, g: 920,
+        life: 0.45 + Math.random() * 0.55, rot: 0, vr: (Math.random() - 0.5) * 16,
+        size: 2 + Math.random() * 5, color: Math.random() < 0.45 ? "#ffffff" : S.ballMid
+      });
+    }
+  }
+
+  function spawnGemBurst() {
+    const S = STAGES[stageIdx];
+    const p = P(ballX, ballY + BALL_R * 1.6, BALL_Z);
+    for (let i = 0; i < 9; i++) {
+      const a = Math.random() * Math.PI * 2, sp = 40 + Math.random() * 150;
+      particles.push({
+        x: p.x, y: p.y, vx: Math.cos(a) * sp, vy: Math.sin(a) * sp - 60, g: 260,
+        life: 0.35 + Math.random() * 0.35, rot: 0, vr: (Math.random() - 0.5) * 10,
+        size: 1.6 + Math.random() * 3, color: S.gem
+      });
+    }
+  }
+
+  function moveLane(dir) {
+    const next = Math.max(0, Math.min(LANES - 1, laneIdx + dir));
+    if (next === laneIdx) return;
+    laneIdx = next;
+    targetX = laneX(laneIdx);
+    Snd.tone({ f: 300 + dir * 40, dur: 0.04, type: "sine", vol: 0.022 });
+    if (hintT > 0.6) hintT = 0.6;
+  }
+
+  /* ---------- 업데이트 ---------- */
+  function update(dt) {
+    runT += dt;
+    if (shakeT > 0) shakeT = Math.max(0, shakeT - dt);
+    if (hintT > 0) { hintT -= dt; if (hintT <= 0 && hintEl) hintEl.classList.add("off"); }
+    for (let i = particles.length - 1; i >= 0; i--) {
+      const p = particles[i];
+      p.life -= dt;
+      if (p.life <= 0) { particles.splice(i, 1); continue; }
+      p.x += p.vx * dt; p.y += p.vy * dt;
+      p.vy += (p.g || 0) * dt;
+      p.rot += (p.vr || 0) * dt;
+    }
+    ballX += (targetX - ballX) * Math.min(1, dt * 18);
+    camX = ballX * CAM_FOLLOW;
+
+    if (state === "play") {
+      const S = STAGES[stageIdx];
+      d += S.speed * dt;
+      roll += (S.speed * dt) / BALL_R;
+      if (squash > 0) squash = Math.max(0, squash - dt * 4.5);
+
+      if (jumping) {
+        vy -= GRAV * dt;
+        ballY += vy * dt;
+        if (ballY <= 0) {
+          ballY = 0; vy = 0; jumping = false; squash = 1;
+          Snd.tone({ f: 190, f2: 118, dur: 0.08, type: "sine", vol: 0.038 });
+          if (!supportedAt(ballX)) startFall();
+        }
+      } else if (!supportedAt(ballX)) {
+        startFall();
+      }
+
+      if (state === "play") {
+        const rn = Math.floor(d / ROW_LEN);
+        const rowNow = rows[rn];
+        if (rowNow && !jumping && ballY <= 0.001 && rowNow.pad === nearestLane(ballX)) doJump();
+
+        for (let k = -1; k <= 1; k++) {
+          const rr = rn + k;
+          const row = rows[rr];
+          if (!row || row.gem < 0) continue;
+          if (Math.abs((rr + 0.5) * ROW_LEN - d) > 0.75) continue;
+          if (Math.abs(laneX(row.gem) - ballX) > 0.6) continue;
+          if (ballY > 1.9) continue;
+          row.gem = -1;
+          gemsGot++;
+          Snd.tone({ f: 1240, f2: 1860, dur: 0.1, type: "sine", vol: 0.05 });
+          spawnGemBurst();
+          updateHud(true);
+        }
+
+        for (let k = -1; k <= 1; k++) {
+          const rr = rn + k;
+          const row = rows[rr];
+          if (!row || !row.obs.length) continue;
+          if (Math.abs((rr + 0.5) * ROW_LEN - d) > 0.56) continue;
+          for (let q = 0; q < row.obs.length; q++) {
+            const o = row.obs[q];
+            if (Math.abs(obsX(o) - ballX) > 0.62) continue;
+            if (ballY >= o.h - 0.08) continue;
+            doCrash();
+            break;
+          }
+          if (state !== "play") break;
+        }
+      }
+
+      if (state === "play" && d >= totalDist) {
+        state = "clear";
+        endT = 0.55;
+        Snd.win();
+        for (let i = 0; i < 46; i++) {
+          particles.push({
+            x: Math.random() * W, y: -10 - Math.random() * 120,
+            vx: (Math.random() - 0.5) * 90, vy: 120 + Math.random() * 180, g: 130,
+            life: 1.1 + Math.random() * 0.9, rot: Math.random() * 6, vr: (Math.random() - 0.5) * 12,
+            size: 3 + Math.random() * 4,
+            color: ["#7de3ff", "#ffe066", "#ff8ad0", "#9dff9a", "#ffffff"][Math.floor(Math.random() * 5)]
+          });
+        }
+      }
+      updateHud(false);
+    } else if (state === "fall") {
+      vy -= GRAV * 0.85 * dt;
+      ballY += vy * dt;
+      endT -= dt;
+      if (endT <= 0) showOver("fall");
+    } else if (state === "crash") {
+      endT -= dt;
+      if (endT <= 0) showOver("crash");
+    } else if (state === "clear") {
+      d = Math.min(totalDist, d + 2.4 * dt);
+      endT -= dt;
+      if (endT <= 0) showOver("clear");
+    }
+  }
+
+  /* ---------- 그리기 ---------- */
+  function drawSky(S, t) {
+    const g = ctx.createLinearGradient(0, -20, 0, horizonY + 30);
+    g.addColorStop(0, S.sky[0]);
+    g.addColorStop(0.48, S.sky[1]);
+    g.addColorStop(0.82, S.sky[2]);
+    g.addColorStop(1, S.sky[3]);
+    ctx.fillStyle = g;
+    ctx.fillRect(-24, -24, W + 48, horizonY + 50);
+
+    const gg = ctx.createRadialGradient(cx, horizonY, 0, cx, horizonY, Math.max(W, H) * 0.6);
+    gg.addColorStop(0, S.glow);
+    gg.addColorStop(1, "rgba(0,0,0,0)");
+    ctx.fillStyle = gg;
+    ctx.fillRect(-24, horizonY - H * 0.46, W + 48, H * 0.46);
+
+    if (S.key === "sky") {
+      ctx.fillStyle = "rgba(255,255,255,.72)";
+      for (let i = 0; i < 5; i++) {
+        const cw = 54 + i * 13;
+        const cxp = ((i * 97 + t * (5 + i * 1.6)) % (W + 200)) - 100;
+        const cyp = horizonY - 46 - i * 17;
+        ctx.beginPath();
+        ctx.ellipse(cxp, cyp, cw * 0.5, cw * 0.17, 0, 0, Math.PI * 2);
+        ctx.ellipse(cxp + cw * 0.22, cyp - cw * 0.08, cw * 0.3, cw * 0.13, 0, 0, Math.PI * 2);
+        ctx.fill();
+      }
+    } else if (S.key === "neon") {
+      for (let i = 0; i < skyline.length; i++) {
+        const b = skyline[i];
+        const bh = b.h;
+        ctx.fillStyle = "rgba(20,8,44,.92)";
+        ctx.fillRect(b.x, horizonY - bh, b.w, bh);
+        ctx.fillStyle = b.lit > 0.5 ? "rgba(255,92,240,.5)" : "rgba(108,247,255,.42)";
+        for (let wy = horizonY - bh + 8; wy < horizonY - 6; wy += 13) {
+          for (let wx = b.x + 5; wx < b.x + b.w - 5; wx += 11) {
+            if (((wx + wy) | 0) % 7 < 3) ctx.fillRect(wx, wy, 3, 4);
+          }
+        }
+      }
+    } else {
+      ctx.fillStyle = "rgba(16,4,6,.9)";
+      ctx.beginPath();
+      ctx.moveTo(cx - W * 0.62, horizonY + 2);
+      ctx.lineTo(cx - W * 0.2, horizonY - H * 0.16);
+      ctx.lineTo(cx - W * 0.06, horizonY - H * 0.05);
+      ctx.lineTo(cx + W * 0.16, horizonY - H * 0.2);
+      ctx.lineTo(cx + W * 0.66, horizonY + 2);
+      ctx.closePath();
+      ctx.fill();
+      ctx.fillStyle = "rgba(255,150,60,.85)";
+      ctx.beginPath();
+      ctx.moveTo(cx + W * 0.16, horizonY - H * 0.2);
+      ctx.lineTo(cx + W * 0.10, horizonY);
+      ctx.lineTo(cx + W * 0.22, horizonY);
+      ctx.closePath();
+      ctx.fill();
+      for (let i = 0; i < 14; i++) {
+        const ex = ((i * 53 + t * (9 + i * 2)) % (W + 80)) - 40;
+        const ey = horizonY - ((t * (18 + (i % 5) * 7) + i * 47) % (H * 0.55 + 50));
+        ctx.fillStyle = "rgba(255," + (120 + (i % 4) * 25) + ",60," + (0.25 + (i % 3) * 0.22) + ")";
+        ctx.fillRect(ex, ey, 2.4, 2.4);
+      }
+    }
+
+    const vg = ctx.createLinearGradient(0, horizonY, 0, H + 20);
+    vg.addColorStop(0, S.pit[0]);
+    vg.addColorStop(1, S.pit[1]);
+    ctx.fillStyle = vg;
+    ctx.fillRect(-24, horizonY, W + 48, H - horizonY + 40);
+  }
+
+  function drawRow(r, row, zn, zf) {
+    const S = STAGES[stageIdx];
+    const gN = rowGeom(0, zn), gF = rowGeom(0, zf), gB = rowGeom(-TILE_H, zn);
+    const yN = gN.sy, yF = gF.sy, yB = gB.sy;
+    for (let l = 0; l < LANES; l++) {
+      if (!row.cells[l]) continue;
+      const x0 = l - 2.5, x1 = l - 1.5;
+      const a0 = cx + (x0 - camX) * gN.s, a1 = cx + (x1 - camX) * gN.s;
+      if (a1 < -50 || a0 > W + 50) continue;
+      const b0 = cx + (x0 - camX) * gF.s, b1 = cx + (x1 - camX) * gF.s;
+      const c0 = cx + (x0 - camX) * gB.s, c1 = cx + (x1 - camX) * gB.s;
+
+      ctx.beginPath();
+      ctx.moveTo(a0, yN); ctx.lineTo(a1, yN); ctx.lineTo(c1, yB); ctx.lineTo(c0, yB);
+      ctx.closePath();
+      ctx.fillStyle = (r & 1) ? S.front : S.side;
+      ctx.fill();
+
+      ctx.beginPath();
+      ctx.moveTo(a0 - 0.4, yN); ctx.lineTo(a1 + 0.4, yN); ctx.lineTo(b1 + 0.4, yF); ctx.lineTo(b0 - 0.4, yF);
+      ctx.closePath();
+      ctx.fillStyle = ((r + l) & 1) ? S.tileA : S.tileB;
+      ctx.fill();
+
+      if (row.pad === l) {
+        const q = 0.14;
+        const pz0 = zn + 0.1, pz1 = zf - 0.1;
+        const gg0 = rowGeom(0.02, pz0), gg1 = rowGeom(0.02, pz1);
+        const q0 = cx + (x0 + q - camX) * gg0.s, q1 = cx + (x1 - q - camX) * gg0.s;
+        const q2 = cx + (x1 - q - camX) * gg1.s, q3 = cx + (x0 + q - camX) * gg1.s;
+        ctx.beginPath();
+        ctx.moveTo(q0, gg0.sy); ctx.lineTo(q1, gg0.sy); ctx.lineTo(q2, gg1.sy); ctx.lineTo(q3, gg1.sy);
+        ctx.closePath();
+        ctx.fillStyle = S.pad;
+        ctx.fill();
+        ctx.strokeStyle = S.padEdge;
+        ctx.lineWidth = Math.max(1, gg0.s * 0.05);
+        ctx.stroke();
+      }
+    }
+
+    for (let q = 0; q < row.obs.length; q++) drawObstacle(row.obs[q], zn, zf);
+    if (row.gem >= 0) drawGem(laneX(row.gem), 0.95, zn + 0.5, runT);
+  }
+
+  function drawObstacle(o, zn, zf) {
+    const S = STAGES[stageIdx];
+    const ox = obsX(o);
+    const z0 = zn + 0.18, z1 = zf - 0.18;
+    if (o.type === "spike") {
+      const pl = P(ox - 0.32, 0, z0), pr = P(ox + 0.32, 0, z0);
+      const pt = P(ox, o.h, z0), pb = P(ox, 0, z1);
+      poly([pl, pt, pb], "rgba(0,0,0,.34)");
+      poly([pr, pt, pb], "rgba(0,0,0,.16)");
+      poly([pl, pr, pt], S.haz);
+      return;
+    }
+    const hw = o.type === "pillar" ? 0.34 : 0.36;
+    const h = o.h;
+    const a = P(ox - hw, 0, z0), b = P(ox + hw, 0, z0);
+    const c = P(ox + hw, h, z0), dd = P(ox - hw, h, z0);
+    const e = P(ox - hw, 0, z1), ff = P(ox + hw, 0, z1);
+    const g = P(ox + hw, h, z1), hh = P(ox - hw, h, z1);
+    poly([dd, c, g, hh], o.type === "mover" ? S.haz : "#eef4ff");
+    ctx.save();
+    ctx.strokeStyle = o.type === "mover" ? "#ffffff" : S.edge;
+    ctx.lineWidth = Math.max(1, Math.min(2.2, 0.03 * (c.x - dd.x + 1)));
+    ctx.beginPath();
+    ctx.moveTo(dd.x, dd.y); ctx.lineTo(c.x, c.y); ctx.lineTo(g.x, g.y); ctx.lineTo(hh.x, hh.y);
+    ctx.closePath();
+    ctx.stroke();
+    ctx.restore();
+    poly([a, b, c, dd], "#1b2436");
+    poly([a, e, hh, dd], "#0e1626");
+    poly([b, ff, g, c], "#2a3b55");
+  }
+
+  function drawGem(gx, gy, gz, t) {
+    const S = STAGES[stageIdx];
+    const p = P(gx, gy, gz);
+    const r = Math.max(2.5, 0.24 * p.s);
+    const spin = Math.abs(Math.cos(t * 2.4 + gz * 0.6));
+    ctx.save();
+    ctx.globalAlpha = 0.9;
+    ctx.fillStyle = S.gem;
+    ctx.beginPath();
+    ctx.moveTo(p.x, p.y - r);
+    ctx.lineTo(p.x + r * (0.18 + spin * 0.82), p.y);
+    ctx.lineTo(p.x, p.y + r);
+    ctx.lineTo(p.x - r * (0.18 + spin * 0.82), p.y);
+    ctx.closePath();
+    ctx.fill();
+    ctx.restore();
+  }
+
+  function drawBall() {
+    const S = STAGES[stageIdx];
+    const zc = BALL_Z;
+    const p = P(ballX, ballY + BALL_R, zc);
+    const r = Math.max(3, BALL_R * p.s);
+
+    if (ballY > 0.02) {
+      const gp = P(ballX, 0, zc);
+      const rr = r * (1 - Math.min(0.42, ballY * 0.16));
+      ctx.save();
+      ctx.globalAlpha = Math.max(0.1, 0.4 - ballY * 0.11);
+      ctx.fillStyle = "#000";
+      ctx.beginPath();
+      ctx.ellipse(gp.x, gp.y, rr * 1.12, rr * 0.4, 0, 0, Math.PI * 2);
+      ctx.fill();
+      ctx.restore();
+    }
+
+    const sq = 1 + squash * 0.2;
+    ctx.save();
+    ctx.translate(p.x, p.y + squash * r * 0.12);
+    ctx.scale(sq, 2 - sq);
+
+    const g = ctx.createRadialGradient(-r * 0.34, -r * 0.4, r * 0.08, 0, 0, r * 1.08);
+    g.addColorStop(0, S.ballHi);
+    g.addColorStop(0.48, S.ballMid);
+    g.addColorStop(1, S.ballLo);
+    ctx.beginPath();
+    ctx.arc(0, 0, r, 0, Math.PI * 2);
+    ctx.fillStyle = g;
+    ctx.fill();
+
+    ctx.save();
+    ctx.beginPath();
+    ctx.arc(0, 0, r, 0, Math.PI * 2);
+    ctx.clip();
+    ctx.strokeStyle = "rgba(255,255,255,.5)";
+    ctx.lineWidth = Math.max(1, r * 0.07);
+    const k1 = Math.abs(Math.cos(roll));
+    ctx.beginPath();
+    ctx.ellipse(0, 0, r * 0.94, Math.max(r * 0.05, r * k1 * 0.94), 0, 0, Math.PI * 2);
+    ctx.stroke();
+    const k2 = Math.abs(Math.cos(roll + 1.5));
+    ctx.globalAlpha = 0.5;
+    ctx.beginPath();
+    ctx.ellipse(0, 0, Math.max(r * 0.05, r * k2 * 0.94), r * 0.94, 0, 0, Math.PI * 2);
+    ctx.stroke();
+    ctx.globalAlpha = 1;
+    ctx.restore();
+
+    ctx.beginPath();
+    ctx.arc(-r * 0.3, -r * 0.34, r * 0.26, 0, Math.PI * 2);
+    ctx.fillStyle = "rgba(255,255,255,.5)";
+    ctx.fill();
+    ctx.restore();
+  }
+
+  function drawParticles() {
+    for (let i = 0; i < particles.length; i++) {
+      const p = particles[i];
+      const a = Math.max(0, Math.min(1, p.life * 1.8));
+      ctx.save();
+      ctx.globalAlpha = a;
+      ctx.translate(p.x, p.y);
+      ctx.rotate(p.rot);
+      ctx.fillStyle = p.color;
+      ctx.fillRect(-p.size * 0.5, -p.size * 0.5, p.size, p.size);
+      ctx.restore();
+    }
+  }
+
+  function draw() {
+    if (!W || !H) return;
+    const S = STAGES[stageIdx];
+    ctx.setTransform(dprS, 0, 0, dprS, 0, 0);
+    ctx.save();
+    if (shakeT > 0) {
+      const k = shakeT / 0.5;
+      ctx.translate((Math.random() - 0.5) * 16 * k, (Math.random() - 0.5) * 13 * k);
+    }
+    drawSky(S, runT);
+
+    const rNear = Math.floor(d - (BALL_Z - NEAR_Z));
+    const rFar = rNear + VIEW_ROWS;
+    for (let r = rFar; r >= rNear; r--) {
+      const row = rows[r];
+      if (!row) continue;
+      let zn = r * ROW_LEN - d + BALL_Z;
+      const zf = zn + ROW_LEN;
+      if (zf < NEAR_Z) continue;
+      if (zn < NEAR_Z) zn = NEAR_Z;
+      drawRow(r, row, zn, zf);
+    }
+
+    const fogH = H * 0.18;
+    const fog = ctx.createLinearGradient(0, horizonY, 0, horizonY + fogH);
+    fog.addColorStop(0, rgba(S.pit[0], 1));
+    fog.addColorStop(0.3, rgba(S.pit[0], 0.86));
+    fog.addColorStop(0.62, rgba(S.pit[0], 0.45));
+    fog.addColorStop(1, rgba(S.pit[0], 0));
+    ctx.fillStyle = fog;
+    ctx.fillRect(-24, horizonY - 1, W + 48, fogH + 2);
+
+    drawBall();
+    drawParticles();
+    ctx.restore();
+  }
+
+  function frame(ts) {
+    raf = 0;
+    if (!running) return;
+    if (!lastT) lastT = ts;
+    let dt = (ts - lastT) / 1000;
+    lastT = ts;
+    if (!(dt > 0)) dt = 1 / 60;
+    if (dt > 0.05) dt = 0.05;
+    update(dt);
+    draw();
+    if (running) raf = requestAnimationFrame(frame);
+  }
+
+  /* ---------- 입력: 좌우 드래그 · 키보드 ---------- */
+  let drag = null;
+  canvas.addEventListener("pointerdown", function (e) {
+    Snd.unlock();
+    drag = { id: e.pointerId, x: e.clientX };
+    try { canvas.setPointerCapture(e.pointerId); } catch (err) {}
+    e.preventDefault();
+  });
+  canvas.addEventListener("pointermove", function (e) {
+    if (!drag || e.pointerId !== drag.id) return;
+    const step = Math.max(24, W * 0.07);
+    let dx = e.clientX - drag.x;
+    while (Math.abs(dx) >= step) {
+      const dir = dx > 0 ? 1 : -1;
+      moveLane(dir);
+      drag.x += dir * step;
+      dx -= dir * step;
+    }
+    e.preventDefault();
+  });
+  function endDrag(e) {
+    if (drag && e.pointerId === drag.id) drag = null;
+  }
+  canvas.addEventListener("pointerup", endDrag);
+  canvas.addEventListener("pointercancel", endDrag);
+  canvas.addEventListener("pointerleave", endDrag);
+
+  window.addEventListener("keydown", function (e) {
+    if (activeGame !== "ballrun" || overEl.hidden === false) return;
+    if (e.key === "ArrowLeft" || e.key === "a" || e.key === "A") { Snd.unlock(); moveLane(-1); e.preventDefault(); }
+    else if (e.key === "ArrowRight" || e.key === "d" || e.key === "D") { Snd.unlock(); moveLane(1); e.preventDefault(); }
+    else if (e.key === " " || e.key === "ArrowUp") { Snd.unlock(); e.preventDefault(); }
+  });
+
+  againBtn.addEventListener("click", function () { Snd.unlock(); startRun(stageIdx); });
+  nextBtn.addEventListener("click", function () { Snd.unlock(); startRun(Math.min(STAGES.length - 1, stageIdx + 1)); });
+  lobbyBtn.addEventListener("click", function () { Snd.unlock(); showLobby(); });
+  restartBtn.addEventListener("click", function () { Snd.unlock(); startRun(stageIdx); });
+  soundBtn.addEventListener("click", function () { soundBtn.textContent = Snd.toggle() ? "🔇" : "🔊"; });
+
+  let rt = 0;
+  window.addEventListener("resize", function () {
+    clearTimeout(rt);
+    rt = setTimeout(function () {
+      if (activeGame !== "ballrun") return;
+      layout();
+      draw();
+    }, 150);
+  });
+
+  onEnter.ballrun = function () {
+    startRun(Math.min(STAGES.length - 1, Math.max(0, (Number(data.stage) || 1) - 1)));
+  };
+  onLeave.ballrun = function () {
+    running = false;
+    if (raf) { cancelAnimationFrame(raf); raf = 0; }
+    if (hintEl) hintEl.classList.add("off");
+  };
+
+  buildStage(Math.min(STAGES.length - 1, Math.max(0, (Number(data.stage) || 1) - 1)));
+  if (stageEl) stageEl.innerHTML = "STAGE " + (stageIdx + 1) + "<em>" + STAGES[stageIdx].name + "</em>";
+  if (soundBtn) soundBtn.textContent = Snd.muted ? "🔇" : "🔊";
+  updateHud(true);
+
+  /* 테스트용 */
+  window.__games = window.__games || {};
+  window.__games.ballrun = {
+    get state() {
+      return {
+        state: state, d: d, pct: Math.round((d / totalDist) * 100), totalDist: totalDist,
+        stage: stageIdx + 1, lane: laneIdx, ballX: ballX, ballY: ballY, jumping: jumping,
+        gems: gemsGot, best: bestPct, rows: rows.length, overShown: !overEl.hidden,
+        running: running, raf: raf, endT: Math.round(endT * 1000) / 1000, runT: Math.round(runT * 100) / 100,
+        parts: particles.length, w: W, h: H, f: Math.round(f), horizon: Math.round(horizonY)
+      };
+    },
+    start: startRun,
+    lane: function (l) { laneIdx = Math.max(0, Math.min(LANES - 1, l)); targetX = laneX(laneIdx); },
+    move: moveLane,
+    crash: doCrash,
+    fall: startFall,
+    jump: doJump,
+    setD: function (v) { d = Math.max(0, Math.min(totalDist, v)); },
+    cellAt: function (r, l) { return rows[r] ? rows[r].cells[l] : null; },
+    rowAt: function (r) {
+      const row = rows[r];
+      if (!row) return null;
+      return {
+        cells: row.cells.slice(), pad: row.pad, gem: row.gem,
+        obs: row.obs.map(function (o) { return { type: o.type, lane: o.lane }; })
+      };
+    },
+    count: function () {
+      let pads = 0, obs = 0, gems = 0, holes = 0;
+      for (let i = 0; i < rows.length; i++) {
+        if (rows[i].pad >= 0) pads++;
+        obs += rows[i].obs.length;
+        if (rows[i].gem >= 0) gems++;
+        for (let l = 0; l < LANES; l++) if (!rows[i].cells[l]) holes++;
+      }
+      return { pads: pads, obs: obs, gems: gems, holes: holes };
     }
   };
 })();
