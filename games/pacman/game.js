@@ -11,31 +11,38 @@
 
   /* ================= 미로 ================= */
   // # 벽  . 일반 점  o 파워 쿠키  D 유령집 문  (공백) 유령집 안  _ 터널(점 없음)
+  // 오락실 원조 팩맨처럼 — 1칸 폭 통로 + 얇은 벽선, 시원하게 뻗은 직선 + 순환 루프,
+  // 좌우 워프 터널(가운데 줄), 중앙 유령집. 좌우·상하 대칭입니다.
   const MAZE = [
-    '###############',
-    '#o...........o#',
-    '#.###.###.###.#',
-    '#.............#',
-    '#.###.###.###.#',
-    '#.###.###.###.#',
-    '#.###.....###.#',
-    '#....##D##....#',
-    '_....#   #...._',
-    '#....#####....#',
-    '#.###.....###.#',
-    '#.###.###.###.#',
-    '#.###.###.###.#',
-    '#.............#',
-    '#.###.###.###.#',
-    '#o...........o#',
-    '###############',
+    '#################',
+    '#o.............o#',
+    '#.###.##.##.###.#',
+    '#.###.##.##.###.#',
+    '#.###.##.##.###.#',
+    '#...............#',
+    '#.###.##.##.###.#',
+    '#.###.##.##.###.#',
+    '#...............#',
+    '#.###.##D##.###.#',
+    '_.....#   #....._',
+    '#.###.#####.###.#',
+    '#...............#',
+    '#.###.##.##.###.#',
+    '#.###.##.##.###.#',
+    '#...............#',
+    '#.###.##.##.###.#',
+    '#.###.##.##.###.#',
+    '#.###.##.##.###.#',
+    '#o.............o#',
+    '#################',
   ];
   const COLS = MAZE[0].length;
   const ROWS = MAZE.length;
   const TILE = MAZE.map((r) => r.split(''));
-  const PAC_START = { x: 7, y: 13 };
-  const HOUSE = { x: 7, y: 8 };
-  const EXIT_Y = 6; // 유령이 집에서 빠져나오면 서는 줄
+  const TUNNEL_Y = 10;         // 좌우 워프 터널이 지나는 줄
+  const PAC_START = { x: 8, y: 12 };
+  const HOUSE = { x: 8, y: 10 };
+  const EXIT_Y = 8; // 유령이 집에서 빠져나오면 서는 줄
 
   const DIRS = {
     up: { x: 0, y: -1 },
@@ -64,6 +71,11 @@
     return t !== '#' && t !== 'D' && t !== ' ';
   }
   function ghostOpen(x, y) { return tileAt(x, y) !== '#'; }
+  // 집 밖 유령은 유령집 안으로 다시 들어갈 수 없습니다(부활해 나갈 때만 허용).
+  function ghostFree(x, y) {
+    const t = tileAt(x, y);
+    return t !== '#' && t !== 'D' && t !== ' ';
+  }
 
   const BASE_PELLETS = MAZE.map((row) =>
     row.split('').map((ch) => (ch === '.' ? 1 : ch === 'o' ? 2 : 0))
@@ -187,7 +199,10 @@
   function hideCount() { $('count').hidden = true; $('count').textContent = ''; }
 
   /* ================= 엔티티 이동 ================= */
-  function canPassFor(e) { return e === S.ghost ? ghostOpen : pacOpen; }
+  function canPassFor(e) {
+    if (e === S.ghost) return (x, y) => (e.exit > 0 ? ghostOpen(x, y) : ghostFree(x, y));
+    return pacOpen;
+  }
 
   function chooseDir(e) {
     const open = canPassFor(e);
@@ -582,7 +597,7 @@
         const nx = wrapX(cx + d.x);
         const ny = cy + d.y;
         if (ny < 0 || ny >= ROWS) continue;
-        const ok = ghost ? ghostOpen(nx, ny) : pacOpen(nx, ny);
+        const ok = ghost ? ghostFree(nx, ny) : pacOpen(nx, ny);
         if (!ok) continue;
         const ni = ny * COLS + nx;
         if (dist[ni] !== -1) continue;
@@ -629,12 +644,13 @@
     g.think -= dt;
     if (g.think > 0) return;
     g.think = 0.2;
+    const open = canPassFor(g);
     if (S.fright > 0) {
       // 겁먹으면 도망: 팩맨과 가장 먼 칸 쪽으로
       let best = null; let bestD = -1;
       for (const k in DIRS) {
         const d = DIRS[k];
-        if (!ghostOpen(g.cx + d.x, g.cy + d.y)) continue;
+        if (!open(g.cx + d.x, g.cy + d.y)) continue;
         const nx = wrapX(g.cx + d.x); const ny = g.cy + d.y;
         let dx = nx - S.pac.cx; if (Math.abs(dx) > COLS / 2) dx -= Math.sign(dx) * COLS;
         const dd = Math.hypot(dx, ny - S.pac.cy);
@@ -644,7 +660,7 @@
       return;
     }
     if (Math.random() < 0.14) {
-      const r = randomStep(g, ghostOpen);
+      const r = randomStep(g, open);
       if (r) { setInput(g, r); return; }
     }
     const step = firstStep(g.cx, g.cy, S.pac.cx, S.pac.cy, true);
@@ -692,15 +708,16 @@
   const mazeCv = document.createElement('canvas');
   let CS = 24;
   let dpr = 1;
+  const PAD = 4; // 캔버스 가장자리 여백(벽 윤곽선·글로우가 잘리지 않게)
   const view = { init: false, pacX: 0, pacY: 0, gX: 0, gY: 0 };
 
   function resize() {
     const st = $('stage');
     const w = st.clientWidth || 360;
     const h = st.clientHeight || 400;
-    CS = Math.max(8, Math.floor(Math.min((w - 2) / COLS, (h - 2) / ROWS)));
-    const cw = CS * COLS;
-    const chh = CS * ROWS;
+    CS = Math.max(8, Math.floor(Math.min((w - PAD * 2) / COLS, (h - PAD * 2) / ROWS)));
+    const cw = CS * COLS + PAD * 2;
+    const chh = CS * ROWS + PAD * 2;
     dpr = Math.min(window.devicePixelRatio || 1, 3);
     cv.style.width = cw + 'px';
     cv.style.height = chh + 'px';
@@ -725,6 +742,124 @@
     c.closePath();
   }
 
+  // 윤곽선 계산에서는 유령집(내부·문)도 하나의 덩어리로 묶어 깔끔한 상자로 그립니다.
+  function solidAt(x, y) {
+    if (x < 0 || x >= COLS || y < 0 || y >= ROWS) return false;
+    const t = TILE[y][x];
+    return t === '#' || t === ' ' || t === 'D';
+  }
+
+  // 벽 칸들의 경계를 따라 닫힌 윤곽선(폴리곤)을 만듭니다.
+  // 인접한 벽 칸은 하나의 덩어리로 이어지고, 바깥 테두리만 얇은 네온 라인으로 그려집니다.
+  function mazeOutlines() {
+    const segs = new Map();
+    const key = (x, y) => x + ',' + y;
+    const add = (x1, y1, x2, y2) => {
+      const k = key(x1, y1);
+      let arr = segs.get(k);
+      if (!arr) { arr = []; segs.set(k, arr); }
+      arr.push({ x: x2, y: y2 });
+    };
+    for (let y = 0; y < ROWS; y += 1) {
+      for (let x = 0; x < COLS; x += 1) {
+        if (!solidAt(x, y)) continue;
+        if (!solidAt(x, y - 1)) add(x, y, x + 1, y);
+        if (!solidAt(x + 1, y)) add(x + 1, y, x + 1, y + 1);
+        if (!solidAt(x, y + 1)) add(x + 1, y + 1, x, y + 1);
+        if (!solidAt(x - 1, y)) add(x, y + 1, x, y);
+      }
+    }
+    const loops = [];
+    let guardAll = 0;
+    while (segs.size && guardAll < 3000) {
+      guardAll += 1;
+      const firstKey = segs.keys().next().value;
+      const parts = firstKey.split(',');
+      const sx = Number(parts[0]);
+      const sy = Number(parts[1]);
+      const loop = [{ x: sx, y: sy }];
+      let cx = sx; let cy = sy;
+      for (let i = 0; i < 3000; i += 1) {
+        const outs = segs.get(key(cx, cy));
+        if (!outs || !outs.length) break;
+        const nxt = outs.shift();
+        if (!outs.length) segs.delete(key(cx, cy));
+        cx = nxt.x; cy = nxt.y;
+        if (cx === sx && cy === sy) break;
+        loop.push({ x: cx, y: cy });
+      }
+      if (loop.length >= 3) {
+        // 직선 구간의 중간 꼭짓점은 지워 둥근 모서리만 남깁니다
+        const corners = [];
+        for (let i = 0; i < loop.length; i += 1) {
+          const a = loop[(i - 1 + loop.length) % loop.length];
+          const b = loop[i];
+          const cc = loop[(i + 1) % loop.length];
+          const cross = (b.x - a.x) * (cc.y - b.y) - (b.y - a.y) * (cc.x - b.x);
+          if (cross !== 0) corners.push(b);
+        }
+        loops.push(corners.length >= 3 ? corners : loop);
+      }
+    }
+    return loops;
+  }
+
+  // 꼭짓점을 둥글게 깎아 이어 그립니다(오락실 팩맨 특유의 둥근 모서리).
+  function traceRounded(c, pts, radius) {
+    const n = pts.length;
+    const midX = (a, b) => (a.x + b.x) / 2;
+    const midY = (a, b) => (a.y + b.y) / 2;
+    c.moveTo(midX(pts[n - 1], pts[0]), midY(pts[n - 1], pts[0]));
+    for (let i = 0; i < n; i += 1) {
+      const prev = pts[(i - 1 + n) % n];
+      const cur = pts[i];
+      const nxt = pts[(i + 1) % n];
+      const inLen = Math.hypot(cur.x - prev.x, cur.y - prev.y);
+      const outLen = Math.hypot(nxt.x - cur.x, nxt.y - cur.y);
+      const r = Math.max(0.5, Math.min(radius, inLen / 2, outLen / 2));
+      c.arcTo(cur.x, cur.y, midX(cur, nxt), midY(cur, nxt), r);
+    }
+    c.closePath();
+  }
+
+  // 유령집을 따로 그립니다 — 안이 어두운 방, 위 가장자리에 분홍 게이트.
+  function drawHouse(c) {
+    let x0 = 0; let x1 = -1; let y0 = 0; let y1 = -1;
+    for (let y = 0; y < ROWS; y += 1) {
+      for (let x = 0; x < COLS; x += 1) {
+        const t = TILE[y][x];
+        if (t !== ' ' && t !== 'D') continue;
+        if (x1 < 0) { x0 = x; x1 = x; y0 = y; y1 = y; }
+        x0 = Math.min(x0, x); x1 = Math.max(x1, x);
+        y0 = Math.min(y0, y); y1 = Math.max(y1, y);
+      }
+    }
+    if (x1 < 0) return;
+    // 집 내부(빈 칸)·문의 바깥 테두리까지 포함한 실제 유령집 본체
+    const bx = PAD + (x0 - 1) * CS;
+    const by = PAD + y0 * CS;
+    const bw = (x1 - x0 + 3) * CS;
+    const bh = (y1 - y0 + 2) * CS;
+    const rad = Math.max(2.5, CS * 0.26);
+    c.beginPath();
+    rr(c, bx, by, bw, bh, rad);
+    c.fillStyle = 'rgba(4,7,15,.92)';
+    c.fill();
+    c.lineWidth = Math.max(1.4, CS * 0.085);
+    c.strokeStyle = 'rgba(150,172,255,.75)';
+    c.shadowColor = 'rgba(120,150,255,.65)';
+    c.shadowBlur = CS * 0.35;
+    c.stroke();
+    c.shadowBlur = 0;
+    // 게이트(유령이 나오는 문) — 위 가장자리에 붙어 있는 분홍 비임
+    c.fillStyle = '#ff9db0';
+    c.shadowColor = 'rgba(255,120,160,.9)';
+    c.shadowBlur = CS * 0.55;
+    rr(c, bx + bw / 2 - CS * 0.36, by - CS * 0.1, CS * 0.72, Math.max(2.2, CS * 0.18), Math.max(1, CS * 0.09));
+    c.fill();
+    c.shadowBlur = 0;
+  }
+
   function buildMaze(cw, chh) {
     mazeCv.width = cv.width;
     mazeCv.height = cv.height;
@@ -734,52 +869,75 @@
     c.setTransform(dpr, 0, 0, dpr, 0, 0);
     c.clearRect(0, 0, cw, chh);
     const bg = c.createLinearGradient(0, 0, cw, chh);
-    bg.addColorStop(0, '#070c1c');
-    bg.addColorStop(1, '#0a1024');
+    bg.addColorStop(0, '#050a18');
+    bg.addColorStop(0.55, '#080f27');
+    bg.addColorStop(1, '#050a1a');
     c.fillStyle = bg;
     c.fillRect(0, 0, cw, chh);
 
-    // 벽
-    for (let y = 0; y < ROWS; y += 1) {
-      for (let x = 0; x < COLS; x += 1) {
-        if (TILE[y][x] !== '#') continue;
-        const px = x * CS;
-        const py = y * CS;
-        const inset = Math.max(0.6, CS * 0.045);
-        const rad = Math.max(2, CS * 0.24);
-        rr(c, px + inset, py + inset, CS - inset * 2, CS - inset * 2, rad);
-        const g = c.createLinearGradient(px, py, px, py + CS);
-        g.addColorStop(0, '#1b2b62');
-        g.addColorStop(1, '#111a3d');
-        c.fillStyle = g;
-        c.fill();
-        c.lineWidth = Math.max(1, CS * 0.055);
-        c.strokeStyle = 'rgba(96,150,255,.55)';
-        c.stroke();
-      }
-    }
-    // 유령집 문
-    for (let y = 0; y < ROWS; y += 1) {
-      for (let x = 0; x < COLS; x += 1) {
-        if (TILE[y][x] !== 'D') continue;
-        c.fillStyle = '#ff9db0';
-        c.shadowColor = 'rgba(255,120,160,.85)';
-        c.shadowBlur = CS * 0.5;
-        rr(c, x * CS + CS * 0.12, y * CS + CS * 0.42, CS * 0.76, CS * 0.16, CS * 0.08);
-        c.fill();
-        c.shadowBlur = 0;
-      }
-    }
-    // 터널 입구 표시
-    [0, COLS - 1].forEach((x) => {
-      const y = 8;
-      c.strokeStyle = 'rgba(125,227,255,.35)';
-      c.lineWidth = Math.max(1, CS * 0.09);
+    const loops = mazeOutlines().map((loop) => loop.map((p) => ({ x: PAD + p.x * CS, y: PAD + p.y * CS })));
+    const rad = Math.max(2.5, CS * 0.26);
+    const lineW = Math.max(1.5, CS * 0.095);
+    c.lineJoin = 'round';
+    c.lineCap = 'round';
+
+    // 벽 내부 — 배경보다 살짝만 밝은 어두운 색(통로는 배경 그대로 = 탁 트인 느낌)
+    loops.forEach((pts) => {
       c.beginPath();
-      const ex = x === 0 ? 1.5 : COLS * CS - 1.5;
-      c.moveTo(ex, y * CS + CS * 0.2);
-      c.lineTo(ex, y * CS + CS * 0.8);
+      traceRounded(c, pts, rad);
+      c.fillStyle = 'rgba(14,24,54,.8)';
+      c.fill();
+    });
+
+    // 은은한 네온 글로우(넓게 깔고 그 위에 본선)
+    loops.forEach((pts) => {
+      c.beginPath();
+      traceRounded(c, pts, rad);
+      c.lineWidth = lineW * 5.2;
+      c.strokeStyle = 'rgba(56,118,255,.09)';
       c.stroke();
+      c.lineWidth = lineW * 2.4;
+      c.strokeStyle = 'rgba(102,176,255,.15)';
+      c.stroke();
+    });
+
+    // 벽 윤곽 본선 — 얇은 네온 라인
+    const lineG = c.createLinearGradient(0, 0, cw, chh);
+    lineG.addColorStop(0, '#8ad9ff');
+    lineG.addColorStop(0.5, '#5a93ff');
+    lineG.addColorStop(1, '#8ef0ff');
+    loops.forEach((pts) => {
+      c.beginPath();
+      traceRounded(c, pts, rad);
+      c.lineWidth = lineW;
+      c.strokeStyle = lineG;
+      c.shadowColor = 'rgba(92,158,255,.85)';
+      c.shadowBlur = CS * 0.4;
+      c.stroke();
+    });
+    c.shadowBlur = 0;
+
+    // 유령집 — 어두운 방 + 분홍 게이트
+    drawHouse(c);
+    // 터널 입구 — 밖으로 빠져나가는 워프 표시(네온 갈매기표)
+    [0, COLS - 1].forEach((x) => {
+      const ty = PAD + TUNNEL_Y * CS;
+      const left = x === 0;
+      const tipX = left ? PAD + CS * 0.06 : cw - PAD - CS * 0.06;
+      const inward = left ? 1 : -1;
+      c.strokeStyle = 'rgba(140,232,255,.5)';
+      c.lineWidth = Math.max(1.1, CS * 0.085);
+      c.shadowColor = 'rgba(110,220,255,.75)';
+      c.shadowBlur = CS * 0.3;
+      c.beginPath();
+      for (let i = 0; i < 2; i += 1) {
+        const tx = tipX + inward * i * CS * 0.3;
+        c.moveTo(tx + inward * CS * 0.18, ty + CS * 0.28);
+        c.lineTo(tx, ty + CS * 0.5);
+        c.lineTo(tx + inward * CS * 0.18, ty + CS * 0.72);
+      }
+      c.stroke();
+      c.shadowBlur = 0;
     });
   }
 
@@ -788,8 +946,8 @@
   function drawEntPositions(dt) {
     const p = cellPos(S.pac);
     const g = cellPos(S.ghost);
-    const tp = { x: (p.x + 0.5) * CS, y: (p.y + 0.5) * CS };
-    const tg = { x: (g.x + 0.5) * CS, y: (g.y + 0.5) * CS };
+    const tp = { x: PAD + (p.x + 0.5) * CS, y: PAD + (p.y + 0.5) * CS };
+    const tg = { x: PAD + (g.x + 0.5) * CS, y: PAD + (g.y + 0.5) * CS };
     if (!view.init) {
       view.pacX = tp.x; view.pacY = tp.y; view.gX = tg.x; view.gY = tg.y; view.init = true;
       return;
@@ -806,8 +964,8 @@
   }
 
   function draw(ts) {
-    const cw = CS * COLS;
-    const chh = CS * ROWS;
+    const cw = CS * COLS + PAD * 2;
+    const chh = CS * ROWS + PAD * 2;
     ctx.setTransform(dpr, 0, 0, dpr, 0, 0);
     ctx.clearRect(0, 0, cw, chh);
     if (mazeCv.width) ctx.drawImage(mazeCv, 0, 0, cw, chh);
@@ -822,12 +980,12 @@
       for (let x = 0; x < COLS; x += 1) {
         const v = S.pellets[y] && S.pellets[y][x];
         if (!v) continue;
-        const px = (x + 0.5) * CS;
-        const py = (y + 0.5) * CS;
+        const px = PAD + (x + 0.5) * CS;
+        const py = PAD + (y + 0.5) * CS;
         if (v === 1) {
-          ctx.fillStyle = 'rgba(255,231,160,.85)';
+          ctx.fillStyle = 'rgba(255,231,160,.9)';
           ctx.beginPath();
-          ctx.arc(px, py, Math.max(1.3, CS * 0.085), 0, Math.PI * 2);
+          ctx.arc(px, py, Math.max(1.4, CS * 0.1), 0, Math.PI * 2);
           ctx.fill();
         } else {
           const pulse = 0.72 + 0.28 * Math.sin(t * 5 + x + y);
@@ -1428,6 +1586,9 @@
       };
     },
     maze: MAZE,
+    cols: COLS,
+    rows: ROWS,
+    tunnelY: TUNNEL_Y,
     cell() { return CS; },
     dir(name) { localInput(DIRS[name]); },
     dash() { tryDash(); },
