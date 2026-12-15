@@ -711,10 +711,20 @@
   const PAD = 4; // 캔버스 가장자리 여백(벽 윤곽선·글로우가 잘리지 않게)
   const view = { init: false, pacX: 0, pacY: 0, gX: 0, gY: 0 };
 
+  // 미로는 '화면 높이 - 머리말(HUD) - 십자키 줄' 만큼만 쓴다.
+  // (stage 는 캔버스에 딱 맞게 줄어들므로 stage 높이로는 여유 공간을 알 수 없다)
+  function availHeight() {
+    const scr = $('scrPlay');
+    const hudEl = scr.querySelector('.hud');
+    const padEl = scr.querySelector('.pad');
+    const used = (hudEl ? hudEl.offsetHeight : 0) + (padEl ? padEl.offsetHeight : 0);
+    return Math.max(120, (scr.clientHeight || 400) - used - 4);
+  }
+
   function resize() {
     const st = $('stage');
     const w = st.clientWidth || 360;
-    const h = st.clientHeight || 400;
+    const h = availHeight();
     CS = Math.max(8, Math.floor(Math.min((w - PAD * 2) / COLS, (h - PAD * 2) / ROWS)));
     const cw = CS * COLS + PAD * 2;
     const chh = CS * ROWS + PAD * 2;
