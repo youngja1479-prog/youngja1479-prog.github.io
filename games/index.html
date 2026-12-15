@@ -5,7 +5,7 @@
 <meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover">
 <title>미니게임 · GKC</title>
 <meta name="theme-color" content="#1b2752">
-<meta name="description" content="광고 없는 미니게임 7종 솔로 플레이 + 온라인 코스 공유 《커피&인절미 Maker》">
+<meta name="description" content="광고 없는 미니게임 8종 솔로 플레이 + 온라인 코스 공유 《커피&인절미 Maker》">
 <link rel="manifest" href="manifest.json">
 <link rel="icon" type="image/png" sizes="192x192" href="icons/icon-192.png">
 <link rel="apple-touch-icon" href="icons/apple-touch-icon.png">
@@ -564,6 +564,115 @@ body[data-game="ballrun"]{
 .br-rows .btn{width:100%;padding:13px 10px;background:#7de3ff;color:#08243a;font-weight:850;font-size:13.5px}
 .br-rows .btn.ghost{background:transparent;color:#cfe0ff;border:1px solid rgba(255,255,255,.22);font-weight:800}
 
+/* ============ 8. 컬러 블록 탈출 (레고 블록 슬라이딩 퍼즐) ============ */
+body[data-game="blockjam"]{
+  --bg:radial-gradient(130% 68% at 50% -10%,#3d3462 0%,#241f3f 46%,#100e1c 100%);
+  --fg:#f3efff; --dim:#a79dc8; --surf:rgba(255,255,255,.07); --line:rgba(255,255,255,.13);
+  --pill:rgba(255,255,255,.17); --pillfg:#fff; --tc:#16132a;
+}
+.cbj-wrap{width:min(100%,460px);flex:1;display:flex;flex-direction:column;min-height:0;gap:9px}
+.cbj-head{display:flex;align-items:center;gap:6px;flex:0 0 auto}
+.cbj-pill{
+  background:rgba(255,255,255,.08);border:1px solid rgba(255,255,255,.1);border-radius:12px;
+  padding:8px 11px;font-size:11.5px;font-weight:750;color:#d6cdf2;letter-spacing:-.02em;white-space:nowrap
+}
+.cbj-pill b{font-weight:850;color:#fff}
+.cbj-count{font-size:10.5px;font-weight:750;color:var(--dim);letter-spacing:-.02em;white-space:nowrap}
+.cbj-tools{margin-left:auto;display:flex;gap:6px}
+.cbj-stage{flex:1;min-height:0;display:flex;align-items:center;justify-content:center;width:100%}
+.cbj-frame{
+  position:relative;flex:0 0 auto;border-radius:20px;
+  background:linear-gradient(180deg,#332d56 0%,#221e3c 55%,#171429 100%);
+  box-shadow:inset 0 1px 0 rgba(255,255,255,.14),inset 0 0 0 1px rgba(255,255,255,.06),0 20px 44px rgba(0,0,0,.48)
+}
+.cbj-grid{
+  position:absolute;border-radius:11px;background-color:#100e1e;
+  background-image:linear-gradient(rgba(255,255,255,.055) 1px,transparent 1px),linear-gradient(90deg,rgba(255,255,255,.055) 1px,transparent 1px);
+  box-shadow:inset 0 0 0 1px rgba(255,255,255,.07),inset 0 6px 16px rgba(0,0,0,.45);
+  touch-action:none;-webkit-user-select:none;user-select:none
+}
+.cbj-block{
+  position:absolute;left:0;top:0;padding:2px;border-radius:9px;z-index:2;
+  touch-action:none;cursor:grab;will-change:transform;
+  transition:transform .17s cubic-bezier(.22,1.1,.4,1)
+}
+.cbj-block .skin{
+  display:block;width:100%;height:100%;border-radius:7px;
+  background-image:radial-gradient(circle at 50% 50%,rgba(255,255,255,.42) 0 19%,rgba(255,255,255,0) 20%),linear-gradient(180deg,var(--l) 0%,var(--b) 52%,var(--d) 100%);
+  background-size:var(--cell,44px) var(--cell,44px),100% 100%;
+  box-shadow:inset 0 1px 0 rgba(255,255,255,.55),inset 0 -2px 5px rgba(0,0,0,.32),0 3px 7px rgba(0,0,0,.35);
+  transition:filter .15s,box-shadow .15s
+}
+.cbj-block.drag{transition:none;z-index:6;cursor:grabbing}
+.cbj-block.drag .skin{
+  filter:brightness(1.12) saturate(1.05);
+  box-shadow:inset 0 1px 0 rgba(255,255,255,.7),inset 0 -2px 6px rgba(0,0,0,.3),0 12px 22px rgba(0,0,0,.48)
+}
+.cbj-block.out{transition:transform .36s cubic-bezier(.5,0,.9,.5),opacity .34s ease-in;pointer-events:none}
+.cbj-block.hit .skin{animation:cbjHit .3s ease-out}
+@keyframes cbjHit{0%{filter:brightness(2.2)}100%{filter:brightness(1)}}
+.cbj-gate{
+  position:absolute;z-index:3;display:grid;place-items:center;border-radius:7px;
+  background:linear-gradient(180deg,var(--l) 0%,var(--b) 46%,var(--d) 100%);
+  box-shadow:0 0 15px var(--g),inset 0 1px 0 rgba(255,255,255,.6),inset 0 -3px 6px rgba(0,0,0,.32);
+  font-size:9px;font-weight:900;line-height:1;color:rgba(8,6,16,.72);
+  text-shadow:0 1px 0 rgba(255,255,255,.4);
+  transition:transform .16s,box-shadow .16s,filter .16s
+}
+.cbj-gate.hot{transform:scale(1.12);box-shadow:0 0 26px var(--g),inset 0 0 0 1px rgba(255,255,255,.9)}
+.cbj-fx{position:absolute;inset:0;z-index:8;pointer-events:none;overflow:hidden;border-radius:20px}
+.cbj-spark{
+  position:absolute;display:block;border-radius:2px;
+  background:linear-gradient(180deg,var(--l),var(--b));
+  box-shadow:0 0 8px var(--b);opacity:0;
+  animation:cbjSpark .66s cubic-bezier(.2,.8,.4,1) forwards
+}
+@keyframes cbjSpark{
+  0%{opacity:1;transform:translate(-50%,-50%) scale(1) rotate(0)}
+  70%{opacity:.85}
+  100%{opacity:0;transform:translate(calc(-50% + var(--dx)),calc(-50% + var(--dy))) scale(.35) rotate(170deg)}
+}
+.cbj-items{flex:0 0 auto;display:flex;align-items:center;gap:7px}
+.cbj-item{
+  position:relative;width:54px;height:50px;border-radius:16px;border:1px solid rgba(255,255,255,.14);
+  background:rgba(255,255,255,.07);color:#fff;font:inherit;font-size:19px;line-height:1;
+  display:grid;place-items:center;cursor:pointer;flex:0 0 auto;
+  transition:transform .12s,background .18s,border-color .18s,box-shadow .18s
+}
+.cbj-item:active{transform:scale(.94)}
+.cbj-item.on{
+  background:rgba(125,227,255,.2);border-color:#7de3ff;
+  box-shadow:0 0 0 1px #7de3ff,0 0 16px rgba(125,227,255,.42)
+}
+.cbj-item[disabled]{opacity:.32}
+.cbj-item .n{
+  position:absolute;right:5px;bottom:4px;min-width:15px;height:15px;padding:0 3px;border-radius:999px;
+  background:#0d0b17;color:#fff;font-size:9px;font-weight:850;line-height:15px;text-align:center;letter-spacing:0
+}
+.cbj-tip{
+  flex:1;min-width:0;text-align:right;font-size:10px;font-weight:700;color:var(--dim);
+  letter-spacing:-.02em;line-height:1.4
+}
+.cbj-tip.on{color:#7de3ff;font-weight:800}
+.cbj-over{
+  position:absolute;inset:0;z-index:60;display:grid;place-items:center;padding:24px;
+  background:rgba(12,10,26,.8);backdrop-filter:blur(7px)
+}
+.cbj-card{
+  width:100%;max-width:312px;border-radius:20px;padding:22px 20px;text-align:center;
+  background:linear-gradient(180deg,#302a53,#211d3a);border:1px solid rgba(255,255,255,.14);
+  box-shadow:0 26px 60px rgba(0,0,0,.55);animation:bbRise .3s cubic-bezier(.2,1.2,.4,1)
+}
+.cbj-card h2{font-size:19px;font-weight:850;color:#fff;letter-spacing:-.03em}
+.cbj-card p{font-size:12px;color:#b3aad2;margin-top:7px;line-height:1.6;letter-spacing:-.02em}
+.cbj-score{display:flex;gap:8px;margin-top:15px}
+.cbj-score div{flex:1;background:rgba(255,255,255,.07);border-radius:14px;padding:10px 6px}
+.cbj-score em{display:block;font-style:normal;font-size:9.5px;font-weight:800;color:#9d94bd;letter-spacing:-.01em}
+.cbj-score b{display:block;margin-top:3px;font-size:16px;font-weight:850;color:#fff;letter-spacing:-.03em}
+.cbj-rows{display:flex;gap:8px;margin-top:14px}
+.cbj-rows .btn{flex:1;padding:13px 10px;background:#7de3ff;color:#08243a;font-weight:850}
+.cbj-rows .btn.ghost{background:transparent;color:#cfc6ea;border:1px solid rgba(255,255,255,.2);font-weight:800}
+
 /* ============ 5. 네온 서바이벌 체험판 ============ */
 .nt-wrap{width:100%;flex:1;display:flex;flex-direction:column;min-height:0}
 .nt-head{width:100%;display:flex;align-items:center;justify-content:space-between;padding:2px 12px 8px}
@@ -605,7 +714,7 @@ body[data-game="ballrun"]{
       </div>
 
       <div class="lsec play">
-        <div class="sec-head"><i></i>솔로 게임<b>7종</b></div>
+        <div class="sec-head"><i></i>솔로 게임<b>8종</b></div>
         <div class="game-row">
           <button class="gcard" type="button" data-game="blocks" aria-label="블록 블라스트 시작"><span class="gi">🧱</span><span class="gn">블록<br>블라스트</span><span class="gr">최고 —</span></button>
           <button class="gcard" type="button" data-game="maze" aria-label="페인트 미로 시작"><span class="gi">🎨</span><span class="gn">페인트<br>미로</span><span class="gr">Lv.1</span></button>
@@ -614,6 +723,7 @@ body[data-game="ballrun"]{
           <button class="gcard neon" type="button" data-game="neon" aria-label="보너스 네온 서바이벌 5분 체험판 시작"><span class="gi">⚡</span><span class="gn">네온<br>서바이벌</span><span class="gb">보너스</span><span class="gr on">5분 체험</span></button>
           <button class="gcard" type="button" data-game="emoji" aria-label="이모지 찾기 시작"><span class="gi">🔍</span><span class="gn">이모지<br>찾기</span><span class="gr">Lv.1</span></button>
           <button class="gcard" type="button" data-game="ballrun" aria-label="Ball &amp; Run 시작"><span class="gi">⚽</span><span class="gn">Ball<br>&amp; Run</span><span class="gr">최고 0%</span></button>
+          <button class="gcard" type="button" data-game="blockjam" aria-label="컬러 블록 탈출 시작"><span class="gi">🧱</span><span class="gn">컬러 블록<br>탈출</span><span class="gr">Lv.1</span></button>
         </div>
       </div>
 
@@ -836,6 +946,45 @@ body[data-game="ballrun"]{
     </div>
   </section>
 
+  <!-- ===== 8. 컬러 블록 탈출 ===== -->
+  <section class="view" id="view-blockjam" aria-label="컬러 블록 탈출">
+    <div class="cbj-wrap">
+      <div class="cbj-head">
+        <div class="cbj-pill">Lv.<b id="cbjLevel">1</b></div>
+        <div class="cbj-count" id="cbjCount">블록 3</div>
+        <div class="cbj-tools">
+          <button class="icon-btn" id="cbjSound" type="button" aria-label="효과음">🔊</button>
+          <button class="icon-btn" id="cbjReset" type="button" aria-label="현재 판 초기화">↺</button>
+        </div>
+      </div>
+      <div class="cbj-stage">
+        <div class="cbj-frame" id="cbjFrame">
+          <div class="cbj-grid" id="cbjGrid" role="grid" aria-label="블록 탈출 판"></div>
+          <div class="cbj-fx" id="cbjFx"></div>
+        </div>
+      </div>
+      <div class="cbj-items">
+        <button class="cbj-item" id="cbjPunch" type="button" aria-label="펀치, 블록 하나 부수기">🥊<span class="n" id="cbjPunchN">2</span></button>
+        <button class="cbj-item" id="cbjMagnet" type="button" aria-label="자석, 같은 색 블록 모두 없애기">🧲<span class="n" id="cbjMagnetN">2</span></button>
+        <p class="cbj-tip" id="cbjTip">같은 색 출구로 밀어 넣어요</p>
+      </div>
+    </div>
+    <div class="cbj-over" id="cbjOver" hidden>
+      <div class="cbj-card">
+        <h2 id="cbjOverTitle">Lv.1 클리어!</h2>
+        <p id="cbjOverSub">모든 블록을 탈출시켰어요.</p>
+        <div class="cbj-score">
+          <div><em>클리어</em><b>Lv.<span id="cbjOverLv">1</span></b></div>
+          <div><em>이동</em><b><span id="cbjOverMoves">0</span>회</b></div>
+        </div>
+        <div class="cbj-rows">
+          <button class="btn" id="cbjNext" type="button">다음 레벨</button>
+          <button class="btn ghost" id="cbjToLobby" type="button">로비로</button>
+        </div>
+      </div>
+    </div>
+  </section>
+
   <!-- 모든 화면 공용 토스트 (뷰 안에 두면 숨은 화면에서 안 보인다) -->
   <div class="toast" id="toast" role="status" hidden></div>
 </div>
@@ -907,10 +1056,10 @@ const Snd = (function () {
   };
 })();
 
-const THEME_COLOR = { lobby: "#1b2752", blocks: "#1b2752", maze: "#fdf9ea", slide: "#2c4b61", arrows: "#fbfcff", neon: "#04060f", emoji: "#fdfaff", ballrun: "#0b1a33" };
-const onEnter = { blocks: null, maze: null, slide: null, neon: null, emoji: null, ballrun: null };
-const onLeave = { blocks: null, maze: null, slide: null, neon: null, emoji: null, ballrun: null };
-const GAME_IDS = ["blocks", "maze", "slide", "arrows", "neon", "emoji", "ballrun"];
+const THEME_COLOR = { lobby: "#1b2752", blocks: "#1b2752", maze: "#fdf9ea", slide: "#2c4b61", arrows: "#fbfcff", neon: "#04060f", emoji: "#fdfaff", ballrun: "#0b1a33", blockjam: "#1a1730" };
+const onEnter = { blocks: null, maze: null, slide: null, neon: null, emoji: null, ballrun: null, blockjam: null };
+const onLeave = { blocks: null, maze: null, slide: null, neon: null, emoji: null, ballrun: null, blockjam: null };
+const GAME_IDS = ["blocks", "maze", "slide", "arrows", "neon", "emoji", "ballrun", "blockjam"];
 let activeGame = "lobby";
 
 function setRoute(hash, push) {
@@ -946,7 +1095,8 @@ function renderLobby() {
     arrows: "Lv." + Math.max(1, Number(g.arrows.level) || 1),
     neon: "5분 체험",
     emoji: "Lv." + Math.max(1, Number(g.emoji.best) || 1),
-    ballrun: Number(g.ballrun.best) > 0 ? "최고 " + Math.round(Number(g.ballrun.best)) + "%" : "최고 0%"
+    ballrun: Number(g.ballrun.best) > 0 ? "최고 " + Math.round(Number(g.ballrun.best)) + "%" : "최고 0%",
+    blockjam: "Lv." + Math.max(1, Number(g.blockjam.best) || 1)
   };
   const has = {
     blocks: Number(g.blocks.best) > 0,
@@ -955,7 +1105,8 @@ function renderLobby() {
     arrows: (Number(g.arrows.level) || 1) > 1,
     neon: true,
     emoji: (Number(g.emoji.best) || 1) > 1,
-    ballrun: Number(g.ballrun.best) > 0
+    ballrun: Number(g.ballrun.best) > 0,
+    blockjam: (Number(g.blockjam.best) || 1) > 1
   };
   GAME_IDS.forEach((id) => {
     const el = document.querySelector('.gcard[data-game="' + id + '"] .gr');
@@ -4178,6 +4329,777 @@ if ("serviceWorker" in navigator) {
     }
   };
 })();
+</script>
+<script>
+/* =====================================================================
+   8. 컬러 블록 탈출 — 레고 스터드 블록을 같은 색 출구로 밀어 빼는 퍼즐
+   · 5×5 ~ 7×7 판, 테두리에 색깔별 출구(▲▼◀▶)
+   · 블록을 끌면 빈 칸으로 미끄러지고, 다른 블록·벽에서 멈춘다
+   · 같은 색 출구로 밀어 넣으면 빨려 들어가며 파편과 함께 사라진다
+   · 아이템 🥊(블록 1개) · 🧲(같은 색 전부) 각 2개, 판마다 지급
+   · 판은 '역산 생성'이라 항상 풀 수 있고, 1~10은 아이템 없이 풀린다(솔버 검증)
+   ===================================================================== */
+(function () {
+  "use strict";
+
+  const frameEl = document.getElementById("cbjFrame");
+  const stageEl = document.querySelector(".cbj-stage");
+  const gridEl = document.getElementById("cbjGrid");
+  const fxEl = document.getElementById("cbjFx");
+  const levelEl = document.getElementById("cbjLevel");
+  const countEl = document.getElementById("cbjCount");
+  const soundBtn = document.getElementById("cbjSound");
+  const resetBtn = document.getElementById("cbjReset");
+  const punchBtn = document.getElementById("cbjPunch");
+  const magnetBtn = document.getElementById("cbjMagnet");
+  const punchNEl = document.getElementById("cbjPunchN");
+  const magnetNEl = document.getElementById("cbjMagnetN");
+  const tipEl = document.getElementById("cbjTip");
+  const overEl = document.getElementById("cbjOver");
+  const overTitleEl = document.getElementById("cbjOverTitle");
+  const overSubEl = document.getElementById("cbjOverSub");
+  const overLvEl = document.getElementById("cbjOverLv");
+  const overMovesEl = document.getElementById("cbjOverMoves");
+  const nextBtn = document.getElementById("cbjNext");
+  const lobbyBtn = document.getElementById("cbjToLobby");
+
+  const PAD = 16;                    // 출구가 놓이는 테두리 두께(px)
+  const GATE_T = 13;                 // 출구 두께(px)
+  const ARROW = { left: "◀", right: "▶", top: "▲", bottom: "▼" };
+  const INWARD = { left: [0, 1], right: [0, -1], top: [1, 0], bottom: [-1, 0] };
+  const DIRS = [[-1, 0], [1, 0], [0, -1], [0, 1]];
+
+  const COLORS = {
+    R: { l: "#ff9fae", b: "#f2455f", d: "#9e1c31" },
+    O: { l: "#ffc98f", b: "#f58428", d: "#9d4a0a" },
+    Y: { l: "#ffe98c", b: "#f2c31b", d: "#9c7400" },
+    G: { l: "#95f0bd", b: "#22ca77", d: "#0a6f3f" },
+    B: { l: "#a3c9ff", b: "#3a7bff", d: "#1a3ba0" },
+    P: { l: "#ccb0ff", b: "#8f5cff", d: "#4a2699" }
+  };
+  const COLOR_KEYS = ["R", "O", "Y", "G", "B", "P"];
+
+  const SHAPES = [
+    { w: 1, h: 1, min: 1 },
+    { w: 2, h: 1, min: 1 },
+    { w: 1, h: 2, min: 1 },
+    { w: 3, h: 1, min: 5 },
+    { w: 1, h: 3, min: 5 },
+    { w: 2, h: 2, min: 7 }
+  ];
+
+  let level = 1;
+  let best = Math.max(1, Number(gameData("blockjam").best) || 1);
+  let puzzle = null;
+  let blocks = [];
+  let n = 5;
+  let boardPx = 240;
+  let cell = 44;
+  let moves = 0;
+  let punch = 2;
+  let magnet = 2;
+  let itemMode = null;
+  let over = false;
+  let winTimer = 0;
+  let drag = null;
+  let rngState = 1;
+
+  /* ---------------- 난수(레벨 번호로 고정) ---------------- */
+  function seedFor(lv) {
+    let h = (lv * 2654435761) >>> 0;
+    h = (h ^ 0x9e3779b9) >>> 0;
+    h = (h ^ (h >>> 15)) >>> 0;
+    return h || 1;
+  }
+  function seedRng(s) { rngState = (s >>> 0) || 1; }
+  function rand() {
+    rngState ^= rngState << 13; rngState >>>= 0;
+    rngState ^= rngState >>> 17;
+    rngState ^= rngState << 5; rngState >>>= 0;
+    return rngState / 4294967296;
+  }
+  function ri(k) { return Math.floor(rand() * k); }
+  function pick(a) { return a[ri(a.length)]; }
+  function shuffle(a) {
+    for (let i = a.length - 1; i > 0; i--) { const j = ri(i + 1); const t = a[i]; a[i] = a[j]; a[j] = t; }
+    return a;
+  }
+
+  /* ---------------- 판 생성 (거꾸로 풀어 놓기) ---------------- */
+  function levelPlan(lv) {
+    const size = lv <= 3 ? 5 : lv <= 7 ? 6 : 7;
+    let count;
+    if (lv <= 1) count = 3;
+    else if (lv <= 3) count = 4;
+    else if (lv <= 5) count = 5;
+    else if (lv <= 8) count = 6;
+    else count = 7 + Math.min(1, Math.floor((lv - 10) / 6));
+    return { n: size, blocks: count };
+  }
+  function fitsGrid(grid, r, c, h, w) {
+    const gn = grid.length;
+    if (r < 0 || c < 0 || r + h > gn || c + w > gn) return false;
+    for (let a = 0; a < h; a++) for (let b = 0; b < w; b++) if (grid[r + a][c + b] !== -1) return false;
+    return true;
+  }
+  function markGrid(grid, r, c, h, w, id) {
+    for (let a = 0; a < h; a++) for (let b = 0; b < w; b++) grid[r + a][c + b] = id;
+  }
+  function clearGrid(grid, r, c, h, w) {
+    for (let a = 0; a < h; a++) for (let b = 0; b < w; b++) grid[r + a][c + b] = -1;
+  }
+
+  /* 한 판 시도: 블록을 자기 출구에 놓고 안쪽으로 몇 칸 걸어 놓는다.
+     그 걸음의 역순이 곧 해답이므로 '항상 풀 수 있는 판'이 된다. */
+  function tryBuild(plan, lv) {
+    const gn = plan.n;
+    const grid = [];
+    for (let i = 0; i < gn; i++) grid.push(new Array(gn).fill(-1));
+    const gates = [];
+    const built = [];
+    const colors = shuffle(COLOR_KEYS.slice());
+    const shapes = SHAPES.filter((s) => lv >= s.min);
+    for (let bi = 0; bi < plan.blocks; bi++) {
+      let done = false;
+      for (let t = 0; t < 140 && !done; t++) {
+        const shape = pick(shapes);
+        const side = pick(["top", "right", "bottom", "left"]);
+        const len = (side === "left" || side === "right") ? shape.h : shape.w;
+        if (len > gn - 1) continue;
+        const start = ri(gn - len + 1);
+        let clash = false;
+        for (let gi = 0; gi < gates.length; gi++) {
+          const g = gates[gi];
+          if (g.side === side && !(start + len <= g.start || start >= g.start + g.len)) { clash = true; break; }
+        }
+        if (clash) continue;
+        let pos;
+        if (side === "right") pos = { r: start, c: gn - shape.w };
+        else if (side === "left") pos = { r: start, c: 0 };
+        else if (side === "top") pos = { r: 0, c: start };
+        else pos = { r: gn - shape.h, c: start };
+        if (!fitsGrid(grid, pos.r, pos.c, shape.h, shape.w)) continue;
+        markGrid(grid, pos.r, pos.c, shape.h, shape.w, bi);
+        let r = pos.r, c = pos.c, walked = 0;
+        const path = [];
+        const inw = INWARD[side];
+        const steps = 1 + ri(lv <= 3 ? 2 : 3);
+        for (let s = 0; s < steps; s++) {
+          const list = s === 0 ? [inw] : DIRS;
+          const opts = [];
+          for (let d = 0; d < list.length; d++) {
+            if (fitsGrid(grid, r + list[d][0], c + list[d][1], shape.h, shape.w)) opts.push(list[d]);
+          }
+          if (!opts.length) break;
+          const step = pick(opts);
+          clearGrid(grid, r, c, shape.h, shape.w);
+          r += step[0]; c += step[1];
+          markGrid(grid, r, c, shape.h, shape.w, bi);
+          path.push([step[0], step[1]]);
+          walked++;
+        }
+        if (!walked) { clearGrid(grid, r, c, shape.h, shape.w); continue; }
+        gates.push({ side: side, start: start, len: len, color: colors[bi % colors.length] });
+        built.push({ color: colors[bi % colors.length], h: shape.h, w: shape.w, r0: r, c0: c, path: path });
+        done = true;
+      }
+      if (!done) return null;
+    }
+    return { n: gn, gates: gates, blocks: built };
+  }
+
+  function makePuzzle(lv, seed) {
+    seedRng(seed == null ? seedFor(lv) : seed);
+    const plan = levelPlan(lv);
+    for (let a = 0; a < 40; a++) {
+      const pz = tryBuild(plan, lv);
+      if (pz) return pz;
+    }
+    for (let fewer = plan.blocks - 1; fewer >= 2; fewer--) {
+      for (let a = 0; a < 24; a++) {
+        const pz = tryBuild({ n: plan.n, blocks: fewer }, lv);
+        if (pz) return pz;
+      }
+    }
+    return { n: 5, gates: [{ side: "right", start: 2, len: 1, color: "R" }], blocks: [{ color: "R", h: 1, w: 1, r0: 2, c0: 4 }] };
+  }
+
+  /* ---------------- 풀이 검증 (생성된 해답을 규칙대로 되짚어 확인) ---------------- */
+  function gateMatch(gates, sh, side, r, c) {
+    const horiz = side === "left" || side === "right";
+    const start = horiz ? r : c;
+    const len = horiz ? sh.h : sh.w;
+    for (let i = 0; i < gates.length; i++) {
+      const g = gates[i];
+      if (g.side !== side || g.color !== sh.color) continue;
+      if (start >= g.start && start + len <= g.start + g.len) return true;
+    }
+    return false;
+  }
+  /* 생성할 때 블록을 안쪽으로 걸어 놓은 그 길을 거꾸로 되짚으면 해답이 된다.
+     마지막 블록부터 한 칸씩 되돌려 출구로 내보내는 순서. */
+  function buildSolution(pz) {
+    const sol = [];
+    for (let i = pz.blocks.length - 1; i >= 0; i--) {
+      const p = pz.blocks[i].path || [];
+      for (let k = p.length - 1; k >= 0; k--) sol.push({ i: i, dr: -p[k][0], dc: -p[k][1], exit: false });
+      sol.push({ i: i, dr: 0, dc: 0, exit: true, side: pz.gates[i] ? pz.gates[i].side : null });
+    }
+    return sol;
+  }
+  function verifySolution(pz, sol) {
+    const gn = pz.n;
+    const shapes = pz.blocks.map(function (b) { return { h: b.h, w: b.w, color: b.color }; });
+    const pos = pz.blocks.map(function (b) { return [b.r0, b.c0]; });
+    const alive = pz.blocks.map(function () { return true; });
+    function occupied(skip, r, c) {
+      for (let i = 0; i < pos.length; i++) {
+        if (!alive[i] || i === skip) continue;
+        const sh = shapes[i], p = pos[i];
+        if (r >= p[0] && r < p[0] + sh.h && c >= p[1] && c < p[1] + sh.w) return i;
+      }
+      return -1;
+    }
+    function freeCells(i, r, c) {
+      const sh = shapes[i];
+      if (r < 0 || c < 0 || r + sh.h > gn || c + sh.w > gn) return false;
+      for (let a = 0; a < sh.h; a++) for (let b = 0; b < sh.w; b++) if (occupied(i, r + a, c + b) !== -1) return false;
+      return true;
+    }
+    for (let s = 0; s < sol.length; s++) {
+      const mv = sol[s], i = mv.i;
+      if (!alive[i]) return { ok: false, err: "이미 나간 블록", at: s };
+      if (mv.exit) {
+        const p = pos[i], sh = shapes[i];
+        const atSide = mv.side === "right" ? p[1] + sh.w === gn
+          : mv.side === "left" ? p[1] === 0
+          : mv.side === "top" ? p[0] === 0
+          : p[0] + sh.h === gn;
+        if (!atSide || !gateMatch(pz.gates, sh, mv.side, p[0], p[1])) return { ok: false, err: "출구 불일치", at: s };
+        alive[i] = false;
+      } else {
+        if (Math.abs(mv.dr) + Math.abs(mv.dc) !== 1) return { ok: false, err: "한 칸 이동 아님", at: s };
+        if (!freeCells(i, pos[i][0] + mv.dr, pos[i][1] + mv.dc)) return { ok: false, err: "막힘", at: s };
+        pos[i] = [pos[i][0] + mv.dr, pos[i][1] + mv.dc];
+      }
+    }
+    for (let i = 0; i < alive.length; i++) if (alive[i]) return { ok: false, err: "블록이 남음", at: sol.length };
+    return { ok: true, steps: sol.length };
+  }
+
+  /* ---------------- 화면 만들기 ---------------- */
+  function buildBoard() {
+    gridEl.innerHTML = "";
+    fxEl.innerHTML = "";
+    const olds = frameEl.querySelectorAll(".cbj-gate");
+    for (let i = 0; i < olds.length; i++) olds[i].remove();
+    blocks = puzzle.blocks.map(function (b, i) {
+      return { id: i, color: b.color, h: b.h, w: b.w, r: b.r0, c: b.c0, r0: b.r0, c0: b.c0, alive: true, el: null };
+    });
+    for (let i = 0; i < blocks.length; i++) {
+      const b = blocks[i];
+      const el = document.createElement("div");
+      el.className = "cbj-block";
+      el.dataset.id = String(b.id);
+      el.setAttribute("role", "button");
+      el.setAttribute("aria-label", "블록 " + (i + 1));
+      const skin = document.createElement("i");
+      skin.className = "skin";
+      el.appendChild(skin);
+      paintBlockSkin(el, b.color);
+      gridEl.appendChild(el);
+      b.el = el;
+    }
+    for (let i = 0; i < puzzle.gates.length; i++) {
+      const g = puzzle.gates[i];
+      const el = document.createElement("div");
+      el.className = "cbj-gate";
+      el.setAttribute("aria-hidden", "true");
+      el.textContent = ARROW[g.side];
+      const col = COLORS[g.color] || COLORS.B;
+      el.style.setProperty("--l", col.l);
+      el.style.setProperty("--b", col.b);
+      el.style.setProperty("--d", col.d);
+      el.style.setProperty("--g", col.b);
+      frameEl.appendChild(el);
+      g.el = el;
+    }
+  }
+  function paintBlockSkin(el, color) {
+    const col = COLORS[color] || COLORS.B;
+    el.style.setProperty("--l", col.l);
+    el.style.setProperty("--b", col.b);
+    el.style.setProperty("--d", col.d);
+  }
+  function placeBlock(b) {
+    if (!b.el) return;
+    b.el.style.width = (b.w * cell) + "px";
+    b.el.style.height = (b.h * cell) + "px";
+    b.el.style.setProperty("--cell", cell + "px");
+    b.el.style.transform = "translate(" + (b.c * cell) + "px," + (b.r * cell) + "px)";
+  }
+  function layout() {
+    if (!puzzle) return;
+    const r = stageEl.getBoundingClientRect();
+    if (r.width < 60 || r.height < 60) return;
+    let side = Math.min(r.width - PAD * 2 - 2, r.height - PAD * 2 - 2, 430);
+    cell = Math.max(26, Math.floor(side / n));
+    boardPx = cell * n;
+    frameEl.style.width = (boardPx + PAD * 2) + "px";
+    frameEl.style.height = (boardPx + PAD * 2) + "px";
+    gridEl.style.left = PAD + "px";
+    gridEl.style.top = PAD + "px";
+    gridEl.style.width = boardPx + "px";
+    gridEl.style.height = boardPx + "px";
+    gridEl.style.backgroundSize = cell + "px " + cell + "px," + cell + "px " + cell + "px";
+    for (let i = 0; i < blocks.length; i++) placeBlock(blocks[i]);
+    for (let i = 0; i < puzzle.gates.length; i++) placeGate(puzzle.gates[i]);
+  }
+  function placeGate(g) {
+    if (!g.el) return;
+    const along = PAD + g.start * cell + 2;
+    const span = Math.max(12, g.len * cell - 4);
+    if (g.side === "right") {
+      g.el.style.left = (PAD + boardPx + 1) + "px"; g.el.style.top = along + "px";
+      g.el.style.width = GATE_T + "px"; g.el.style.height = span + "px";
+    } else if (g.side === "left") {
+      g.el.style.left = (PAD - GATE_T - 1) + "px"; g.el.style.top = along + "px";
+      g.el.style.width = GATE_T + "px"; g.el.style.height = span + "px";
+    } else if (g.side === "top") {
+      g.el.style.left = along + "px"; g.el.style.top = (PAD - GATE_T - 1) + "px";
+      g.el.style.width = span + "px"; g.el.style.height = GATE_T + "px";
+    } else {
+      g.el.style.left = along + "px"; g.el.style.top = (PAD + boardPx + 1) + "px";
+      g.el.style.width = span + "px"; g.el.style.height = GATE_T + "px";
+    }
+  }
+
+  /* ---------------- 판 상태 helpers ---------------- */
+  function occupancy(exceptId) {
+    const occ = [];
+    for (let i = 0; i < n; i++) occ.push(new Array(n).fill(-1));
+    for (let i = 0; i < blocks.length; i++) {
+      const b = blocks[i];
+      if (!b.alive || b.id === exceptId) continue;
+      for (let a = 0; a < b.h; a++) for (let c2 = 0; c2 < b.w; c2++) occ[b.r + a][b.c + c2] = b.id;
+    }
+    return occ;
+  }
+  function canAt(occ, b, r, c) {
+    if (r < 0 || c < 0 || r + b.h > n || c + b.w > n) return false;
+    for (let a = 0; a < b.h; a++) for (let c2 = 0; c2 < b.w; c2++) if (occ[r + a][c + c2] !== -1) return false;
+    return true;
+  }
+  function gateFor(b, side, r, c) {
+    if (!puzzle) return null;
+    const horiz = side === "left" || side === "right";
+    const start = horiz ? r : c;
+    const len = horiz ? b.h : b.w;
+    for (let i = 0; i < puzzle.gates.length; i++) {
+      const g = puzzle.gates[i];
+      if (g.side !== side || g.color !== b.color) continue;
+      if (start >= g.start && start + len <= g.start + g.len) return g;
+    }
+    return null;
+  }
+
+  /* ---------------- HUD ---------------- */
+  function paintHud() {
+    levelEl.textContent = String(level);
+    const alive = blocks.filter(function (b) { return b.alive; }).length;
+    countEl.textContent = "블록 " + alive;
+    punchNEl.textContent = String(punch);
+    magnetNEl.textContent = String(magnet);
+    punchBtn.disabled = punch <= 0;
+    magnetBtn.disabled = magnet <= 0;
+    punchBtn.classList.toggle("on", itemMode === "punch");
+    magnetBtn.classList.toggle("on", itemMode === "magnet");
+    tipEl.classList.toggle("on", !!itemMode);
+    tipEl.textContent = itemMode === "punch" ? "부술 블록을 탭하세요"
+      : itemMode === "magnet" ? "같은 색을 지울 블록을 탭하세요"
+      : "같은 색 출구로 밀어 넣어요";
+  }
+
+  /* ---------------- 흐름 ---------------- */
+  function startLevel(lv) {
+    level = Math.max(1, lv | 0);
+    over = false;
+    itemMode = null;
+    moves = 0;
+    punch = 2;
+    magnet = 2;
+    drag = null;
+    clearTimeout(winTimer);
+    winTimer = 0;
+    overEl.hidden = true;
+    puzzle = makePuzzle(level, seedFor(level));
+    n = puzzle.n;
+    buildBoard();
+    layout();
+    paintHud();
+  }
+  function resetBoard() {
+    if (!puzzle) return;
+    over = false;
+    itemMode = null;
+    drag = null;
+    moves = 0;
+    punch = 2;
+    magnet = 2;
+    clearTimeout(winTimer);
+    winTimer = 0;
+    overEl.hidden = true;
+    blocks.forEach(function (b) {
+      b.alive = true;
+      b.r = b.r0;
+      b.c = b.c0;
+      if (!b.el) return;
+      b.el.classList.remove("out", "drag", "hit");
+      b.el.style.opacity = "";
+      paintBlockSkin(b.el, b.color);
+      placeBlock(b);
+    });
+    paintHud();
+    Snd.pick();
+  }
+  function nextLevel() {
+    Snd.unlock();
+    startLevel(level + 1);
+  }
+  function checkWin() {
+    if (over || winTimer) return;
+    if (!blocks.length) return;
+    for (let i = 0; i < blocks.length; i++) if (blocks[i].alive) return;
+    winTimer = setTimeout(function () { winTimer = 0; winLevel(); }, 340);
+  }
+  function winLevel() {
+    if (over) return;
+    over = true;
+    itemMode = null;
+    Snd.win();
+    best = Math.max(best, level + 1);
+    gameData("blockjam").best = best;
+    saveStore();
+    overTitleEl.textContent = "Lv." + level + " 클리어!";
+    overSubEl.textContent = level >= 10 ? "준비한 10판을 모두 깼어요. 이제부터는 계속 새 판이 나와요!" : "모든 블록을 탈출시켰어요.";
+    overLvEl.textContent = String(level);
+    overMovesEl.textContent = String(moves);
+    overEl.hidden = false;
+    paintHud();
+  }
+
+  /* ---------------- 파편 · 탈출 ---------------- */
+  function sparkAt(x, y, color, count) {
+    const col = COLORS[color] || COLORS.B;
+    for (let i = 0; i < count; i++) {
+      const p = document.createElement("i");
+      p.className = "cbj-spark";
+      p.style.setProperty("--b", col.b);
+      p.style.setProperty("--l", col.l);
+      p.style.left = x + "px";
+      p.style.top = y + "px";
+      const ang = rand() * Math.PI * 2;
+      const dist = 16 + rand() * 40;
+      p.style.setProperty("--dx", (Math.cos(ang) * dist).toFixed(1) + "px");
+      p.style.setProperty("--dy", (Math.sin(ang) * dist).toFixed(1) + "px");
+      const sz = 3 + rand() * 4;
+      p.style.width = sz.toFixed(1) + "px";
+      p.style.height = sz.toFixed(1) + "px";
+      fxEl.appendChild(p);
+      (function (node) { setTimeout(function () { node.remove(); }, 720); })(p);
+    }
+  }
+  function blockCenter(b) {
+    return { x: PAD + (b.c + b.w / 2) * cell, y: PAD + (b.r + b.h / 2) * cell };
+  }
+  function gateCenter(g) {
+    if (!g) return { x: PAD + boardPx / 2, y: PAD + boardPx / 2 };
+    if (g.side === "right") return { x: PAD + boardPx + GATE_T / 2, y: PAD + (g.start + g.len / 2) * cell };
+    if (g.side === "left") return { x: PAD - GATE_T / 2, y: PAD + (g.start + g.len / 2) * cell };
+    if (g.side === "top") return { x: PAD + (g.start + g.len / 2) * cell, y: PAD - GATE_T / 2 };
+    return { x: PAD + (g.start + g.len / 2) * cell, y: PAD + boardPx + GATE_T / 2 };
+  }
+  function slideOut(b, dir) {
+    const el = b.el;
+    if (!el) return;
+    let x = b.c * cell, y = b.r * cell;
+    if (dir === "right") x = (n + 0.7) * cell;
+    else if (dir === "left") x = -b.w * cell - 0.7 * cell;
+    else if (dir === "top") y = -b.h * cell - 0.7 * cell;
+    else y = (n + 0.7) * cell;
+    el.classList.remove("drag");
+    el.classList.add("out");
+    el.style.transform = "translate(" + x + "px," + y + "px) scale(.5)";
+    el.style.opacity = "0";
+    setTimeout(function () { if (el.parentNode) el.remove(); }, 430);
+  }
+  function doExit(b, dir) {
+    if (!b.alive) return;
+    b.alive = false;
+    moves++;
+    const g = gateFor(b, dir, b.r, b.c);
+    if (g && g.el) {
+      g.el.classList.add("hot");
+      setTimeout(function () { if (g.el) g.el.classList.remove("hot"); }, 340);
+    }
+    Snd.clear(3);
+    Snd.tone({ f: 300, f2: 960, dur: 0.24, type: "sine", vol: 0.05 });
+    slideOut(b, dir);
+    const gc = gateCenter(g);
+    sparkAt(gc.x, gc.y, b.color, 14);
+    paintHud();
+    setTimeout(checkWin, 320);
+  }
+  function killBlock(b, delay) {
+    if (!b.alive) return;
+    b.alive = false;
+    const el = b.el;
+    const c0 = blockCenter(b);
+    setTimeout(function () {
+      sparkAt(c0.x, c0.y, b.color, 11);
+      if (el) {
+        el.classList.add("hit");
+        el.style.transform = "translate(" + (b.c * cell) + "px," + (b.r * cell) + "px) scale(.15)";
+        el.style.opacity = "0";
+        el.classList.add("out");
+        setTimeout(function () { if (el.parentNode) el.remove(); }, 400);
+      }
+    }, delay || 0);
+  }
+
+  /* ---------------- 아이템 ---------------- */
+  function setItemMode(m) {
+    if (over) return;
+    if (drag) return;
+    if (m === "punch" && punch <= 0) return;
+    if (m === "magnet" && magnet <= 0) return;
+    itemMode = itemMode === m ? null : m;
+    Snd.tone({ f: itemMode ? 740 : 460, dur: 0.06, type: "sine", vol: 0.04 });
+    paintHud();
+  }
+  function useItemOn(b) {
+    if (itemMode === "punch") {
+      if (punch <= 0) return;
+      punch--;
+      itemMode = null;
+      Snd.hit();
+      killBlock(b, 0);
+    } else if (itemMode === "magnet") {
+      if (magnet <= 0) return;
+      magnet--;
+      itemMode = null;
+      Snd.tone({ f: 620, f2: 240, dur: 0.22, type: "triangle", vol: 0.05 });
+      const same = blocks.filter(function (x) { return x.alive && x.color === b.color; });
+      same.forEach(function (x, i) { killBlock(x, i * 70); });
+    }
+    paintHud();
+    setTimeout(checkWin, 460);
+  }
+
+  /* ---------------- 드래그 ---------------- */
+  function dragRange(b, axis) {
+    const occ = occupancy(b.id);
+    const res = { lo: 0, hi: 0, gateLo: null, gateHi: null };
+    if (axis === "x") {
+      let lo = b.c, hi = b.c;
+      while (canAt(occ, b, b.r, lo - 1)) lo--;
+      while (canAt(occ, b, b.r, hi + 1)) hi++;
+      res.lo = lo; res.hi = hi;
+      if (lo === 0) res.gateLo = gateFor(b, "left", b.r, lo);
+      if (hi === n - b.w) res.gateHi = gateFor(b, "right", b.r, hi);
+    } else {
+      let lo = b.r, hi = b.r;
+      while (canAt(occ, b, lo - 1, b.c)) lo--;
+      while (canAt(occ, b, hi + 1, b.c)) hi++;
+      res.lo = lo; res.hi = hi;
+      if (lo === 0) res.gateLo = gateFor(b, "top", lo, b.c);
+      if (hi === n - b.h) res.gateHi = gateFor(b, "bottom", hi, b.c);
+    }
+    return res;
+  }
+  function exitNow(dir) {
+    const d = drag;
+    if (!d) return;
+    const b = d.b;
+    if (dir === "right") b.c = n - b.w;
+    else if (dir === "left") b.c = 0;
+    else if (dir === "top") b.r = 0;
+    else b.r = n - b.h;
+    drag = null;
+    b.el.classList.remove("drag");
+    doExit(b, dir);
+  }
+  function onDown(e) {
+    if (over) return;
+    const el = e.target.closest ? e.target.closest(".cbj-block") : null;
+    if (!el) return;
+    const b = blocks[Number(el.dataset.id)];
+    if (!b || !b.alive) return;
+    e.preventDefault();
+    if (itemMode) { useItemOn(b); return; }
+    drag = {
+      b: b, id: e.pointerId, x: e.clientX, y: e.clientY,
+      fromR: b.r, fromC: b.c, axis: null, rg: null, pos: 0
+    };
+    el.classList.add("drag");
+    try { el.setPointerCapture(e.pointerId); } catch (err) {}
+  }
+  function onMove(e) {
+    if (!drag || e.pointerId !== drag.id) return;
+    const d = drag;
+    const dx = e.clientX - d.x, dy = e.clientY - d.y;
+    if (!d.axis) {
+      if (Math.abs(dx) < 7 && Math.abs(dy) < 7) return;
+      d.axis = Math.abs(dx) >= Math.abs(dy) ? "x" : "y";
+      d.rg = dragRange(d.b, d.axis);
+    }
+    if (d.axis === "x") {
+      const lo = d.rg.lo - (d.rg.gateLo ? 1.15 : 0);
+      const hi = d.rg.hi + (d.rg.gateHi ? 1.15 : 0);
+      const pos = Math.max(lo, Math.min(hi, d.fromC + dx / cell));
+      d.pos = pos;
+      if (d.rg.gateHi && pos >= d.rg.hi + 0.45) { exitNow("right"); return; }
+      if (d.rg.gateLo && pos <= d.rg.lo - 0.45) { exitNow("left"); return; }
+      d.b.el.style.transform = "translate(" + (pos * cell) + "px," + (d.fromR * cell) + "px)";
+    } else {
+      const lo = d.rg.lo - (d.rg.gateLo ? 1.15 : 0);
+      const hi = d.rg.hi + (d.rg.gateHi ? 1.15 : 0);
+      const pos = Math.max(lo, Math.min(hi, d.fromR + dy / cell));
+      d.pos = pos;
+      if (d.rg.gateHi && pos >= d.rg.hi + 0.45) { exitNow("bottom"); return; }
+      if (d.rg.gateLo && pos <= d.rg.lo - 0.45) { exitNow("top"); return; }
+      d.b.el.style.transform = "translate(" + (d.fromC * cell) + "px," + (pos * cell) + "px)";
+    }
+  }
+  function onUp(e) {
+    if (!drag || (e && e.pointerId !== drag.id)) return;
+    const d = drag;
+    drag = null;
+    const b = d.b;
+    b.el.classList.remove("drag");
+    if (!d.axis) return;
+    const out = d.axis === "x" ? (e.clientX - d.x) : (e.clientY - d.y);
+    let nr = d.fromR, nc = d.fromC;
+    if (d.axis === "x") nc = Math.round(Math.max(d.rg.lo, Math.min(d.rg.hi, d.pos)));
+    else nr = Math.round(Math.max(d.rg.lo, Math.min(d.rg.hi, d.pos)));
+    if (d.axis === "x" && out > 8 && nc === n - b.w && d.rg.gateHi) { b.r = nr; b.c = nc; doExit(b, "right"); return; }
+    if (d.axis === "x" && out < -8 && nc === 0 && d.rg.gateLo) { b.r = nr; b.c = nc; doExit(b, "left"); return; }
+    if (d.axis === "y" && out > 8 && nr === n - b.h && d.rg.gateHi) { b.r = nr; b.c = nc; doExit(b, "bottom"); return; }
+    if (d.axis === "y" && out < -8 && nr === 0 && d.rg.gateLo) { b.r = nr; b.c = nc; doExit(b, "top"); return; }
+    if (nr !== d.fromR || nc !== d.fromC) {
+      b.r = nr; b.c = nc;
+      moves++;
+      Snd.tone({ f: 280, f2: 420, dur: 0.055, type: "sine", vol: 0.028 });
+    }
+    placeBlock(b);
+    paintHud();
+  }
+
+  /* ---------------- 이벤트 ---------------- */
+  gridEl.addEventListener("pointerdown", onDown);
+  window.addEventListener("pointermove", onMove, { passive: true });
+  window.addEventListener("pointerup", onUp);
+  window.addEventListener("pointercancel", function (e) {
+    if (!drag || e.pointerId !== drag.id) return;
+    const d = drag;
+    drag = null;
+    d.b.el.classList.remove("drag");
+    placeBlock(d.b);
+  });
+  punchBtn.addEventListener("click", function () { Snd.unlock(); setItemMode("punch"); });
+  magnetBtn.addEventListener("click", function () { Snd.unlock(); setItemMode("magnet"); });
+  resetBtn.addEventListener("click", function () { Snd.unlock(); resetBoard(); });
+  soundBtn.addEventListener("click", function () { soundBtn.textContent = Snd.toggle() ? "🔇" : "🔊"; });
+  nextBtn.addEventListener("click", nextLevel);
+  lobbyBtn.addEventListener("click", function () { Snd.unlock(); showLobby(); });
+
+  let rt = 0;
+  window.addEventListener("resize", function () {
+    clearTimeout(rt);
+    rt = setTimeout(function () { if (activeGame === "blockjam") layout(); }, 140);
+  });
+
+  onEnter.blockjam = function () { startLevel(Math.max(1, best)); };
+  onLeave.blockjam = function () {
+    clearTimeout(winTimer);
+    winTimer = 0;
+    if (drag) { const d = drag; drag = null; if (d.b.el) d.b.el.classList.remove("drag"); placeBlock(d.b); }
+  };
+
+  soundBtn.textContent = Snd.muted ? "🔇" : "🔊";
+  startLevel(1);
+
+  /* ---------------- 검증용 API ---------------- */
+  window.__games = window.__games || {};
+  window.__games.blockjam = {
+    get state() {
+      const alive = blocks.filter(function (b) { return b.alive; });
+      return {
+        level: level, best: best, n: n, cell: cell, moves: moves,
+        punch: punch, magnet: magnet, itemMode: itemMode, over: over,
+        alive: alive.length,
+        blocks: alive.map(function (b) { return { id: b.id, color: b.color, r: b.r, c: b.c, h: b.h, w: b.w }; }),
+        gates: puzzle ? puzzle.gates.map(function (g) { return { side: g.side, start: g.start, len: g.len, color: g.color }; }) : [],
+        overShown: !overEl.hidden
+      };
+    },
+    blockBox: function (id) {
+      const b = blocks[id];
+      if (!b || !b.el) return null;
+      const r = b.el.getBoundingClientRect();
+      return { x: r.left, y: r.top, w: r.width, h: r.height, cx: r.left + r.width / 2, cy: r.top + r.height / 2 };
+    },
+    cellBox: function (r, c) {
+      const g = gridEl.getBoundingClientRect();
+      return { x: g.left + (c + 0.5) * cell, y: g.top + (r + 0.5) * cell, cell: cell };
+    },
+    gateBox: function (side) {
+      const g = puzzle.gates.filter(function (x) { return x.side === side; })[0];
+      if (!g || !g.el) return null;
+      const r = g.el.getBoundingClientRect();
+      return { x: r.left, y: r.top, w: r.width, h: r.height, cx: r.left + r.width / 2, cy: r.top + r.height / 2 };
+    },
+    sparkCount: function () { return fxEl.querySelectorAll(".cbj-spark").length; },
+    setup: function (custom) {
+      puzzle = {
+        n: custom.n,
+        gates: custom.gates.map(function (g) { return { side: g.side, start: g.start, len: g.len, color: g.color }; }),
+        blocks: custom.blocks.map(function (b) { return { color: b.color, h: b.h, w: b.w, r0: b.r, c0: b.c }; })
+      };
+      n = puzzle.n;
+      over = false;
+      itemMode = null;
+      moves = 0;
+      punch = 2;
+      magnet = 2;
+      drag = null;
+      clearTimeout(winTimer);
+      winTimer = 0;
+      overEl.hidden = true;
+      buildBoard();
+      layout();
+      paintHud();
+    },
+    solveLevel: function (lv) {
+      const pz = makePuzzle(Math.max(1, lv | 0), seedFor(Math.max(1, lv | 0)));
+      const sol = buildSolution(pz);
+      const v = verifySolution(pz, sol);
+      return { level: lv, n: pz.n, blocks: pz.blocks.length, gates: pz.gates.length, solvable: v.ok, steps: v.steps || 0, err: v.err || null };
+    },
+    solutionFromStart: function () { return buildSolution(puzzle); },
+    start: function () { startLevel(1); },
+    next: nextLevel,
+    setLevel: function (v) { startLevel(v); },
+    get puzzle() {
+      return {
+        n: n,
+        gates: puzzle.gates.map(function (g) { return { side: g.side, start: g.start, len: g.len, color: g.color }; }),
+        blocks: puzzle.blocks.map(function (b) { return { color: b.color, h: b.h, w: b.w, r0: b.r0, c0: b.c0 }; })
+      };
+    }
+  };
+})();
+
 </script>
 <script>
 /* 시작 화면: 주소 해시(#maze 등)가 있으면 그 게임, 없으면 로비 */
