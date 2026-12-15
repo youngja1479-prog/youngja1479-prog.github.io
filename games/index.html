@@ -3221,16 +3221,40 @@ if ("serviceWorker" in navigator) {
   const MAX_HINTS = 2;
   const MAX_LIVES = 3;
 
-  /* 유형 A — 레벨이 오를수록 더 닮은 쌍 */
+  /* 유형 A — Lv.1부터 '닮은 쌍'만 쓴다.
+     색·모양이 완전히 다른 쉬운 쌍(🍎/🍌, 🐶/🐷, 😀/😎, 🕐/🕓 …)은 모두 뺐다. */
   const ODD_TIERS = [
-    { max: 2, pairs: [["🍎", "🍌"], ["🐶", "🐷"], ["🚗", "🌙"], ["⭐", "🍕"], ["🎈", "🐠"], ["🌸", "🚀"], ["🐰", "🐢"], ["🍇", "🎃"]] },
-    { max: 5, pairs: [["😀", "😎"], ["🍓", "🍒"], ["🕐", "🕓"], ["🌞", "🌝"], ["🐰", "🐹"], ["🍊", "🍋"], ["🐱", "🐶"], ["🌻", "🌼"], ["⛅", "☁️"]] },
-    { max: 8, pairs: [["😀", "😃"], ["🙂", "🙃"], ["🐱", "🐈"], ["🌕", "🌖"], ["🍎", "🍏"], ["😺", "😸"], ["🐻", "🐨"], ["🌙", "🌛"], ["🚗", "🚕"], ["🍑", "🍊"]] },
-    { max: 12, pairs: [["🕛", "🕧"], ["😗", "😙"], ["😊", "☺️"], ["🤔", "🤨"], ["😐", "😑"], ["🥲", "😢"], ["🐻", "🐻‍❄️"], ["🌖", "🌗"], ["🐗", "🐷"], ["🚙", "🚘"], ["🔒", "🔓"], ["🌔", "🌓"]] },
-    { max: 999, pairs: [["😀", "😆"], ["😁", "😆"], ["😄", "😃"], ["🕐", "🕑"], ["😍", "🥰"], ["🍎", "🍅"], ["🥺", "😢"], ["😙", "😚"], ["🕓", "🕔"], ["🐺", "🦊"], ["🍋", "🍊"], ["🌖", "🌕"]] }
+    { max: 2, pairs: [
+      ["😀", "😃"], ["😀", "😆"], ["😺", "😸"], ["😗", "😙"], ["🍎", "🍅"],
+      ["🍋", "🍐"], ["🕛", "🕧"], ["🌲", "🌳"], ["🐻", "🐻‍❄️"], ["🔒", "🔓"],
+      ["🌑", "🌚"], ["🟦", "🟪"], ["👀", "👁️"], ["☕", "🍵"], ["🧁", "🍦"]
+    ] },
+    { max: 5, pairs: [
+      ["😄", "😁"], ["🙂", "🙃"], ["😐", "😑"], ["😊", "☺️"], ["😙", "😚"],
+      ["🍎", "🍏"], ["🍊", "🍋"], ["🍑", "🍒"], ["🌕", "🌖"], ["🌛", "🌜"],
+      ["🐱", "🐈"], ["🐶", "🐕"], ["🚗", "🚙"], ["❤️", "🧡"], ["💙", "💜"],
+      ["🎂", "🍰"], ["🍦", "🍧"], ["🌳", "🌴"], ["🕓", "🕔"], ["⬛", "⬜"]
+    ] },
+    { max: 8, pairs: [
+      ["🙁", "☹️"], ["😥", "😓"], ["🤔", "🤨"], ["🥲", "😢"], ["😅", "😂"],
+      ["🕐", "🕑"], ["🕚", "🕛"], ["🌖", "🌗"], ["🌒", "🌓"], ["🍊", "🍑"],
+      ["🐗", "🐖"], ["🦊", "🐺"], ["🐻", "🐨"], ["🐻", "🐼"], ["🚌", "🚎"],
+      ["⛵", "🛶"], ["🔑", "🗝️"], ["🟥", "🟧"], ["💚", "💛"], ["🥐", "🥯"]
+    ] },
+    { max: 12, pairs: [
+      ["😶", "😐"], ["😏", "😒"], ["😮", "😲"], ["🥴", "😵"], ["😗", "😚"],
+      ["🕐", "🕜"], ["🕓", "🕞"], ["🌗", "🌘"], ["🌑", "🌒"], ["🌔", "🌓"],
+      ["🍓", "🍒"], ["🍇", "🫐"], ["🐺", "🐕"], ["🐮", "🐄"], ["🚕", "🚖"],
+      ["✈️", "🛩️"], ["🍋", "🍌"], ["🟫", "⬛"], ["💚", "💙"], ["🍩", "🍪"]
+    ] },
+    { max: 999, pairs: [
+      ["😀", "😄"], ["😁", "😆"], ["🙂", "😊"], ["🕑", "🕒"], ["🕓", "🕔"],
+      ["🌕", "🌔"], ["🍅", "🍊"], ["🟧", "🟨"], ["🐼", "🐨"], ["🔓", "🗝️"],
+      ["🌿", "🌱"], ["😸", "😽"], ["🍐", "🍏"], ["🕧", "🕐"], ["🟦", "🔵"]
+    ] }
   ];
 
-  /* 유형 B — 같은 카테고리 판. 레벨 6부터는 비슷한 패밀리만 쓴다 */
+  /* 유형 B — 같은 시각 패밀리(표정·시계·고양이·붉은 과일·하트/도형 …) 안에서만 판을 찬다 */
   const FACES = ["😀", "😃", "😄", "😁", "😆", "😅", "😂", "🤣", "☺️", "😊", "😇", "🙂", "🙃", "😉", "😌", "😍", "🥰", "😘", "😗", "😙", "😚", "😋", "😛", "😝", "😜", "🤪", "🤨", "🧐", "🤓", "😎", "🥳", "🤩", "😏", "😒", "😞", "😔", "😟", "😕", "🙁", "☹️", "😣", "😖", "😫", "😩", "🥺", "😢", "😭", "😤", "😠", "😡", "🤬", "🤯", "😳", "🥵", "🥶", "😱", "😨", "😰", "😥", "😓", "🤗", "🤔", "🤭", "🤫", "🤥", "😶", "😐", "😑", "😬", "🙄", "😯", "😦", "😧", "😮", "😲", "🥱", "😴", "🤤", "😪", "😵", "🤐", "🥴", "🤢", "🤮", "🤧", "😷", "🤒", "🤕"];
   const ANIMALS = ["🐶", "🐱", "🐭", "🐹", "🐰", "🦊", "🐻", "🐼", "🐨", "🐯", "🦁", "🐮", "🐷", "🐸", "🐵", "🐔", "🐧", "🐦", "🐤", "🦆", "🦅", "🦉", "🦇", "🐺", "🐗", "🐴", "🦄", "🐝", "🐛", "🦋", "🐌", "🐞", "🐜", "🐢", "🐍", "🦎", "🐙", "🦑", "🦐", "🦞", "🦀", "🐡", "🐠", "🐟", "🐬", "🐳", "🐋", "🦈", "🐊", "🐅", "🐆", "🦓", "🦍", "🐘", "🦛", "🦒", "🦘", "🐂", "🐄", "🐎", "🐖", "🐏", "🐑", "🦌", "🐕", "🐩", "🐈"];
   const FOODS = ["🍎", "🍐", "🍊", "🍋", "🍌", "🍉", "🍇", "🍓", "🫐", "🍈", "🍒", "🍑", "🥭", "🍍", "🥥", "🥝", "🍅", "🍆", "🥑", "🥦", "🥬", "🥒", "🌶️", "🌽", "🥕", "🧄", "🧅", "🥔", "🍠", "🥐", "🥯", "🍞", "🥖", "🥨", "🧀", "🥚", "🍳", "🥞", "🥓", "🥩", "🍗", "🍖", "🌭", "🍔", "🍟", "🍕", "🥪", "🌮", "🌯", "🥙", "🥘", "🍲", "🍛", "🍜", "🍝", "🍣", "🍤", "🍚", "🍙", "🍢", "🍡", "🥟", "🍦", "🍧", "🍨", "🍩", "🍪", "🎂", "🍰", "🧁", "🥧", "🍫", "🍬", "🍭", "🍮", "🍯", "☕", "🍵", "🥤"];
@@ -3239,13 +3263,16 @@ if ("serviceWorker" in navigator) {
   const CARS = ["🚗", "🚕", "🚙", "🚌", "🚎", "🏎️", "🚓", "🚑", "🚒", "🚐", "🚚", "🚛", "🚜", "🛴", "🚲", "🛵", "🏍️", "🚨", "🚔", "🚍", "🚘", "🚖", "🚡", "🚠", "🚟", "🚃", "🚋", "🚞", "🚝", "🚄", "🚅", "🚈", "🚂", "🚆", "🚇", "🚊", "🚉", "✈️", "🛫", "🛬", "🛩️", "💺", "🚀", "🛸", "🚁", "🛶", "⛵", "🚤", "🛥️", "🛳️", "⛴️", "🚢"];
 
   const CLOCKS = ["🕐", "🕑", "🕒", "🕓", "🕔", "🕕", "🕖", "🕗", "🕘", "🕙", "🕚", "🕛", "🕜", "🕝", "🕞", "🕟", "🕠", "🕡", "🕢", "🕣", "🕤", "🕥", "🕦", "🕧"];
+  const HEARTS = ["❤️", "🧡", "💛", "💚", "💙", "💜", "🤎", "🖤", "🤍", "💔", "❣️", "💕", "💖", "💗", "💓", "💞"];
+  const SHAPES = ["🟥", "🟧", "🟨", "🟩", "🟦", "🟪", "🟫", "⬛", "⬜", "🔴", "🟠", "🟡", "🟢", "🔵", "🟣", "⚫", "⚪", "🔶", "🔷", "🔺", "🔻"];
   const CATS = [
     { pool: FACES, hard: [["😀", "😃", "😄", "😁", "😆", "😅", "😂", "🤣"], ["🙂", "🙃", "😉", "😌", "😊", "☺️", "😇"], ["😘", "😗", "😙", "😚", "🥰", "😍", "😋"], ["😐", "😑", "😶", "🙄", "😬", "🤨", "🧐", "🤓"], ["😢", "😭", "🥲", "🥺", "😔", "😞", "😟", "☹️"]] },
     { pool: ANIMALS, hard: [["🐱", "🐈", "🐈‍⬛", "😺", "😸", "😽"], ["🐶", "🐕", "🐩", "🦮"], ["🐻", "🐨", "🐼", "🦊", "🐺", "🐯"], ["🐔", "🐧", "🐦", "🐤", "🦆", "🦅", "🦉"], ["🐢", "🐍", "🦎", "🐊"], ["🐠", "🐟", "🐡", "🐬", "🐳", "🐋", "🦈"], ["🐄", "🐂", "🐖", "🐏", "🐑", "🦌", "🐐"]] },
     { pool: FOODS, hard: [["🍎", "🍏", "🍅", "🍑", "🍒", "🍓"], ["🍊", "🍋", "🍐", "🥭", "🍍"], ["🍩", "🍪", "🎂", "🍰", "🧁", "🥧"], ["🍫", "🍬", "🍭"], ["🍜", "🍝", "🍲", "🍛", "🍚", "🍙"], ["🥐", "🥯", "🍞", "🥖", "🥨"], ["🍦", "🍧", "🍨"]] },
     { pool: OBJECTS, hard: [CLOCKS, ["📱", "💻", "⌨️", "🖥️", "🖨️", "🖱️"], ["⏰", "⏱️", "⏲️", "🕰️", "⌛", "⏳"], ["💡", "🔦", "🕯️", "🔋", "🔌"], ["🔑", "🗝️", "🔒", "🔓"], ["🔧", "🔨", "🛠️", "⛏️", "🔩", "⚙️"]] },
     { pool: NATURE, hard: [["🌑", "🌒", "🌓", "🌔", "🌕", "🌖", "🌗", "🌘", "🌙", "🌚", "🌛", "🌜"], ["☀️", "🌤️", "⛅", "🌥️", "☁️", "🌦️", "🌧️"], ["🍀", "🍁", "🍂", "🍃", "🌿", "🌱", "🌾"], ["🌸", "🌺", "🌻", "🌹", "🌷", "🌼", "💐"], ["❄️", "☃️", "⛄", "🌨️"]] },
-    { pool: CARS, hard: [["🚗", "🚕", "🚙", "🚘", "🚖"], ["🚌", "🚎", "🚍", "🚐"], ["🚄", "🚅", "🚈", "🚂", "🚆", "🚇", "🚊"], ["✈️", "🛫", "🛬", "🛩️"], ["🚀", "🛸", "🚁"]] }
+    { pool: CARS, hard: [["🚗", "🚕", "🚙", "🚘", "🚖"], ["🚌", "🚎", "🚍", "🚐"], ["🚄", "🚅", "🚈", "🚂", "🚆", "🚇", "🚊"], ["✈️", "🛫", "🛬", "🛩️"], ["🚀", "🛸", "🚁"]] },
+    { pool: SHAPES.concat(HEARTS), hard: [HEARTS.slice(0, 8), HEARTS.slice(9), ["🟥", "🟧", "🟨"], ["🟩", "🟦", "🟪"], ["⬛", "⬜", "🟫"], ["🔴", "🟠", "🟡"], ["🟢", "🔵", "🟣"], ["⚫", "⚪"]] }
   ];
 
   let level = 1;
@@ -3300,9 +3327,16 @@ if ("serviceWorker" in navigator) {
       for (let i = 0; i < total; i++) cellsCh[i] = i === answerIdx ? odd : base;
       goal = odd;
     } else {
+      /* 유형 B — 오답 칸도 '같은 시각 패밀리' 안에서만 채운다.
+         (노란 표정만 · 시계만 · 고양이만 · 붉은 과일만 · 하트/도형만 …)
+         Lv.1부터 이 규칙을 지켜서 목표가 눈에 확 띄지 않게 한다. */
       const cat = pick(CATS);
       let set = cat.pool;
-      if (level >= 6 && cat.hard.length && Math.random() < 0.8) set = pick(cat.hard);
+      if (cat.hard.length) {
+        /* 초반에는 식별할 여지가 있는 큰 패밀리만 쓴다(작은 패밀리는 섞으면 오히려 쉬워진다) */
+        const fams = level <= 3 ? cat.hard.filter(function (h) { return h.length >= 5; }) : cat.hard;
+        set = pick(fams.length ? fams : cat.hard);
+      }
       const target = pick(set);
       goal = target;
       const rest = set.filter((c) => c !== target);
@@ -3588,7 +3622,7 @@ if ("serviceWorker" in navigator) {
   /* ---------- 스테이지 정의 ---------- */
   const STAGES = [
     {
-      key: "sky", name: "스카이", rows: 176, speed: 7.0, gap: 0.30, obs: 0.34, gapLen: 3,
+      key: "sky", name: "스카이", rows: 176, speed: 11.0, gap: 0.30, obs: 0.34, gapLen: 3,
       sky: ["#0b2a52", "#3273b4", "#8fd0f5", "#e2f3ff"],
       pit: ["#12335c", "#050c1a"], glow: "rgba(196,238,255,.5)",
       tileA: "#f7fdff", tileB: "#d9edf9", edge: "#a6d8f2",
@@ -3597,7 +3631,7 @@ if ("serviceWorker" in navigator) {
       ballHi: "#fff7e6", ballMid: "#ff8f4d", ballLo: "#a92d15"
     },
     {
-      key: "neon", name: "네온", rows: 200, speed: 7.6, gap: 0.34, obs: 0.40, gapLen: 3,
+      key: "neon", name: "네온", rows: 200, speed: 12.0, gap: 0.34, obs: 0.40, gapLen: 3,
       sky: ["#070214", "#1c0738", "#41125f", "#7a2187"],
       pit: ["#150829", "#04010c"], glow: "rgba(255,96,240,.42)",
       tileA: "#3b2368", tileB: "#241349", edge: "#ff5cf0",
@@ -3606,7 +3640,7 @@ if ("serviceWorker" in navigator) {
       ballHi: "#ffffff", ballMid: "#7fe6ff", ballLo: "#0f5488"
     },
     {
-      key: "lava", name: "용암", rows: 224, speed: 8.1, gap: 0.38, obs: 0.44, gapLen: 4,
+      key: "lava", name: "용암", rows: 224, speed: 13.0, gap: 0.38, obs: 0.44, gapLen: 4,
       sky: ["#14040a", "#51100c", "#a53b10", "#ffbe6d"],
       pit: ["#2c0806", "#0a0202"], glow: "rgba(255,140,54,.55)",
       tileA: "#46251d", tileB: "#2c1613", edge: "#ff7a2e",
@@ -3628,6 +3662,9 @@ if ("serviceWorker" in navigator) {
   const TILE_H = 0.58;
   const GRAV = 21;
   const JUMP_V = 8.4;
+  let GRAV_S = GRAV, JUMP_S = JUMP_V;   // 스테이지 속도에 맞춰 보정해 점프 비거리를 일정하게 유지
+  const STEP_MS = 1 / 120;             // 물리 고정 스텝(초)
+  const KEY_SPD = 6.2;                 // 키보드 좌우 속도(레인/초)
   const NEAR_Z = 3.2;
   const VIEW_ROWS = 104;
   const CAM_FOLLOW = 0.55;
@@ -3642,9 +3679,13 @@ if ("serviceWorker" in navigator) {
     W = Math.max(1, Math.round(rect.width || 0));
     H = Math.max(1, Math.round(rect.height || 0));
     if (W < 2 || H < 2) { W = 0; H = 0; return; }
-    dprS = Math.min(2, window.devicePixelRatio || 1);
-    canvas.width = Math.round(W * dprS);
-    canvas.height = Math.round(H * dprS);
+    /* 고정밀 DPR 렌더링: 기기 해상도를 살리되 픽셀 총량은 상한을 둔다 */
+    let dp = Math.min(3, window.devicePixelRatio || 1);
+    const MAX_PX = 2.2e6;
+    while (dp > 1 && W * H * dp * dp > MAX_PX) dp = Math.max(1, Math.round((dp - 0.25) * 100) / 100);
+    dprS = dp;
+    canvas.width = Math.max(1, Math.round(W * dprS));
+    canvas.height = Math.max(1, Math.round(H * dprS));
     canvas.style.width = W + "px";
     canvas.style.height = H + "px";
     ctx.setTransform(dprS, 0, 0, dprS, 0, 0);
@@ -3789,11 +3830,13 @@ if ("serviceWorker" in navigator) {
   let roll = 0, squash = 0, runT = 0, endT = 0, shakeT = 0, hintT = 0;
   let gemsGot = 0;
   let particles = [];
-  let running = false, raf = 0, lastT = 0;
+  let running = false, raf = 0, lastT = 0, acc = 0;
   let hudPct = -1, hudGems = -1;
   let dprGuard = 0;
 
   function laneX(l) { return l - 2; }
+  const X_LIMIT = LANES / 2 - 0.1;
+  function clampX(v) { return Math.max(-X_LIMIT, Math.min(X_LIMIT, v)); }
   function nearestLane(x) {
     let l = Math.round(x + 2);
     if (l < 0) l = 0;
@@ -3818,6 +3861,9 @@ if ("serviceWorker" in navigator) {
   function startRun(si) {
     buildStage(typeof si === "number" ? si : stageIdx);
     const S = STAGES[stageIdx];
+    const sp = S.speed / 7.0;
+    GRAV_S = GRAV * sp * sp;
+    JUMP_S = JUMP_V * sp;
     state = "play";
     d = 0; ballX = 0; targetX = 0; laneIdx = 2;
     ballY = 0; vy = 0; jumping = false;
@@ -3835,6 +3881,7 @@ if ("serviceWorker" in navigator) {
     hudPct = -1;
     running = true;
     lastT = 0;
+    acc = 0;
     if (!raf) raf = requestAnimationFrame(frame);
     draw();
   }
@@ -3889,7 +3936,7 @@ if ("serviceWorker" in navigator) {
 
   function doJump() {
     jumping = true;
-    vy = JUMP_V;
+    vy = JUMP_S;
     ballY = 0.02;
     squash = 0;
     Snd.tone({ f: 430, f2: 940, dur: 0.18, type: "sine", vol: 0.05 });
@@ -3958,8 +4005,15 @@ if ("serviceWorker" in navigator) {
       p.vy += (p.g || 0) * dt;
       p.rot += (p.vr || 0) * dt;
     }
-    ballX += (targetX - ballX) * Math.min(1, dt * 18);
-    camX = ballX * CAM_FOLLOW;
+    if (state === "play") {
+      if (keyst.left) targetX = clampX(targetX - KEY_SPD * dt);
+      if (keyst.right) targetX = clampX(targetX + KEY_SPD * dt);
+      if (keyst.left || keyst.right) laneIdx = nearestLane(targetX);
+    }
+    const kSteer = 1 - Math.exp(-dt * 26);
+    ballX += (targetX - ballX) * kSteer;
+    if (Math.abs(targetX - ballX) < 0.0015) ballX = targetX;
+    camX += (ballX * CAM_FOLLOW - camX) * (1 - Math.exp(-dt * 12));
 
     if (state === "play") {
       const S = STAGES[stageIdx];
@@ -3968,7 +4022,7 @@ if ("serviceWorker" in navigator) {
       if (squash > 0) squash = Math.max(0, squash - dt * 4.5);
 
       if (jumping) {
-        vy -= GRAV * dt;
+        vy -= GRAV_S * dt;
         ballY += vy * dt;
         if (ballY <= 0) {
           ballY = 0; vy = 0; jumping = false; squash = 1;
@@ -4030,7 +4084,7 @@ if ("serviceWorker" in navigator) {
       }
       updateHud(false);
     } else if (state === "fall") {
-      vy -= GRAV * 0.85 * dt;
+      vy -= GRAV_S * 0.85 * dt;
       ballY += vy * dt;
       endT -= dt;
       if (endT <= 0) showOver("fall");
@@ -4247,18 +4301,23 @@ if ("serviceWorker" in navigator) {
     ctx.beginPath();
     ctx.arc(0, 0, r, 0, Math.PI * 2);
     ctx.clip();
-    ctx.strokeStyle = "rgba(255,255,255,.5)";
-    ctx.lineWidth = Math.max(1, r * 0.07);
-    const k1 = Math.abs(Math.cos(roll));
+    /* 굴러가는 무늬 — roll 에 맞춰 무늬 띠가 위에서 아래로 흐르며 공 회전을 보여 준다 */
+    const bandPeriod = Math.PI * 2 * r;        // 한 바퀴 길이를 화면 높이로 사영
+    for (let i = 0; i < 3; i++) {
+      const yy = ((roll * r * 0.62 + (i * bandPeriod) / 3) % bandPeriod) - r;
+      const hw = Math.sqrt(Math.max(0, r * r - yy * yy));
+      if (hw < r * 0.14) continue;
+      ctx.strokeStyle = "rgba(255,255,255," + (0.46 * (1 - Math.abs(yy) / r)).toFixed(3) + ")";
+      ctx.lineWidth = Math.max(1, r * 0.08);
+      ctx.beginPath();
+      ctx.ellipse(0, yy, hw, Math.max(1, hw * 0.2), 0, 0, Math.PI * 2);
+      ctx.stroke();
+    }
+    ctx.strokeStyle = "rgba(255,255,255,.34)";
+    ctx.lineWidth = Math.max(1, r * 0.06);
     ctx.beginPath();
-    ctx.ellipse(0, 0, r * 0.94, Math.max(r * 0.05, r * k1 * 0.94), 0, 0, Math.PI * 2);
+    ctx.ellipse(0, 0, Math.max(r * 0.06, r * Math.abs(Math.cos(roll)) * 0.9), r * 0.9, 0, 0, Math.PI * 2);
     ctx.stroke();
-    const k2 = Math.abs(Math.cos(roll + 1.5));
-    ctx.globalAlpha = 0.5;
-    ctx.beginPath();
-    ctx.ellipse(0, 0, Math.max(r * 0.05, r * k2 * 0.94), r * 0.94, 0, 0, Math.PI * 2);
-    ctx.stroke();
-    ctx.globalAlpha = 1;
     ctx.restore();
 
     ctx.beginPath();
@@ -4325,31 +4384,33 @@ if ("serviceWorker" in navigator) {
     if (!lastT) lastT = ts;
     let dt = (ts - lastT) / 1000;
     lastT = ts;
-    if (!(dt > 0)) dt = 1 / 60;
-    if (dt > 0.05) dt = 0.05;
-    update(dt);
+    if (!(dt > 0)) dt = STEP_MS;
+    if (dt > 0.1) dt = 0.1;              // 탭 전환 등으로 크게 끊기면 최대 0.1초만 반영
+    acc += dt;
+    let guard = 0;
+    while (acc >= STEP_MS && guard < 16) { update(STEP_MS); acc -= STEP_MS; guard++; }
+    if (acc > 0.25) acc = 0;
     draw();
     if (running) raf = requestAnimationFrame(frame);
   }
 
-  /* ---------- 입력: 좌우 드래그 · 키보드 ---------- */
+  /* ---------- 입력: 손가락을 따라 연속으로 미끄러지는 좌우 조작 · 키보드 ---------- */
   let drag = null;
+  function lanePx() { return Math.max(26, W * 0.115); }
+  function steerTo(x) {
+    targetX = clampX(x);
+    laneIdx = nearestLane(targetX);
+    if (hintT > 0.6) hintT = 0.6;
+  }
   canvas.addEventListener("pointerdown", function (e) {
     Snd.unlock();
-    drag = { id: e.pointerId, x: e.clientX };
+    drag = { id: e.pointerId, x: e.clientX, baseX: targetX };
     try { canvas.setPointerCapture(e.pointerId); } catch (err) {}
     e.preventDefault();
   });
   canvas.addEventListener("pointermove", function (e) {
     if (!drag || e.pointerId !== drag.id) return;
-    const step = Math.max(24, W * 0.07);
-    let dx = e.clientX - drag.x;
-    while (Math.abs(dx) >= step) {
-      const dir = dx > 0 ? 1 : -1;
-      moveLane(dir);
-      drag.x += dir * step;
-      dx -= dir * step;
-    }
+    steerTo(drag.baseX + (e.clientX - drag.x) / lanePx());
     e.preventDefault();
   });
   function endDrag(e) {
@@ -4359,12 +4420,18 @@ if ("serviceWorker" in navigator) {
   canvas.addEventListener("pointercancel", endDrag);
   canvas.addEventListener("pointerleave", endDrag);
 
+  const keyst = { left: false, right: false };
   window.addEventListener("keydown", function (e) {
     if (activeGame !== "ballrun" || overEl.hidden === false) return;
-    if (e.key === "ArrowLeft" || e.key === "a" || e.key === "A") { Snd.unlock(); moveLane(-1); e.preventDefault(); }
-    else if (e.key === "ArrowRight" || e.key === "d" || e.key === "D") { Snd.unlock(); moveLane(1); e.preventDefault(); }
+    if (e.key === "ArrowLeft" || e.key === "a" || e.key === "A") { Snd.unlock(); keyst.left = true; e.preventDefault(); }
+    else if (e.key === "ArrowRight" || e.key === "d" || e.key === "D") { Snd.unlock(); keyst.right = true; e.preventDefault(); }
     else if (e.key === " " || e.key === "ArrowUp") { Snd.unlock(); e.preventDefault(); }
   });
+  window.addEventListener("keyup", function (e) {
+    if (e.key === "ArrowLeft" || e.key === "a" || e.key === "A") keyst.left = false;
+    else if (e.key === "ArrowRight" || e.key === "d" || e.key === "D") keyst.right = false;
+  });
+  window.addEventListener("blur", function () { keyst.left = false; keyst.right = false; });
 
   againBtn.addEventListener("click", function () { Snd.unlock(); startRun(stageIdx); });
   nextBtn.addEventListener("click", function () { Snd.unlock(); startRun(Math.min(STAGES.length - 1, stageIdx + 1)); });
@@ -4402,7 +4469,8 @@ if ("serviceWorker" in navigator) {
     get state() {
       return {
         state: state, d: d, pct: Math.round((d / totalDist) * 100), totalDist: totalDist,
-        stage: stageIdx + 1, lane: laneIdx, ballX: ballX, ballY: ballY, jumping: jumping,
+        stage: stageIdx + 1, lane: laneIdx, ballX: ballX, targetX: targetX, ballY: ballY, jumping: jumping,
+        speed: STAGES[stageIdx].speed, dpr: dprS,
         gems: gemsGot, best: bestPct, rows: rows.length, overShown: !overEl.hidden,
         running: running, raf: raf, endT: Math.round(endT * 1000) / 1000, runT: Math.round(runT * 100) / 100,
         parts: particles.length, w: W, h: H, f: Math.round(f), horizon: Math.round(horizonY)
@@ -4410,6 +4478,7 @@ if ("serviceWorker" in navigator) {
     },
     start: startRun,
     lane: function (l) { laneIdx = Math.max(0, Math.min(LANES - 1, l)); targetX = laneX(laneIdx); },
+    steer: steerTo,
     move: moveLane,
     crash: doCrash,
     fall: startFall,
@@ -4482,17 +4551,19 @@ if ("serviceWorker" in navigator) {
     Y: { l: "#ffe98c", b: "#f2c31b", d: "#9c7400" },
     G: { l: "#95f0bd", b: "#22ca77", d: "#0a6f3f" },
     B: { l: "#a3c9ff", b: "#3a7bff", d: "#1a3ba0" },
-    P: { l: "#ccb0ff", b: "#8f5cff", d: "#4a2699" }
+    P: { l: "#ccb0ff", b: "#8f5cff", d: "#4a2699" },
+    C: { l: "#9ff2ee", b: "#14c6c6", d: "#06706f" },
+    M: { l: "#ffb4e6", b: "#ef46b6", d: "#8d1268" }
   };
-  const COLOR_KEYS = ["R", "O", "Y", "G", "B", "P"];
+  const COLOR_KEYS = ["R", "O", "Y", "G", "B", "P", "C", "M"];
 
   const SHAPES = [
     { w: 1, h: 1, min: 1 },
     { w: 2, h: 1, min: 1 },
     { w: 1, h: 2, min: 1 },
-    { w: 3, h: 1, min: 5 },
-    { w: 1, h: 3, min: 5 },
-    { w: 2, h: 2, min: 7 }
+    { w: 3, h: 1, min: 2 },
+    { w: 1, h: 3, min: 2 },
+    { w: 2, h: 2, min: 3 }
   ];
 
   let level = 1;
@@ -4527,6 +4598,17 @@ if ("serviceWorker" in navigator) {
   }
   function ri(k) { return Math.floor(rand() * k); }
   function pick(a) { return a[ri(a.length)]; }
+  /* 넓이가 큰 모양일수록 더 자주 뽑아 보드를 빽빽하게 채운다 */
+  function pickShape(shapes) {
+    let tot = 0;
+    for (let i = 0; i < shapes.length; i++) tot += shapes[i].w * shapes[i].h;
+    let r = rand() * tot;
+    for (let i = 0; i < shapes.length; i++) {
+      r -= shapes[i].w * shapes[i].h;
+      if (r <= 0) return shapes[i];
+    }
+    return shapes[shapes.length - 1];
+  }
   function shuffle(a) {
     for (let i = a.length - 1; i > 0; i--) { const j = ri(i + 1); const t = a[i]; a[i] = a[j]; a[j] = t; }
     return a;
@@ -4536,11 +4618,9 @@ if ("serviceWorker" in navigator) {
   function levelPlan(lv) {
     const size = lv <= 3 ? 5 : lv <= 7 ? 6 : 7;
     let count;
-    if (lv <= 1) count = 3;
-    else if (lv <= 3) count = 4;
-    else if (lv <= 5) count = 5;
-    else if (lv <= 8) count = 6;
-    else count = 7 + Math.min(1, Math.floor((lv - 10) / 6));
+    if (size === 5) count = lv <= 2 ? 5 : 6;                    // 5×5: 5~6개
+    else if (size === 6) count = 8 + Math.min(3, lv - 4);        // 6×6: 8~11개
+    else count = 10 + Math.min(4, Math.floor((lv - 8) / 2));     // 7×7: 10~14개
     return { n: size, blocks: count };
   }
   function fitsGrid(grid, r, c, h, w) {
@@ -4565,11 +4645,16 @@ if ("serviceWorker" in navigator) {
     const gates = [];
     const built = [];
     const colors = shuffle(COLOR_KEYS.slice());
-    const shapes = SHAPES.filter((s) => lv >= s.min);
+    const shapesAll = SHAPES.filter((s) => lv >= s.min);
+    const smallShapes = shapesAll.filter((s) => s.w * s.h <= 2);
     for (let bi = 0; bi < plan.blocks; bi++) {
       let done = false;
-      for (let t = 0; t < 140 && !done; t++) {
-        const shape = pick(shapes);
+      for (let t = 0; t < 260 && !done; t++) {
+        /* 판이 빽빽해질수록 작은 블록으로 메워 끝까지 채운다 */
+        let filled = 0;
+        for (let a = 0; a < gn; a++) for (let b = 0; b < gn; b++) if (grid[a][b] !== -1) filled++;
+        const shapes = (filled / (gn * gn) > 0.38 && smallShapes.length) ? smallShapes : shapesAll;
+        const shape = pickShape(shapes);
         const side = pick(["top", "right", "bottom", "left"]);
         const len = (side === "left" || side === "right") ? shape.h : shape.w;
         if (len > gn - 1) continue;
@@ -4590,7 +4675,8 @@ if ("serviceWorker" in navigator) {
         let r = pos.r, c = pos.c, walked = 0;
         const path = [];
         const inw = INWARD[side];
-        const steps = 1 + ri(lv <= 3 ? 2 : 3);
+        /* 안쪽으로 더 길게 걸어 놓을수록 다른 블록과 서로 길을 막는다 */
+        const steps = 2 + ri(lv <= 3 ? 2 : 3);
         for (let s = 0; s < steps; s++) {
           const list = s === 0 ? [inw] : DIRS;
           const opts = [];
@@ -4605,7 +4691,7 @@ if ("serviceWorker" in navigator) {
           path.push([step[0], step[1]]);
           walked++;
         }
-        if (!walked) { clearGrid(grid, r, c, shape.h, shape.w); continue; }
+        if (walked < 2) { clearGrid(grid, r, c, shape.h, shape.w); continue; }
         gates.push({ side: side, start: start, len: len, color: colors[bi % colors.length] });
         built.push({ color: colors[bi % colors.length], h: shape.h, w: shape.w, r0: r, c0: c, path: path });
         done = true;
@@ -4615,20 +4701,89 @@ if ("serviceWorker" in navigator) {
     return { n: gn, gates: gates, blocks: built };
   }
 
-  function makePuzzle(lv, seed) {
-    seedRng(seed == null ? seedFor(lv) : seed);
-    const plan = levelPlan(lv);
-    for (let a = 0; a < 40; a++) {
-      const pz = tryBuild(plan, lv);
-      if (pz) return pz;
+  /* ---------------- '지금 바로 나갈 수 있는 블록' 판정 (난이도 측정용) ---------------- */
+  function occGrid(n2, shapes, pos, skip) {
+    const occ = [];
+    for (let i = 0; i < n2; i++) occ.push(new Array(n2).fill(-1));
+    for (let i = 0; i < pos.length; i++) {
+      if (i === skip) continue;
+      const sh = shapes[i], p = pos[i];
+      for (let a = 0; a < sh.h; a++) for (let b = 0; b < sh.w; b++) occ[p[0] + a][p[1] + b] = i;
     }
-    for (let fewer = plan.blocks - 1; fewer >= 2; fewer--) {
-      for (let a = 0; a < 24; a++) {
+    return occ;
+  }
+  function canExitNow(n2, gates, shapes, pos, i) {
+    const sh = shapes[i], p = pos[i];
+    const occ = occGrid(n2, shapes, pos, i);
+    const walk = function (side, dr, dc) {
+      let r = p[0], c = p[1];
+      for (;;) {
+        const nr = r + dr, nc = c + dc;
+        if (nr < 0 || nc < 0 || nr + sh.h > n2 || nc + sh.w > n2) break;
+        let free = true;
+        for (let a = 0; a < sh.h && free; a++) {
+          for (let b = 0; b < sh.w; b++) if (occ[nr + a][nc + b] !== -1) { free = false; break; }
+        }
+        if (!free) break;
+        r = nr; c = nc;
+      }
+      const atEdge = side === "right" ? c + sh.w === n2
+        : side === "left" ? c === 0
+        : side === "top" ? r === 0 : r + sh.h === n2;
+      if (!atEdge) return false;
+      return gateMatch(gates, sh, side, r, c);
+    };
+    return walk("right", 0, 1) || walk("left", 0, -1) || walk("bottom", 1, 0) || walk("top", -1, 0);
+  }
+  function puzzleStats(pz) {
+    const shapes = pz.blocks.map(function (b) { return { h: b.h, w: b.w, color: b.color }; });
+    const pos = pz.blocks.map(function (b) { return [b.r0, b.c0]; });
+    let locked = 0;
+    for (let i = 0; i < pz.blocks.length; i++) {
+      if (!canExitNow(pz.n, pz.gates, shapes, pos, i)) locked++;
+    }
+    let filled = 0;
+    const occ = occGrid(pz.n, shapes, pos, -1);
+    for (let a = 0; a < pz.n; a++) for (let b = 0; b < pz.n; b++) if (occ[a][b] !== -1) filled++;
+    const steps = buildSolution(pz).length;
+    return { blocks: pz.blocks.length, locked: locked, steps: steps, filled: filled, cells: pz.n * pz.n };
+  }
+  /* 잠김 기준: 블록이 많을수록 "다른 블록을 먼저 치워야 하는" 블록도 많아야 한다 */
+  function minLocked(n2, count) {
+    if (n2 <= 5) return Math.min(count - 2, 2);
+    if (n2 === 6) return Math.min(count - 2, 3);
+    return Math.min(count - 2, 4);
+  }
+
+  function makePuzzle(lv, seed) {
+    const base = ((seed == null ? seedFor(lv) : seed) >>> 0) || 1;
+    const plan = levelPlan(lv);
+    let bestPz = null, bestSc = -1;
+    for (let a = 0; a < 56; a++) {
+      seedRng((base + a * 2654435761) >>> 0);
+      const pz = tryBuild(plan, lv);
+      if (!pz) continue;
+      const v = verifySolution(pz, buildSolution(pz));
+      if (!v.ok) continue;
+      const st = puzzleStats(pz);
+      const sc = st.locked * 30 + st.filled * 8 + st.steps;   // 잠긴 블록·밀도·수순이 클수록 어렵다
+      if (sc > bestSc) { bestSc = sc; bestPz = pz; }
+      if (st.locked >= minLocked(pz.n, pz.blocks.length) && st.steps >= pz.blocks.length + 2 &&
+          st.filled * 100 >= pz.n * pz.n * 38) return pz;
+    }
+    if (bestPz) return bestPz;
+    /* 안전망: 블록 수를 줄여 가며 재시도(그래도 4개 밑으로는 안 내린다) */
+    const floorN = Math.min(4, plan.blocks);
+    for (let fewer = plan.blocks - 1; fewer >= floorN; fewer--) {
+      for (let a = 0; a < 30; a++) {
+        seedRng((base + fewer * 40503 + a * 2654435761) >>> 0);
         const pz = tryBuild({ n: plan.n, blocks: fewer }, lv);
-        if (pz) return pz;
+        if (!pz) continue;
+        if (!verifySolution(pz, buildSolution(pz)).ok) continue;
+        return pz;
       }
     }
-    return { n: 5, gates: [{ side: "right", start: 2, len: 1, color: "R" }], blocks: [{ color: "R", h: 1, w: 1, r0: 2, c0: 4 }] };
+    return { n: 5, gates: [{ side: "right", start: 2, len: 1, color: "R" }], blocks: [{ color: "R", h: 1, w: 1, r0: 2, c0: 1, path: [[0, 1], [0, 1]] }] };
   }
 
   /* ---------------- 풀이 검증 (생성된 해답을 규칙대로 되짚어 확인) ---------------- */
@@ -5191,7 +5346,18 @@ if ("serviceWorker" in navigator) {
       const pz = makePuzzle(Math.max(1, lv | 0), seedFor(Math.max(1, lv | 0)));
       const sol = buildSolution(pz);
       const v = verifySolution(pz, sol);
-      return { level: lv, n: pz.n, blocks: pz.blocks.length, gates: pz.gates.length, solvable: v.ok, steps: v.steps || 0, err: v.err || null };
+      const st = puzzleStats(pz);
+      return { level: lv, n: pz.n, blocks: pz.blocks.length, gates: pz.gates.length, solvable: v.ok, steps: v.steps || 0, err: v.err || null, locked: st.locked, filled: st.filled, cells: st.cells };
+    },
+    genStats: function (lv, seeds) {
+      const out = [];
+      for (let k = 0; k < (seeds || 8); k++) {
+        const pz = makePuzzle(Math.max(1, lv | 0), (seedFor(Math.max(1, lv | 0)) + k * 7919) >>> 0);
+        const v = verifySolution(pz, buildSolution(pz));
+        const st = puzzleStats(pz);
+        out.push({ n: pz.n, blocks: st.blocks, locked: st.locked, steps: st.steps, filled: st.filled, cells: st.cells, ok: v.ok });
+      }
+      return out;
     },
     solutionFromStart: function () { return buildSolution(puzzle); },
     start: function () { startLevel(1); },
