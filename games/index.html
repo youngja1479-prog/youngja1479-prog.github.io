@@ -5,7 +5,7 @@
 <meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover">
 <title>미니게임 · GKC</title>
 <meta name="theme-color" content="#1b2752">
-<meta name="description" content="광고 없는 미니게임 8종 솔로 플레이 + 온라인 코스 공유 《커피&인절미 Maker》">
+<meta name="description" content="광고 없는 미니게임 10종 솔로 플레이 + 온라인 코스 공유 《커피&인절미 Maker》">
 <link rel="manifest" href="manifest.json">
 <link rel="icon" type="image/png" sizes="192x192" href="icons/icon-192.png">
 <link rel="apple-touch-icon" href="icons/apple-touch-icon.png">
@@ -683,6 +683,59 @@ body[data-game="blockjam"]{
 .nt-frame{position:relative;flex:1;min-height:0;width:100%;display:flex;background:#04060f}
 .nt-frame iframe{width:100%;height:100%;border:0;display:block;background:#04060f;touch-action:auto}
 .nt-foot{text-align:center;font-size:10.5px;color:var(--dim);margin-top:6px;line-height:1.5;padding:0 12px}
+
+/* ============ 9. Tap Fly Bird (탭해서 나는 아케이드) ============ */
+body[data-game="tapbird"]{
+  --bg:linear-gradient(180deg,#8fd8f7 0%,#bfeaff 62%,#e6f7ff 100%);
+  --fg:#0f3c56; --dim:#5d8ba3; --surf:rgba(255,255,255,.62); --line:rgba(15,60,86,.16);
+  --pill:rgba(255,255,255,.86); --pillfg:#0f3c56; --tc:#8fd8f7;
+}
+body[data-game="neonflight"]{
+  --bg:radial-gradient(120% 70% at 50% 0%,#0b2340 0%,#060c1c 60%,#04060f 100%);
+  --fg:#dff6ff; --dim:#7d9ab3; --surf:rgba(77,243,255,.07); --line:rgba(77,243,255,.20);
+  --pill:rgba(77,243,255,.17); --pillfg:#bff6ff; --tc:#04060f;
+}
+#view-tapbird{padding:0}
+#view-neonflight{padding:0}
+.tfb-wrap{position:relative;flex:1;min-height:0;width:100%;display:flex;overflow:hidden}
+.tfb-canvas{position:absolute;inset:0;display:block;width:100%;height:100%;touch-action:none;-webkit-user-select:none;user-select:none}
+.tfb-hud{
+  position:absolute;top:0;left:0;right:0;z-index:5;display:flex;align-items:center;gap:7px;
+  padding:calc(6px + env(safe-area-inset-top,0px)) 12px 0;pointer-events:none
+}
+.tfb-score{
+  min-width:50px;height:32px;padding:0 12px;border-radius:999px;display:flex;align-items:center;justify-content:center;
+  font-size:19px;font-weight:900;letter-spacing:-.05em;color:#0f3c56;background:rgba(255,255,255,.85);
+  border:1px solid rgba(15,60,86,.12);box-shadow:0 4px 14px rgba(12,60,90,.14)
+}
+.tfb-chip{
+  font-size:11px;font-weight:850;color:#0f3c56;background:rgba(255,255,255,.74);
+  border:1px solid rgba(15,60,86,.14);border-radius:999px;padding:5px 9px;white-space:nowrap;
+  letter-spacing:-.02em;backdrop-filter:blur(6px);-webkit-backdrop-filter:blur(6px)
+}
+.tfb-chip b{font-weight:900}
+.tfb-tools{margin-left:auto;display:flex;gap:6px;pointer-events:auto}
+.tfb-tools .icon-btn{width:34px;height:34px;font-size:15px;background:rgba(255,255,255,.74);border-color:rgba(15,60,86,.16);color:#0f3c56}
+.tfb-over{
+  position:absolute;inset:0;z-index:60;display:grid;place-items:center;padding:22px;
+  background:rgba(14,64,92,.42);backdrop-filter:blur(6px);-webkit-backdrop-filter:blur(6px)
+}
+.tfb-card{
+  width:100%;max-width:320px;background:linear-gradient(180deg,#ffffff 0%,#eaf7ff 100%);
+  border:1px solid rgba(255,255,255,.92);border-radius:22px;padding:20px 18px;text-align:center;
+  box-shadow:0 26px 60px rgba(9,52,78,.4);animation:bbRise .3s cubic-bezier(.2,1.2,.4,1)
+}
+.tfb-card h2{font-size:18.5px;font-weight:900;color:#0f3c56;letter-spacing:-.03em}
+.tfb-card p{font-size:12px;color:#5d8ba3;margin-top:6px;line-height:1.6;letter-spacing:-.02em}
+.tfb-big{margin-top:8px;font-size:54px;font-weight:900;letter-spacing:-.06em;line-height:1;color:#f5a623;text-shadow:0 5px 20px rgba(245,166,35,.32)}
+.tfb-stats{display:flex;gap:7px;margin-top:14px}
+.tfb-stats div{flex:1;background:rgba(15,60,86,.06);border-radius:13px;padding:9px 4px}
+.tfb-stats em{display:block;font-style:normal;font-size:9px;font-weight:800;color:#6f97ad;letter-spacing:-.01em}
+.tfb-stats b{display:block;margin-top:3px;font-size:14.5px;font-weight:900;color:#0f3c56;letter-spacing:-.03em}
+.tfb-rows{display:flex;flex-direction:column;gap:8px;margin-top:14px}
+.tfb-rows .btn{width:100%;padding:13px 10px;background:#2fb2e8;color:#fff;font-weight:900;font-size:13.5px}
+.tfb-rows .btn.ghost{background:transparent;color:#3d7691;border:1px solid rgba(15,60,86,.2);font-weight:800}
+
 @keyframes spFall{to{transform:translateY(105vh) rotate(720deg);opacity:.85}}
 #view-neon{padding:0}
 @media (max-height:700px){
@@ -714,7 +767,7 @@ body[data-game="blockjam"]{
       </div>
 
       <div class="lsec play">
-        <div class="sec-head"><i></i>솔로 게임<b>8종</b></div>
+        <div class="sec-head"><i></i>솔로 게임<b>10종</b></div>
         <div class="game-row">
           <button class="gcard" type="button" data-game="blocks" aria-label="블록 블라스트 시작"><span class="gi">🧱</span><span class="gn">블록<br>블라스트</span><span class="gr">최고 —</span></button>
           <button class="gcard" type="button" data-game="maze" aria-label="페인트 미로 시작"><span class="gi">🎨</span><span class="gn">페인트<br>미로</span><span class="gr">Lv.1</span></button>
@@ -724,6 +777,8 @@ body[data-game="blockjam"]{
           <button class="gcard" type="button" data-game="emoji" aria-label="이모지 찾기 시작"><span class="gi">🔍</span><span class="gn">이모지<br>찾기</span><span class="gr">Lv.1</span></button>
           <button class="gcard" type="button" data-game="ballrun" aria-label="Ball &amp; Run 시작"><span class="gi">⚽</span><span class="gn">Ball<br>&amp; Run</span><span class="gr">최고 0%</span></button>
           <button class="gcard" type="button" data-game="blockjam" aria-label="컬러 블록 탈출 시작"><span class="gi">🧱</span><span class="gn">컬러 블록<br>탈출</span><span class="gr">Lv.1</span></button>
+          <button class="gcard" type="button" data-game="tapbird" aria-label="Tap Fly Bird 시작"><span class="gi">🐦</span><span class="gn">Tap Fly<br>Bird</span><span class="gr">최고 0</span></button>
+          <button class="gcard" type="button" data-game="neonflight" aria-label="Neon Flight 시작"><span class="gi">✈️</span><span class="gn">Neon<br>Flight</span><span class="gr on">원작</span></button>
         </div>
       </div>
 
@@ -985,6 +1040,52 @@ body[data-game="blockjam"]{
     </div>
   </section>
 
+  <!-- ===== 9. Tap Fly Bird ===== -->
+  <section class="view" id="view-tapbird" aria-label="Tap Fly Bird">
+    <div class="tfb-wrap">
+      <canvas class="tfb-canvas" id="tfbCanvas" aria-label="Tap Fly Bird 게임 화면"></canvas>
+      <div class="tfb-hud">
+        <div class="tfb-score" id="tfbScore">0</div>
+        <div class="tfb-chip">🪙 <b id="tfbCoins">0</b></div>
+        <div class="tfb-chip">🏆 <b id="tfbBest">0</b></div>
+        <div class="tfb-tools">
+          <button class="icon-btn" id="tfbSound" type="button" aria-label="효과음">🔊</button>
+          <button class="icon-btn" id="tfbRestart" type="button" aria-label="다시 시작">↻</button>
+        </div>
+      </div>
+    </div>
+    <div class="tfb-over" id="tfbOver" hidden>
+      <div class="tfb-card">
+        <h2 id="tfbOverTitle">게임 오버</h2>
+        <p id="tfbOverSub">파이프에 부딪혔어요</p>
+        <div class="tfb-big" id="tfbOverScore">0</div>
+        <div class="tfb-stats">
+          <div><em>최고 기록</em><b id="tfbOverBest">0</b></div>
+          <div><em>코인</em><b id="tfbOverCoins">0</b></div>
+          <div><em>파이프</em><b id="tfbOverPipes">0</b></div>
+        </div>
+        <div class="tfb-rows">
+          <button class="btn" id="tfbAgain" type="button">다시 하기</button>
+          <button class="btn ghost" id="tfbToLobby" type="button">로비로</button>
+        </div>
+      </div>
+    </div>
+  </section>
+
+  <!-- ===== 10. Neon Flight (원작 neon-flight 저장소를 iframe 으로 그대로) ===== -->
+  <section class="view" id="view-neonflight" aria-label="Neon Flight">
+    <div class="nt-wrap">
+      <div class="nt-head">
+        <div class="nt-title">Neon Flight<em>원작 세로 슈팅 · youngja1479-prog/neon-flight</em></div>
+        <button class="icon-btn" id="nflNew" type="button" aria-label="다시 시작">↻</button>
+      </div>
+      <div class="nt-stage">
+        <div class="nt-frame"><iframe id="nflFrame" title="Neon Flight" src="about:blank" loading="lazy" allow="autoplay; gamepad; fullscreen; accelerometer; gyroscope" referrerpolicy="no-referrer-when-downgrade"></iframe></div>
+      </div>
+      <div class="nt-foot">원작 「네온 플라이트」는 youngja1479-prog.github.io/neon-flight/</div>
+    </div>
+  </section>
+
   <!-- 모든 화면 공용 토스트 (뷰 안에 두면 숨은 화면에서 안 보인다) -->
   <div class="toast" id="toast" role="status" hidden></div>
 </div>
@@ -1050,16 +1151,18 @@ const Snd = (function () {
     lose() { [400, 330, 260, 180].forEach((f, i) => tone({ f, dur: 0.18, type: "sawtooth", vol: 0.05, delay: i * 0.1 })); },
     shoot() { tone({ f: 900, f2: 500, dur: 0.04, type: "square", vol: 0.022 }); },
     hit() { tone({ f: 240, f2: 120, dur: 0.07, type: "sawtooth", vol: 0.03 }); },
+    flap() { tone({ f: 520, f2: 790, dur: 0.06, type: "sine", vol: 0.045 }); },
+    coin() { tone({ f: 1046, dur: 0.06, type: "triangle", vol: 0.05 }); tone({ f: 1568, dur: 0.09, type: "triangle", vol: 0.04, delay: 0.055 }); },
     toggle() { muted = !muted; localStorage.setItem("gkc_games_muted", muted ? "1" : "0"); if (!muted) tone({ f: 660, dur: 0.08 }); return muted; },
     get muted() { return muted; },
     unlock() { ctx(); }
   };
 })();
 
-const THEME_COLOR = { lobby: "#1b2752", blocks: "#1b2752", maze: "#fdf9ea", slide: "#2c4b61", arrows: "#fbfcff", neon: "#04060f", emoji: "#fdfaff", ballrun: "#0b1a33", blockjam: "#1a1730" };
-const onEnter = { blocks: null, maze: null, slide: null, neon: null, emoji: null, ballrun: null, blockjam: null };
-const onLeave = { blocks: null, maze: null, slide: null, neon: null, emoji: null, ballrun: null, blockjam: null };
-const GAME_IDS = ["blocks", "maze", "slide", "arrows", "neon", "emoji", "ballrun", "blockjam"];
+const THEME_COLOR = { lobby: "#1b2752", blocks: "#1b2752", maze: "#fdf9ea", slide: "#2c4b61", arrows: "#fbfcff", neon: "#04060f", emoji: "#fdfaff", ballrun: "#0b1a33", blockjam: "#1a1730", tapbird: "#8fd8f7", neonflight: "#050816" };
+const onEnter = { blocks: null, maze: null, slide: null, neon: null, emoji: null, ballrun: null, blockjam: null, tapbird: null, neonflight: null };
+const onLeave = { blocks: null, maze: null, slide: null, neon: null, emoji: null, ballrun: null, blockjam: null, tapbird: null, neonflight: null };
+const GAME_IDS = ["blocks", "maze", "slide", "arrows", "neon", "emoji", "ballrun", "blockjam", "tapbird", "neonflight"];
 let activeGame = "lobby";
 
 function setRoute(hash, push) {
@@ -1096,7 +1199,9 @@ function renderLobby() {
     neon: "5분 체험",
     emoji: "Lv." + Math.max(1, Number(g.emoji.best) || 1),
     ballrun: Number(g.ballrun.best) > 0 ? "최고 " + Math.round(Number(g.ballrun.best)) + "%" : "최고 0%",
-    blockjam: "Lv." + Math.max(1, Number(g.blockjam.best) || 1)
+    blockjam: "Lv." + Math.max(1, Number(g.blockjam.best) || 1),
+    tapbird: "최고 " + num(g.tapbird.best),
+    neonflight: "원작"
   };
   const has = {
     blocks: Number(g.blocks.best) > 0,
@@ -1106,7 +1211,9 @@ function renderLobby() {
     neon: true,
     emoji: (Number(g.emoji.best) || 1) > 1,
     ballrun: Number(g.ballrun.best) > 0,
-    blockjam: (Number(g.blockjam.best) || 1) > 1
+    blockjam: (Number(g.blockjam.best) || 1) > 1,
+    tapbird: Number(g.tapbird.best) > 0,
+    neonflight: true
   };
   GAME_IDS.forEach((id) => {
     const el = document.querySelector('.gcard[data-game="' + id + '"] .gr');
@@ -5101,6 +5208,684 @@ if ("serviceWorker" in navigator) {
 })();
 
 </script>
+<script>
+/* =====================================================================
+   9. Tap Fly Bird — 탭해서 나는 플래피 버드 스타일 아케이드
+   ===================================================================== */
+(function () {
+  const canvas = document.getElementById("tfbCanvas");
+  if (!canvas) return;
+  const ctx = canvas.getContext("2d");
+  const scoreEl = document.getElementById("tfbScore");
+  const coinEl = document.getElementById("tfbCoins");
+  const bestEl = document.getElementById("tfbBest");
+  const soundBtn = document.getElementById("tfbSound");
+  const restartBtn = document.getElementById("tfbRestart");
+  const overEl = document.getElementById("tfbOver");
+  const overTitle = document.getElementById("tfbOverTitle");
+  const overSub = document.getElementById("tfbOverSub");
+  const overScoreEl = document.getElementById("tfbOverScore");
+  const overBestEl = document.getElementById("tfbOverBest");
+  const overCoinsEl = document.getElementById("tfbOverCoins");
+  const overPipesEl = document.getElementById("tfbOverPipes");
+  const againBtn = document.getElementById("tfbAgain");
+  const lobbyBtn = document.getElementById("tfbToLobby");
+
+  const data = gameData("tapbird");
+  let best = Math.max(0, Number(data.best) || 0);
+  let lifeCoins = Math.max(0, Number(data.coins) || 0);
+
+  /* 논리 좌표: 가로 360 고정, 세로는 화면 비율 */
+  const VW = 360;
+  const GRAV = 1560;
+  const FLAP = -452;
+  const BX = 104;
+  const BR = 13.5;
+  const PW = 60;
+  const GAP = 144;
+  const SPACING = 210;
+  const SPEED = 156;
+  const GROUND_H = 78;
+
+  let W = VW, H = 640, sc = 1, dpr = 1, groundY = 562;
+  let state = "ready";                 // ready | playing | over
+  let raf = 0, lastT = 0, time = 0;
+  let by = 268, vy = 0, rot = 0, wingPhase = 0, flapT = 0;
+  let pipes = [], parts = [], clouds = [];
+  let score = 0, coinGot = 0, pipesPassed = 0;
+  let scroll = 0, shake = 0, flash = 0, overTimer = 0, onGround = false, isNew = false;
+  let laidOut = false;
+
+  function rnd(a, b) { return a + Math.random() * (b - a); }
+  function clamp(v, a, b) { return v < a ? a : v > b ? b : v; }
+  function TAU() { return Math.PI * 2; }
+
+  /* ------------------------------------------------ 레이아웃 · 배경 요소 */
+  function layout() {
+    const host = canvas.parentElement;
+    const rect = host ? host.getBoundingClientRect() : null;
+    const cw = Math.max(260, Math.round((rect && rect.width) || 360));
+    const ch = Math.max(320, Math.round((rect && rect.height) || 640));
+    dpr = Math.min(3, window.devicePixelRatio || 1);
+    sc = cw / VW;
+    W = VW;
+    H = ch / sc;
+    canvas.width = Math.round(cw * dpr);
+    canvas.height = Math.round(ch * dpr);
+    groundY = H - GROUND_H;
+    if (!laidOut) { by = H * 0.42; laidOut = true; }
+    by = Math.min(by, groundY - BR - 1);
+    makeScenery();
+  }
+
+  function makeScenery() {
+    clouds = [];
+    for (let i = 0; i < 7; i++) {
+      clouds.push({ x: rnd(0, W + 140), y: rnd(H * 0.05, H * 0.44), s: rnd(0.5, 1.2), v: rnd(0.5, 1.3) });
+    }
+  }
+
+  /* ------------------------------------------------ 상태 */
+  function hud() {
+    scoreEl.textContent = String(score);
+    coinEl.textContent = String(coinGot);
+    bestEl.textContent = String(best);
+  }
+
+  function reset() {
+    state = "ready";
+    vy = 0; rot = 0; wingPhase = 0; flapT = 0;
+    by = H * 0.42;
+    pipes = []; parts = [];
+    score = 0; coinGot = 0; pipesPassed = 0;
+    scroll = 0; shake = 0; flash = 0; overTimer = 0; onGround = false; isNew = false;
+    overEl.hidden = true;
+    hud();
+  }
+
+  function start() {
+    reset();
+    state = "playing";
+    vy = FLAP; flapT = 1; wingPhase = 0;
+    Snd.flap();
+  }
+
+  function flap() {
+    if (state !== "playing") return;
+    vy = FLAP; flapT = 1; wingPhase = 0;
+    Snd.flap();
+  }
+
+  function spawnPipe() {
+    const top = rnd(58, Math.max(70, groundY - GAP - 58));
+    pipes.push({
+      x: W + 12,
+      top: top,
+      passed: false,
+      coin: Math.random() < 0.72 ? { dx: PW + rnd(28, 46), y: top + GAP * 0.5 + rnd(-22, 22), got: false, spin: rnd(0, TAU()) } : null
+    });
+  }
+
+  function circleRect(cx, cy, r, rx, ry, rw, rh) {
+    if (rh <= 0 || rw <= 0) return false;
+    const nx = Math.max(rx, Math.min(cx, rx + rw));
+    const ny = Math.max(ry, Math.min(cy, ry + rh));
+    const dx = cx - nx, dy = cy - ny;
+    return dx * dx + dy * dy < r * r;
+  }
+
+  function burst(x, y, color, n) {
+    const k = n || 10;
+    for (let i = 0; i < k; i++) {
+      const a = Math.random() * TAU(), sp = rnd(40, 160);
+      parts.push({ x: x, y: y, vx: Math.cos(a) * sp, vy: Math.sin(a) * sp - 40, life: 0.7, max: 0.7, c: color || "#ffd94a", r: rnd(1.5, 3.3) });
+    }
+  }
+
+  function die(kind) {
+    if (state !== "playing") return;
+    state = "over";
+    onGround = kind === "ground";
+    isNew = score > best && score > 0;
+    if (score > best) best = score;
+    lifeCoins += coinGot;
+    data.best = best;
+    data.coins = lifeCoins;
+    data.plays = (Number(data.plays) || 0) + 1;
+    data.last = score;
+    saveStore();
+    Snd.lose();
+    shake = 1; flash = 0.8;
+    burst(BX, by, kind === "ground" ? "#c8b98a" : "#7fd45a", 14);
+    overTimer = kind === "ground" ? 0.2 : 0.42;
+    hud();
+  }
+
+  function showCard() {
+    overEl.hidden = false;
+    overTitle.textContent = isNew ? "새 기록!" : "게임 오버";
+    overSub.textContent = onGround ? "바닥에 떨어졌어요" : "파이프에 부딪혔어요";
+    overScoreEl.textContent = String(score);
+    overBestEl.textContent = String(best);
+    overCoinsEl.textContent = String(coinGot);
+    overPipesEl.textContent = String(pipesPassed);
+  }
+
+  /* ------------------------------------------------ 업데이트 */
+  function step(dt) {
+    time += dt;
+    wingPhase += dt * (flapT > 0.02 ? 26 : 8);
+    flapT = Math.max(0, flapT - dt * 2.0);
+    if (shake > 0) shake = Math.max(0, shake - dt * 2.6);
+    if (flash > 0) flash = Math.max(0, flash - dt * 2.0);
+
+    for (let i = parts.length - 1; i >= 0; i--) {
+      const q = parts[i];
+      q.vy += 420 * dt;
+      q.x += q.vx * dt; q.y += q.vy * dt;
+      q.life -= dt;
+      if (q.life <= 0) parts.splice(i, 1);
+    }
+
+    if (state === "playing") {
+      const spd = SPEED + Math.min(54, Math.max(0, pipesPassed - 4) * 1.8);
+      scroll += spd * dt;
+      vy += GRAV * dt;
+      by += vy * dt;
+      if (by < BR) { by = BR; if (vy < 0) vy = 0; }
+      rot += (clamp(vy / 900, -0.55, 1.3) - rot) * Math.min(1, dt * 7);
+
+      if (!pipes.length || pipes[pipes.length - 1].x < W - SPACING) spawnPipe();
+
+      for (let i = pipes.length - 1; i >= 0; i--) {
+        const p = pipes[i];
+        p.x -= spd * dt;
+        if (!p.passed && p.x + PW < BX - 2) {
+          p.passed = true;
+          score++; pipesPassed++;
+          Snd.clear(1);
+          hud();
+        }
+        if (p.coin && !p.coin.got) {
+          const cx = p.x + p.coin.dx;
+          p.coin.spin += dt * 4.4;
+          if (Math.hypot(BX - cx, by - p.coin.y) < BR + 11) {
+            p.coin.got = true;
+            coinGot++; score++;
+            Snd.coin();
+            burst(cx, p.coin.y, "#ffd94a", 8);
+            hud();
+          }
+        }
+        if (p.x + PW + 20 < 0) { pipes.splice(i, 1); continue; }
+        if (circleRect(BX, by, BR * 0.84, p.x, 0, PW, p.top) ||
+            circleRect(BX, by, BR * 0.84, p.x, p.top + GAP, PW, groundY - (p.top + GAP))) {
+          by = Math.max(BR + 1, by);
+          die("pipe");
+          break;
+        }
+      }
+
+      if (state === "playing" && by + BR * 0.86 >= groundY) {
+        by = groundY - BR * 0.86;
+        die("ground");
+      }
+    } else if (state === "over") {
+      if (!onGround) {
+        vy += GRAV * dt;
+        by += vy * dt;
+        if (by >= groundY - BR * 0.86) { by = groundY - BR * 0.86; vy = 0; onGround = true; }
+        rot += (clamp(vy / 900, -0.55, 1.4) - rot) * Math.min(1, dt * 7);
+      } else {
+        rot += (1.5 - rot) * Math.min(1, dt * 8);
+      }
+      if (overTimer > 0) {
+        overTimer -= dt;
+        if (overTimer <= 0) showCard();
+      }
+    } else {
+      by = H * 0.42 + Math.sin(time * 3.1) * 7;
+      rot = Math.sin(time * 3.1) * 0.07;
+    }
+  }
+
+  /* ------------------------------------------------ 그리기 */
+  function drawSky() {
+    const g = ctx.createLinearGradient(0, 0, 0, groundY);
+    g.addColorStop(0, "#5cc6f2");
+    g.addColorStop(0.5, "#a3e1fb");
+    g.addColorStop(1, "#dcf5ff");
+    ctx.fillStyle = g;
+    ctx.fillRect(0, 0, W, groundY + 2);
+    /* 해 */
+    ctx.save();
+    ctx.globalAlpha = 0.5;
+    const sg = ctx.createRadialGradient(W - 62, H * 0.16, 6, W - 62, H * 0.16, 58);
+    sg.addColorStop(0, "#fffbe0");
+    sg.addColorStop(1, "rgba(255,251,224,0)");
+    ctx.fillStyle = sg;
+    ctx.beginPath(); ctx.arc(W - 62, H * 0.16, 58, 0, TAU()); ctx.fill();
+    ctx.restore();
+    ctx.fillStyle = "rgba(255,255,255,.9)";
+    ctx.beginPath(); ctx.arc(W - 62, H * 0.16, 17, 0, TAU()); ctx.fill();
+  }
+
+  function cloud(x, y, s) {
+    ctx.save();
+    ctx.translate(x, y);
+    ctx.scale(s, s);
+    ctx.fillStyle = "rgba(255,255,255,.86)";
+    ctx.beginPath();
+    ctx.arc(0, 0, 14, 0, TAU());
+    ctx.arc(15, -5, 18, 0, TAU());
+    ctx.arc(32, 1, 13, 0, TAU());
+    ctx.arc(15, 8, 16, 0, TAU());
+    ctx.fill();
+    ctx.restore();
+  }
+
+  function drawClouds() {
+    const span = W + 180;
+    for (let i = 0; i < clouds.length; i++) {
+      const c = clouds[i];
+      let x = c.x - (scroll * 0.2 + time * 5) * c.v;
+      x = ((x % span) + span) % span - 60;
+      cloud(x, c.y, c.s);
+    }
+  }
+
+  function drawHills() {
+    const y = groundY + 3;
+    let off = -((scroll * 0.3) % 160);
+    ctx.fillStyle = "#a8e08a";
+    for (let i = -1; i < 5; i++) {
+      const x = off + i * 160 + 46;
+      ctx.beginPath();
+      ctx.moveTo(x - 100, y);
+      ctx.quadraticCurveTo(x, y - 78, x + 100, y);
+      ctx.closePath();
+      ctx.fill();
+    }
+    off = -((scroll * 0.52) % 116);
+    ctx.fillStyle = "#8bd268";
+    for (let i = -1; i < 6; i++) {
+      const x = off + i * 116 + 20;
+      ctx.beginPath();
+      ctx.arc(x, y - 3, 33, Math.PI, 0);
+      ctx.closePath();
+      ctx.fill();
+    }
+  }
+
+  function pipeHalf(x, y, h, isTop) {
+    if (h <= 0) return;
+    const g = ctx.createLinearGradient(x, 0, x + PW, 0);
+    g.addColorStop(0, "#2c8a37");
+    g.addColorStop(0.16, "#6bd777");
+    g.addColorStop(0.52, "#45b356");
+    g.addColorStop(1, "#207a33");
+    ctx.fillStyle = g;
+    ctx.fillRect(x, y, PW, h);
+    ctx.strokeStyle = "rgba(16,70,30,.85)";
+    ctx.lineWidth = 2.2;
+    ctx.strokeRect(x + 1.1, y + 1.1, PW - 2.2, h - 2.2);
+
+    const capH = Math.min(22, h), capW = PW + 12;
+    const capY = isTop ? y + h - capH : y;
+    const cg = ctx.createLinearGradient(x - 6, 0, x + PW + 6, 0);
+    cg.addColorStop(0, "#2c8a37");
+    cg.addColorStop(0.18, "#79e384");
+    cg.addColorStop(0.56, "#4abc5c");
+    cg.addColorStop(1, "#1f7532");
+    ctx.fillStyle = cg;
+    ctx.fillRect(x - 6, capY, capW, capH);
+    ctx.strokeStyle = "rgba(16,70,30,.85)";
+    ctx.lineWidth = 2.2;
+    ctx.strokeRect(x - 4.9, capY + 1.1, capW - 2.2, capH - 2.2);
+    ctx.fillStyle = "rgba(8,46,18,.16)";
+    if (isTop) ctx.fillRect(x, capY + capH - 4, PW, 4);
+    else ctx.fillRect(x, capY, PW, 4);
+  }
+
+  function drawPipes() {
+    for (let i = 0; i < pipes.length; i++) {
+      const p = pipes[i];
+      pipeHalf(p.x, 0, p.top, true);
+      pipeHalf(p.x, p.top + GAP, groundY - (p.top + GAP), false);
+    }
+  }
+
+  function drawCoins() {
+    for (let i = 0; i < pipes.length; i++) {
+      const p = pipes[i];
+      if (!p.coin || p.coin.got) continue;
+      const x = p.x + p.coin.dx, y = p.coin.y;
+      const sx = Math.abs(Math.cos(p.coin.spin));
+      ctx.save();
+      ctx.translate(x, y);
+      ctx.scale(Math.max(0.22, sx), 1);
+      const g = ctx.createRadialGradient(-2.5, -3, 1, 0, 0, 11);
+      g.addColorStop(0, "#fff8c8");
+      g.addColorStop(0.55, "#ffd94a");
+      g.addColorStop(1, "#dfa30f");
+      ctx.fillStyle = g;
+      ctx.beginPath(); ctx.arc(0, 0, 10.5, 0, TAU()); ctx.fill();
+      ctx.strokeStyle = "#c98d0c"; ctx.lineWidth = 1.5; ctx.stroke();
+      ctx.fillStyle = "rgba(255,255,255,.8)";
+      ctx.beginPath(); ctx.arc(-3.2, -3.4, 3, 0, TAU()); ctx.fill();
+      ctx.restore();
+    }
+  }
+
+  function drawGround() {
+    const gy = groundY;
+    ctx.fillStyle = "#7ecb52";
+    ctx.fillRect(0, gy, W, 17);
+    ctx.fillStyle = "#63b93f";
+    ctx.fillRect(0, gy + 17, W, 6);
+    const g = ctx.createLinearGradient(0, gy + 23, 0, H);
+    g.addColorStop(0, "#e9d6a8");
+    g.addColorStop(0.4, "#dcc492");
+    g.addColorStop(1, "#c6a970");
+    ctx.fillStyle = g;
+    ctx.fillRect(0, gy + 23, W, H - gy - 23);
+    ctx.fillStyle = "rgba(255,255,255,.26)";
+    const off = -((scroll * 1.05) % 36);
+    for (let x = off; x < W + 36; x += 36) ctx.fillRect(x, gy + 3, 17, 4);
+    ctx.fillStyle = "rgba(120,90,40,.14)";
+    const off2 = -((scroll * 1.05 + 18) % 44);
+    for (let x = off2; x < W + 44; x += 44) ctx.fillRect(x, gy + 30, 22, 3);
+  }
+
+  function drawParticles() {
+    for (let i = 0; i < parts.length; i++) {
+      const q = parts[i];
+      ctx.globalAlpha = Math.max(0, q.life / q.max);
+      ctx.fillStyle = q.c;
+      ctx.beginPath();
+      ctx.arc(q.x, q.y, q.r, 0, TAU());
+      ctx.fill();
+    }
+    ctx.globalAlpha = 1;
+  }
+
+  function drawBird() {
+    const ang = Math.sin(wingPhase) * (0.32 + 0.62 * flapT);
+    ctx.save();
+    ctx.translate(BX, by);
+    ctx.rotate(clamp(rot, -0.6, 1.5));
+
+    /* 꼬리 */
+    ctx.fillStyle = "#f0a52a";
+    ctx.beginPath();
+    ctx.moveTo(-8, -1);
+    ctx.lineTo(-22, -9);
+    ctx.lineTo(-21, 7);
+    ctx.closePath();
+    ctx.fill();
+
+    /* 몸통 */
+    const bg = ctx.createRadialGradient(-3, -4, 2, 0, 0, BR + 3);
+    bg.addColorStop(0, "#fff6b8");
+    bg.addColorStop(0.55, "#ffe066");
+    bg.addColorStop(1, "#f3b81f");
+    ctx.fillStyle = bg;
+    ctx.beginPath();
+    ctx.ellipse(0, 0, BR, BR * 0.96, 0, 0, TAU());
+    ctx.fill();
+    ctx.strokeStyle = "rgba(180,120,10,.55)";
+    ctx.lineWidth = 1.4;
+    ctx.stroke();
+
+    /* 배 */
+    ctx.fillStyle = "rgba(255,255,255,.5)";
+    ctx.beginPath();
+    ctx.ellipse(1, 4.5, BR * 0.6, BR * 0.42, 0, 0, TAU());
+    ctx.fill();
+
+    /* 머리띠 (흰 띠 + 뒤쪽 리본) */
+    ctx.save();
+    ctx.translate(1, -4.6);
+    ctx.rotate(-0.2);
+    ctx.fillStyle = "#ffffff";
+    ctx.fillRect(-11.5, -3.4, 23, 6.8);
+    ctx.fillStyle = "rgba(200,214,226,.75)";
+    ctx.fillRect(-11.5, 2.1, 23, 1.3);
+    ctx.restore();
+    ctx.fillStyle = "#ffffff";
+    ctx.beginPath();
+    ctx.moveTo(-9.4, -6.2);
+    ctx.lineTo(-19, -12.4);
+    ctx.lineTo(-15.4, -3.6);
+    ctx.closePath();
+    ctx.fill();
+    ctx.beginPath();
+    ctx.moveTo(-9.4, -2.2);
+    ctx.lineTo(-18.4, 3.2);
+    ctx.lineTo(-13.6, -6.4);
+    ctx.closePath();
+    ctx.fill();
+    ctx.beginPath();
+    ctx.arc(-10.4, -4.6, 2.6, 0, TAU());
+    ctx.fill();
+
+    /* 눈 */
+    ctx.fillStyle = "#ffffff";
+    ctx.beginPath(); ctx.arc(5.6, -3.4, 4.4, 0, TAU()); ctx.fill();
+    ctx.fillStyle = "#22303c";
+    ctx.beginPath(); ctx.arc(6.7, -3.4, 2.3, 0, TAU()); ctx.fill();
+    ctx.fillStyle = "#ffffff";
+    ctx.beginPath(); ctx.arc(7.6, -4.4, 0.85, 0, TAU()); ctx.fill();
+
+    /* 볼 */
+    ctx.fillStyle = "rgba(255,132,132,.45)";
+    ctx.beginPath(); ctx.arc(3.6, 4.4, 3.2, 0, TAU()); ctx.fill();
+
+    /* 부리 */
+    ctx.fillStyle = "#f79a20";
+    ctx.beginPath();
+    ctx.moveTo(10.2, 0.4);
+    ctx.lineTo(21.6, 3.4);
+    ctx.lineTo(10.4, 7.6);
+    ctx.closePath();
+    ctx.fill();
+    ctx.strokeStyle = "rgba(170,90,10,.5)";
+    ctx.lineWidth = 1;
+    ctx.stroke();
+    ctx.fillStyle = "rgba(220,120,10,.55)";
+    ctx.beginPath();
+    ctx.moveTo(10.6, 4.2);
+    ctx.lineTo(21.2, 3.6);
+    ctx.lineTo(10.8, 6.2);
+    ctx.closePath();
+    ctx.fill();
+
+    /* 날개 (펄럭임) */
+    ctx.save();
+    ctx.translate(-1.5, 2.6);
+    ctx.rotate(ang);
+    const wg = ctx.createLinearGradient(0, -6, 0, 7);
+    wg.addColorStop(0, "#ffd84d");
+    wg.addColorStop(1, "#eb9f16");
+    ctx.fillStyle = wg;
+    ctx.beginPath();
+    ctx.ellipse(-3, 0, 9.6, 6.4, 0, 0, TAU());
+    ctx.fill();
+    ctx.strokeStyle = "rgba(176,116,10,.5)";
+    ctx.lineWidth = 1.1;
+    ctx.stroke();
+    ctx.restore();
+
+    ctx.restore();
+  }
+
+  function drawReadyText() {
+    const cx = W / 2;
+    ctx.textAlign = "center";
+    ctx.textBaseline = "alphabetic";
+    ctx.font = "900 27px -apple-system,BlinkMacSystemFont,'Apple SD Gothic Neo','Noto Sans KR','Segoe UI',sans-serif";
+    ctx.lineWidth = 6;
+    ctx.strokeStyle = "rgba(10,60,88,.34)";
+    ctx.strokeText("Tap to Fly!", cx, H * 0.28);
+    ctx.fillStyle = "#ffffff";
+    ctx.fillText("Tap to Fly!", cx, H * 0.28);
+    ctx.font = "800 12.5px -apple-system,BlinkMacSystemFont,'Apple SD Gothic Neo','Noto Sans KR','Segoe UI',sans-serif";
+    ctx.lineWidth = 5;
+    ctx.strokeStyle = "rgba(11,58,84,.26)";
+    ctx.strokeText("화면을 탭 · Space · ↑", cx, H * 0.28 + 25);
+    ctx.fillStyle = "rgba(255,255,255,.96)";
+    ctx.fillText("화면을 탭 · Space · ↑", cx, H * 0.28 + 25);
+
+    /* 탭 유도 링 */
+    const k = (time % 1.6) / 1.6;
+    ctx.globalAlpha = 0.5 * (1 - k);
+    ctx.strokeStyle = "#ffffff";
+    ctx.lineWidth = 3;
+    ctx.beginPath();
+    ctx.arc(cx, H * 0.44, 18 + k * 34, 0, TAU());
+    ctx.stroke();
+    ctx.globalAlpha = 1;
+  }
+
+  function draw() {
+    const k = dpr * sc;
+    ctx.setTransform(k, 0, 0, k, 0, 0);
+    let sx = 0, sy = 0;
+    if (shake > 0) { sx = (Math.random() - 0.5) * 9 * shake; sy = (Math.random() - 0.5) * 9 * shake; }
+    ctx.save();
+    ctx.translate(sx, sy);
+    drawSky();
+    drawClouds();
+    drawHills();
+    drawPipes();
+    drawCoins();
+    drawGround();
+    drawParticles();
+    drawBird();
+    if (state === "ready") drawReadyText();
+    ctx.restore();
+    if (flash > 0) {
+      ctx.fillStyle = "rgba(255,86,86," + (flash * 0.42) + ")";
+      ctx.fillRect(0, 0, W, H);
+    }
+  }
+
+  function frame(ts) {
+    raf = requestAnimationFrame(frame);
+    if (!lastT) lastT = ts;
+    let dt = (ts - lastT) / 1000;
+    lastT = ts;
+    if (dt > 0.05) dt = 0.05;
+    step(dt);
+    draw();
+  }
+
+  /* ------------------------------------------------ 입력 */
+  function tap() {
+    if (activeGame !== "tapbird") return;
+    Snd.unlock();
+    if (state === "ready") { start(); return; }
+    if (state === "playing") flap();
+  }
+
+  canvas.addEventListener("pointerdown", function (e) {
+    e.preventDefault();
+    tap();
+  }, { passive: false });
+
+  window.addEventListener("keydown", function (e) {
+    if (activeGame !== "tapbird") return;
+    if (e.key === " " || e.key === "Spacebar" || e.key === "ArrowUp" || e.key === "w" || e.key === "W") {
+      if (state === "ready" || state === "playing") { e.preventDefault(); tap(); }
+    }
+  });
+
+  againBtn.addEventListener("click", function () { Snd.unlock(); start(); });
+  lobbyBtn.addEventListener("click", function () { Snd.unlock(); showLobby(); });
+  restartBtn.addEventListener("click", function () { Snd.unlock(); start(); });
+  if (soundBtn) soundBtn.textContent = Snd.muted ? "🔇" : "🔊";
+  soundBtn.addEventListener("click", function () { soundBtn.textContent = Snd.toggle() ? "🔇" : "🔊"; });
+
+  let rt = 0;
+  window.addEventListener("resize", function () {
+    clearTimeout(rt);
+    rt = setTimeout(function () {
+      if (activeGame !== "tapbird") return;
+      layout();
+      draw();
+    }, 150);
+  });
+
+  onEnter.tapbird = function () {
+    layout();
+    reset();
+    if (!raf) { lastT = 0; raf = requestAnimationFrame(frame); }
+  };
+  onLeave.tapbird = function () {
+    if (raf) { cancelAnimationFrame(raf); raf = 0; }
+    lastT = 0;
+  };
+
+  hud();
+
+  /* 테스트용 */
+  window.__games = window.__games || {};
+  window.__games.tapbird = {
+    get state() {
+      return {
+        state: state, score: score, coins: coinGot, pipesPassed: pipesPassed, best: best,
+        x: BX, y: Math.round(by * 10) / 10, vy: Math.round(vy), rot: Math.round(rot * 100) / 100,
+        pipes: pipes.length, overShown: overEl.hidden === false, w: W, h: Math.round(H), spd: Math.round(SPEED + Math.min(54, Math.max(0, pipesPassed - 4) * 1.8)),
+        groundY: Math.round(groundY), dpr: dpr, raf: raf, gap: GAP, speed: SPEED, scoreText: scoreEl.textContent
+      };
+    },
+    start: start,
+    tap: tap,
+    flap: flap,
+    over: function () { die("pipe"); },
+    restart: reset,
+    setBest: function (v) { best = v; hud(); },
+    pipeList: function () {
+      return pipes.map(function (p) { return { x: Math.round(p.x), top: Math.round(p.top), passed: p.passed, coin: !!p.coin && !p.coin.got }; });
+    },
+    gapCenter: function (i) { const p = pipes[i]; return p ? p.top + GAP / 2 : null; }
+  };
+})();
+</script>
+<script>
+/* =====================================================================
+   10. Neon Flight — 원작(neon-flight 저장소)을 iframe 으로 그대로 실행
+   ===================================================================== */
+(function () {
+  const frame = document.getElementById("nflFrame");
+  if (!frame) return;
+  const againBtn = document.getElementById("nflNew");
+  const SRC = "/neon-flight/";
+  let armed = false;
+
+  function load() {
+    frame.src = SRC + "?v=" + Date.now().toString(36);
+  }
+  function unload() {
+    frame.src = "about:blank";   /* 로비로 나가면 백그라운드에서 계속 돌지 않게 정리 */
+  }
+
+  onEnter.neonflight = function () { armed = true; load(); };
+  onLeave.neonflight = function () { unload(); };
+  if (againBtn) againBtn.addEventListener("click", function () {
+    if (activeGame !== "neonflight") return;
+    Snd.unlock();
+    load();
+  });
+  window.__games = window.__games || {};
+  window.__games.neonflight = {
+    get state() { return { armed: armed, src: frame.getAttribute("src") || "" }; },
+    reload: load,
+    clear: unload
+  };
+})();
+</script>
+
 <script>
 /* 시작 화면: 주소 해시(#maze 등)가 있으면 그 게임, 없으면 로비 */
 (function () {
