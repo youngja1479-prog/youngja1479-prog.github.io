@@ -1,0 +1,36 @@
+{
+  "id": "/study/ingang/",
+  "name": "인강 런처",
+  "short_name": "인강",
+  "description": "이투스 · 메가스터디 · 대성마이맥 · 오르비 클래스를 1탭으로 여는 통합 런처",
+  "lang": "ko",
+  "dir": "ltr",
+  "start_url": "/study/ingang/",
+  "scope": "/study/ingang/",
+  "display": "standalone",
+  "display_override": ["standalone", "minimal-ui"],
+  "orientation": "portrait",
+  "background_color": "#0d0d0f",
+  "theme_color": "#0d0d0f",
+  "categories": ["education", "productivity"],
+  "icons": [
+    {
+      "src": "icons/icon-192.png",
+      "sizes": "192x192",
+      "type": "image/png",
+      "purpose": "any"
+    },
+    {
+      "src": "icons/icon-512.png",
+      "sizes": "512x512",
+      "type": "image/png",
+      "purpose": "any"
+    },
+    {
+      "src": "icons/icon-maskable-512.png",
+      "sizes": "512x512",
+      "type": "image/png",
+      "purpose": "maskable"
+    }
+  ]
+}
