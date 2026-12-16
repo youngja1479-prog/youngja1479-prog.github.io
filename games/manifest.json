@@ -2,7 +2,7 @@
   "id": "/games/",
   "name": "GKC 미니게임",
   "short_name": "미니게임",
-  "description": "광고 없는 미니게임 10종 — 컬러 블록 탈출 · 블록 블라스트 · 페인트 미로 · 슬라이드 퍼즐 · 화살표 탈출 · 이모지 찾기 · Ball & Run · Tap Fly Bird · Neon Flight · 보너스 네온 서바이벌(5분 체험판)",
+  "description": "광고 없는 미니게임 10종 — 컬러 블록 탈출 · 블록 블라스트 · 페인트 미로 · 슬라이드 퍼즐 · 화살표 탈출 · Snake Eat Apple · 이모지 찾기 · Ball & Run · Tap Fly Bird · Neon Flight",
   "lang": "ko",
   "dir": "ltr",
   "start_url": "/games/",

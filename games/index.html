@@ -44,11 +44,6 @@ body[data-game="arrows"]{
   --fg:#1f2433; --dim:#98a1b6; --surf:rgba(24,28,42,.05); --line:rgba(24,28,42,.09);
   --pill:#fff; --pillfg:#1f2433; --tc:#f5f7fc;
 }
-body[data-game="neon"]{
-  --bg:radial-gradient(120% 70% at 50% 0%,#0b2340 0%,#060c1c 60%,#04060f 100%);
-  --fg:#dff6ff; --dim:#7d9ab3; --surf:rgba(77,243,255,.07); --line:rgba(77,243,255,.20);
-  --pill:rgba(77,243,255,.17); --pillfg:#bff6ff; --tc:#04060f;
-}
 #app{display:flex;flex-direction:column;height:100dvh;max-width:520px;margin:0 auto}
 
 /* ============ 게임 상단 바 (← 로비) ============ */
@@ -123,7 +118,6 @@ body[data-game="lobby"]{
 .gcard .gr{margin-top:9px;font-size:8px;font-weight:750;color:#96a8d8;letter-spacing:-.02em;white-space:nowrap}
 .gcard .gr.on{color:#7de3ff}
 .gcard .gb{margin-top:3px;font-size:6.5px;font-weight:900;letter-spacing:.06em;color:#06232b;background:#7de3ff;border-radius:999px;padding:1px 4px;line-height:1.35}
-.gcard.neon{border-color:rgba(125,227,255,.34);background:linear-gradient(180deg,rgba(125,227,255,.17),rgba(80,160,255,.05))}
 .lsec.online{
   flex:0 0 auto;padding:11px;gap:8px;
   background:linear-gradient(180deg,rgba(125,227,255,.16) 0%,rgba(80,160,255,.05) 100%);
@@ -657,12 +651,11 @@ body[data-game="blockjam"]{
 .cbj-rows .btn{flex:1;padding:13px 10px;background:#7de3ff;color:#08243a;font-weight:850}
 .cbj-rows .btn.ghost{background:transparent;color:#cfc6ea;border:1px solid rgba(255,255,255,.2);font-weight:800}
 
-/* ============ 5. 네온 서바이벌 체험판 ============ */
+/* ============ 공용 · iframe 게임 뷰 (Neon Flight) ============ */
 .nt-wrap{width:100%;flex:1;display:flex;flex-direction:column;min-height:0}
 .nt-head{width:100%;display:flex;align-items:center;justify-content:space-between;padding:2px 12px 8px}
 .nt-title{flex:1;min-width:0;font-size:13px;font-weight:750;letter-spacing:-.02em}
 .nt-title em{display:block;font-style:normal;font-size:10.5px;color:var(--dim);font-weight:600;margin-top:2px;letter-spacing:.02em}
-.nt-bonus{display:inline-block;font-size:9px;font-weight:850;letter-spacing:.06em;color:#04202b;background:linear-gradient(180deg,#9df3ff,#4df3ff);border-radius:20px;padding:2px 7px;margin-left:4px;vertical-align:2px;box-shadow:0 0 14px rgba(77,243,255,.55)}
 .nt-stage{position:relative;flex:1;min-height:0;display:flex;align-items:stretch;justify-content:center;width:100%}
 .nt-frame{position:relative;flex:1;min-height:0;width:100%;display:flex;background:#04060f}
 .nt-frame iframe{width:100%;height:100%;border:0;display:block;background:#04060f;touch-action:auto}
@@ -720,8 +713,77 @@ body[data-game="neonflight"]{
 .tfb-rows .btn{width:100%;padding:13px 10px;background:#2fb2e8;color:#fff;font-weight:900;font-size:13.5px}
 .tfb-rows .btn.ghost{background:transparent;color:#3d7691;border:1px solid rgba(15,60,86,.2);font-weight:800}
 
+/* ============ 5. Snake Eat Apple ============ */
+body[data-game="snake"]{
+  --bg:linear-gradient(180deg,#f2fdee 0%,#ddf6e4 58%,#cdf0dc 100%);
+  --fg:#17432d; --dim:#5f8e77; --surf:rgba(255,255,255,.7); --line:rgba(23,67,45,.14);
+  --pill:rgba(35,140,80,.14); --pillfg:#1f8a4c; --tc:#fff;
+}
+#view-snake{padding:0}
+.sn-wrap{position:relative;flex:1;min-height:0;width:100%;display:flex;flex-direction:column;align-items:center;gap:6px;padding:0 6px calc(8px + env(safe-area-inset-bottom,0px))}
+.sn-hud{width:100%;display:flex;align-items:center;gap:7px;padding:6px 2px 0;flex:0 0 auto}
+.sn-score{
+  display:flex;align-items:center;gap:5px;height:38px;padding:0 14px;border-radius:999px;background:#fff;
+  border:1px solid rgba(23,67,45,.12);box-shadow:0 3px 10px rgba(28,90,58,.12)
+}
+.sn-score em{font-style:normal;font-size:15px;line-height:1}
+.sn-score b{font-size:19px;font-weight:900;letter-spacing:-.04em;color:#1d6b41;font-variant-numeric:tabular-nums}
+.sn-score.bump b{animation:snBump .3s cubic-bezier(.3,1.4,.6,1)}
+@keyframes snBump{0%{transform:scale(1)}45%{transform:scale(1.2)}100%{transform:scale(1)}}
+.sn-chip{
+  display:flex;align-items:center;gap:4px;height:30px;padding:0 10px;border-radius:999px;font-size:11.5px;font-weight:800;
+  color:#3f7558;background:rgba(255,255,255,.72);border:1px solid rgba(23,67,45,.1);letter-spacing:-.02em
+}
+.sn-chip b{font-weight:900;color:#1d6b41;font-variant-numeric:tabular-nums}
+.sn-tools{margin-left:auto;display:flex;gap:6px}
+.sn-tools .icon-btn{width:36px;height:36px;font-size:15px;background:rgba(255,255,255,.72);border-color:rgba(23,67,45,.12);color:#1d6b41}
+.sn-stage{position:relative;flex:1;min-height:0;width:100%;display:flex;align-items:center;justify-content:center}
+.sn-canvas{
+  display:block;border-radius:18px;touch-action:none;-webkit-user-select:none;user-select:none;-webkit-touch-callout:none;
+  box-shadow:0 14px 32px rgba(25,80,52,.18)
+}
+.sn-tip{flex:0 0 auto;font-size:10.5px;font-weight:700;color:#6a9880;letter-spacing:-.01em;text-align:center}
+.sn-pad{
+  flex:0 0 auto;display:grid;grid-template-columns:repeat(3,58px);grid-template-rows:repeat(3,54px);gap:7px;
+  touch-action:none;-webkit-user-select:none;user-select:none;-webkit-touch-callout:none
+}
+.sn-pad button{
+  border:1px solid rgba(23,67,45,.14);border-radius:16px;background:rgba(255,255,255,.9);color:#1f8a4c;
+  font:inherit;font-size:18px;line-height:1;display:grid;place-items:center;cursor:pointer;
+  box-shadow:0 3px 8px rgba(25,80,52,.12);transition:transform .1s,background .15s
+}
+.sn-pad button:active{transform:scale(.92);background:#8fe6a6}
+.sn-pad .up{grid-area:1/2/2/3}
+.sn-pad .left{grid-area:2/1/3/2}
+.sn-pad .down{grid-area:3/2/4/3}
+.sn-pad .right{grid-area:2/3/3/4}
+.sn-over{
+  position:absolute;inset:0;z-index:60;display:grid;place-items:center;padding:18px;border-radius:18px;
+  background:rgba(232,250,238,.74);backdrop-filter:blur(7px);-webkit-backdrop-filter:blur(7px);animation:snFade .2s ease-out
+}
+@keyframes snFade{from{opacity:0}to{opacity:1}}
+.sn-card{
+  width:100%;max-width:300px;background:#fff;border:1px solid rgba(23,67,45,.1);border-radius:20px;padding:22px 18px;
+  text-align:center;box-shadow:0 22px 44px rgba(24,78,50,.22);animation:snRise .28s cubic-bezier(.2,1.2,.4,1)
+}
+@keyframes snRise{from{opacity:0;transform:translateY(12px) scale(.96)}to{opacity:1;transform:none}}
+.sn-card h2{font-size:18px;font-weight:900;color:#1d6b41;letter-spacing:-.03em}
+.sn-card p{font-size:12px;color:#6a9880;margin-top:6px;font-weight:650;letter-spacing:-.01em}
+.sn-big{margin-top:8px;font-size:52px;font-weight:900;letter-spacing:-.05em;line-height:1;color:#e6423f;text-shadow:0 6px 18px rgba(230,66,63,.18)}
+.sn-stats{display:flex;gap:7px;margin-top:14px}
+.sn-stats div{flex:1;background:rgba(35,140,80,.07);border-radius:13px;padding:9px 4px}
+.sn-stats em{display:block;font-style:normal;font-size:9px;font-weight:800;color:#77a08b;letter-spacing:-.01em}
+.sn-stats b{display:block;margin-top:3px;font-size:14.5px;font-weight:900;color:#1d6b41;letter-spacing:-.03em}
+.sn-rows{display:flex;gap:8px;margin-top:14px}
+.sn-rows .btn{flex:1;padding:13px 10px;background:#39b96a;color:#fff;font-weight:850;font-size:13.5px;box-shadow:0 6px 14px rgba(57,185,106,.28)}
+.sn-rows .btn.ghost{background:transparent;color:#4c8266;border:1px solid rgba(23,67,45,.18);box-shadow:none;font-weight:800}
+@media (max-height:720px){
+  .sn-pad{grid-template-columns:repeat(3,50px);grid-template-rows:repeat(3,44px)}
+  .sn-pad button{font-size:15px;border-radius:13px}
+  .sn-tip{display:none}
+}
+
 @keyframes spFall{to{transform:translateY(105vh) rotate(720deg);opacity:.85}}
-#view-neon{padding:0}
 @media (max-height:700px){
   .bb-score{font-size:38px}
   .bb-tray,.bb-slot{height:78px}
@@ -757,7 +819,7 @@ body[data-game="neonflight"]{
           <button class="gcard" type="button" data-game="maze" aria-label="페인트 미로 시작"><span class="gi">🎨</span><span class="gn">페인트<br>미로</span><span class="gr">Lv.1</span></button>
           <button class="gcard" type="button" data-game="slide" aria-label="슬라이드 퍼즐 시작"><span class="gi">🧩</span><span class="gn">슬라이드<br>퍼즐</span><span class="gr">4×4</span></button>
           <button class="gcard" type="button" data-game="arrows" aria-label="화살표 탈출 시작"><span class="gi">🏹</span><span class="gn">화살표<br>탈출</span><span class="gr">Lv.1</span></button>
-          <button class="gcard neon" type="button" data-game="neon" aria-label="보너스 네온 서바이벌 5분 체험판 시작"><span class="gi">⚡</span><span class="gn">네온<br>서바이벌</span><span class="gb">보너스</span><span class="gr on">5분 체험</span></button>
+          <button class="gcard" type="button" data-game="snake" aria-label="Snake Eat Apple 시작"><span class="gi">🐍</span><span class="gn">Snake<br>Eat Apple</span><span class="gr">사과 먹기</span></button>
           <button class="gcard" type="button" data-game="emoji" aria-label="이모지 찾기 시작"><span class="gi">🔍</span><span class="gn">이모지<br>찾기</span><span class="gr">Lv.1</span></button>
           <button class="gcard" type="button" data-game="ballrun" aria-label="Ball &amp; Run 시작"><span class="gi">⚽</span><span class="gn">Ball<br>&amp; Run</span><span class="gr">최고 0%</span></button>
           <button class="gcard" type="button" data-game="blockjam" aria-label="컬러 블록 탈출 시작"><span class="gi">🧱</span><span class="gn">컬러 블록<br>탈출</span><span class="gr">Lv.1</span></button>
@@ -895,17 +957,42 @@ body[data-game="neonflight"]{
     </div>
   </section>
 
-  <!-- ===== 5. 네온 서바이벌 체험판 (본편 heroes/index.html?trial=5m) ===== -->
-  <section class="view" id="view-neon" aria-label="네온 서바이벌 체험판">
-    <div class="nt-wrap">
-      <div class="nt-head">
-        <div class="nt-title">네온 서바이벌 <span class="nt-bonus">보너스</span><em>본편 일반 모드 5분 체험판</em></div>
-        <button class="icon-btn" id="ntNew" type="button" aria-label="체험판 다시 시작">↻</button>
+  <!-- ===== 5. Snake Eat Apple (클래식 스네이크) ===== -->
+  <section class="view" id="view-snake" aria-label="Snake Eat Apple">
+    <div class="sn-wrap">
+      <div class="sn-hud">
+        <div class="sn-score" id="snScoreWrap"><em>🍎</em><b id="snScore">0</b></div>
+        <div class="sn-chip">🏆 <b id="snBest">0</b></div>
+        <div class="sn-tools">
+          <button class="icon-btn" id="snSound" type="button" aria-label="효과음">🔊</button>
+          <button class="icon-btn" id="snRestart" type="button" aria-label="다시 시작">↻</button>
+        </div>
       </div>
-      <div class="nt-stage">
-        <div class="nt-frame"><iframe id="ntFrame" title="네온 서바이벌 체험판" src="about:blank" loading="lazy" allow="autoplay; gamepad; fullscreen; accelerometer; gyroscope" referrerpolicy="no-referrer-when-downgrade"></iframe></div>
+      <div class="sn-stage">
+        <canvas class="sn-canvas" id="snCanvas" aria-label="Snake Eat Apple 게임 화면"></canvas>
+        <div class="sn-over" id="snOver" hidden>
+          <div class="sn-card">
+            <h2 id="snOverTitle">게임 오버</h2>
+            <p id="snOverSub">벽에 부딪혔어요</p>
+            <div class="sn-big" id="snOverScore">0</div>
+            <div class="sn-stats">
+              <div><em>최고 기록</em><b id="snOverBest">0</b></div>
+              <div><em>뱀 길이</em><b id="snOverLen">3</b></div>
+            </div>
+            <div class="sn-rows">
+              <button class="btn" id="snAgain" type="button">다시 하기</button>
+              <button class="btn ghost" id="snToLobby" type="button">로비로</button>
+            </div>
+          </div>
+        </div>
       </div>
-      <div class="nt-foot">본편 「네온 서바이벌」은 youngja1479-prog.github.io/neon-survivor/heroes/</div>
+      <div class="sn-tip">스와이프 · 방향 버튼 · 키보드로 조종해요</div>
+      <div class="sn-pad" role="group" aria-label="방향 버튼">
+        <button class="up" type="button" data-dir="up" aria-label="위">▲</button>
+        <button class="left" type="button" data-dir="left" aria-label="왼쪽">◀</button>
+        <button class="down" type="button" data-dir="down" aria-label="아래">▼</button>
+        <button class="right" type="button" data-dir="right" aria-label="오른쪽">▶</button>
+      </div>
     </div>
   </section>
 
@@ -1142,10 +1229,10 @@ const Snd = (function () {
   };
 })();
 
-const THEME_COLOR = { lobby: "#1b2752", blocks: "#1b2752", maze: "#fdf9ea", slide: "#2c4b61", arrows: "#fbfcff", neon: "#04060f", emoji: "#fdfaff", ballrun: "#0b1a33", blockjam: "#1a1730", tapbird: "#8fd8f7", neonflight: "#050816" };
-const onEnter = { blocks: null, maze: null, slide: null, neon: null, emoji: null, ballrun: null, blockjam: null, tapbird: null, neonflight: null };
-const onLeave = { blocks: null, maze: null, slide: null, neon: null, emoji: null, ballrun: null, blockjam: null, tapbird: null, neonflight: null };
-const GAME_IDS = ["blocks", "maze", "slide", "arrows", "neon", "emoji", "ballrun", "blockjam", "tapbird", "neonflight"];
+const THEME_COLOR = { lobby: "#1b2752", blocks: "#1b2752", maze: "#fdf9ea", slide: "#2c4b61", arrows: "#fbfcff", snake: "#eefbe1", emoji: "#fdfaff", ballrun: "#0b1a33", blockjam: "#1a1730", tapbird: "#8fd8f7", neonflight: "#050816" };
+const onEnter = { blocks: null, maze: null, slide: null, snake: null, emoji: null, ballrun: null, blockjam: null, tapbird: null, neonflight: null };
+const onLeave = { blocks: null, maze: null, slide: null, snake: null, emoji: null, ballrun: null, blockjam: null, tapbird: null, neonflight: null };
+const GAME_IDS = ["blocks", "maze", "slide", "arrows", "snake", "emoji", "ballrun", "blockjam", "tapbird", "neonflight"];
 let activeGame = "lobby";
 
 function setRoute(hash, push) {
@@ -1179,7 +1266,7 @@ function renderLobby() {
     maze: "Lv." + Math.max(1, Number(g.maze.level) || 1),
     slide: best ? size + "×" + size + " " + best.moves + "수" : size + "×" + size,
     arrows: "Lv." + Math.max(1, Number(g.arrows.level) || 1),
-    neon: "5분 체험",
+    snake: Number(g.snake.best) > 0 ? "최고 " + num(g.snake.best) : "사과 먹기",
     emoji: "Lv." + Math.max(1, Number(g.emoji.best) || 1),
     ballrun: Number(g.ballrun.best) > 0 ? "최고 " + Math.round(Number(g.ballrun.best)) + "%" : "최고 0%",
     blockjam: "Lv." + Math.max(1, Number(g.blockjam.best) || 1),
@@ -1191,7 +1278,7 @@ function renderLobby() {
     maze: (Number(g.maze.level) || 1) > 1,
     slide: !!best,
     arrows: (Number(g.arrows.level) || 1) > 1,
-    neon: true,
+    snake: Number(g.snake.best) > 0,
     emoji: (Number(g.emoji.best) || 1) > 1,
     ballrun: Number(g.ballrun.best) > 0,
     blockjam: (Number(g.blockjam.best) || 1) > 1,
@@ -3153,30 +3240,434 @@ if ("serviceWorker" in navigator) {
 </script>
 <script>
 /* =====================================================================
-   5. 네온 서바이벌 체험판 — 본편(heroes/index.html?trial=5m)을 iframe 으로 그대로 실행
+   5. Snake Eat Apple — 15×15 클래식 스네이크 (스와이프 · D-Pad · 키보드)
    ===================================================================== */
 (function () {
-  const frame = document.getElementById("ntFrame");
-  const againBtn = document.getElementById("ntNew");
-  // 루트 기준 경로: 배포(https://youngja1479-prog.github.io)와 로컬 미리보기(:8099) 모두 같은 경로 규칙
-  const SRC = "/neon-survivor/heroes/?trial=5m";
-  let armed = false;
+  const canvas = document.getElementById("snCanvas");
+  if (!canvas) return;
+  const ctx = canvas.getContext("2d");
+  const stageEl = canvas.parentElement;
+  const scoreWrap = document.getElementById("snScoreWrap");
+  const scoreEl = document.getElementById("snScore");
+  const bestEl = document.getElementById("snBest");
+  const overEl = document.getElementById("snOver");
+  const overTitle = document.getElementById("snOverTitle");
+  const overSub = document.getElementById("snOverSub");
+  const overScore = document.getElementById("snOverScore");
+  const overBest = document.getElementById("snOverBest");
+  const overLen = document.getElementById("snOverLen");
+  const soundBtn = document.getElementById("snSound");
+  const restartBtn = document.getElementById("snRestart");
+  const againBtn = document.getElementById("snAgain");
+  const lobbyBtn = document.getElementById("snToLobby");
+  const padEl = document.querySelector("#view-snake .sn-pad");
 
-  function load() {
-    // 체험판이 끝나면 본편으로 넘어갈 수 있으므로, 탭을 다시 열 때마다 새로 띄운다
-    frame.src = SRC + "&v=" + Date.now().toString(36);
-  }
-  function unload() {
-    frame.src = "about:blank";   // 로비로 나가면 백그라운드에서 계속 돌지 않게 정리
+  const N = 15;                 // 15×15 격자
+  const BASE_MS = 145;          // 기본 틱 (편안한 템포)
+  const MIN_MS = 110;           // 사과를 먹을수록 아주 살짝 빨라짐
+  const data = gameData("snake");
+  let best = Math.max(0, Number(data.best) || 0);
+
+  let snake = [];
+  let prev = [];
+  let dir = { x: 1, y: 0 };
+  let queue = [];
+  let apple = { x: N - 3, y: N - 3 };
+  let score = 0;
+  let state = "idle";           // idle | run | over
+  let tickAt = 0, interval = BASE_MS, raf = 0, lastT = 0;
+  let particles = [], pops = [];
+  let size = 320, cell = 320 / N, dpr = 1;
+
+  function hud() {
+    scoreEl.textContent = num(score);
+    bestEl.textContent = num(best);
   }
 
-  onEnter.neon = function () { armed = true; load(); };
-  onLeave.neon = function () { unload(); };
-  againBtn.addEventListener("click", function () {
-    if (activeGame !== "neon") return;
+  /* ---------- 사과 자리 ---------- */
+  function freeCell() {
+    const taken = {};
+    for (let i = 0; i < snake.length; i++) taken[snake[i].x + "," + snake[i].y] = 1;
+    const open = [];
+    for (let y = 0; y < N; y++) {
+      for (let x = 0; x < N; x++) if (!taken[x + "," + y]) open.push({ x: x, y: y });
+    }
+    if (!open.length) return null;
+    return open[Math.floor(Math.random() * open.length)];
+  }
+  function placeApple() {
+    const c = freeCell();
+    if (!c) return false;
+    apple = c;
+    return true;
+  }
+
+  /* ---------- 시작 · 다시 하기 ---------- */
+  function reset() {
+    const mid = Math.floor((N - 1) / 2);
+    snake = [{ x: mid, y: mid }, { x: mid - 1, y: mid }, { x: mid - 2, y: mid }];
+    prev = snake.map(function (s) { return { x: s.x, y: s.y }; });
+    dir = { x: 1, y: 0 };
+    queue = [];
+    score = 0;
+    interval = BASE_MS;
+    particles = [];
+    pops = [];
+    state = "run";
+    overEl.hidden = true;
+    placeApple();
+    hud();
+    tickAt = performance.now();
+    lastT = 0;
+    if (!raf) raf = requestAnimationFrame(frame);
+  }
+
+  /* ---------- 회전 입력 (역방향 무시 · 최대 2칸 예약) ---------- */
+  function turn(nx, ny) {
+    if (state !== "run") return false;
+    const last = queue.length ? queue[queue.length - 1] : dir;
+    if (last.x === nx && last.y === ny) return false;      // 같은 방향
+    if (last.x === -nx && last.y === -ny) return false;    // 180도 역방향
+    if (queue.length >= 2) return false;                   // 예약은 2칸까지
+    queue.push({ x: nx, y: ny });
+    return true;
+  }
+
+  /* ---------- 한 틱 ---------- */
+  function tick() {
+    while (queue.length) {
+      const nd = queue.shift();
+      if (!(nd.x === -dir.x && nd.y === -dir.y)) { dir = nd; break; }
+    }
+    const head = snake[0];
+    const nx = head.x + dir.x, ny = head.y + dir.y;
+    if (nx < 0 || ny < 0 || nx >= N || ny >= N) { die("wall"); return false; }
+    const grow = (nx === apple.x && ny === apple.y);
+    const limit = grow ? snake.length : snake.length - 1;
+    for (let i = 0; i < limit; i++) {
+      if (snake[i].x === nx && snake[i].y === ny) { die("self"); return false; }
+    }
+    prev = snake.map(function (s) { return { x: s.x, y: s.y }; });
+    snake.unshift({ x: nx, y: ny });
+    if (grow) {
+      score++;
+      interval = Math.max(MIN_MS, BASE_MS - score * 2.5);
+      burst((apple.x + 0.5) * cell, (apple.y + 0.5) * cell);
+      pops.push({ x: (apple.x + 0.5) * cell, y: (apple.y + 0.5) * cell, life: 1 });
+      if (score > best) {
+        best = score;
+        data.best = best;
+        data.apples = score;
+        saveStore();
+      }
+      Snd.coin();
+      hud();
+      scoreWrap.classList.remove("bump");
+      void scoreWrap.offsetWidth;
+      scoreWrap.classList.add("bump");
+      if (!placeApple()) { die("win"); return false; }
+    } else {
+      snake.pop();
+    }
+    return true;
+  }
+
+  function die(kind) {
+    state = "over";
+    if (score > best) { best = score; data.best = best; saveStore(); }
+    hud();
+    overTitle.textContent = kind === "win" ? "완벽해요!" : "게임 오버";
+    overSub.textContent = kind === "wall" ? "벽에 부딪혔어요" : kind === "self" ? "내 몸에 부딪혔어요" : "보드를 다 채쳤어요!";
+    overScore.textContent = num(score);
+    overBest.textContent = num(best);
+    overLen.textContent = num(snake.length);
+    overEl.hidden = false;
+    if (kind === "win") Snd.win(); else Snd.lose();
+    renderLobby();
+  }
+
+  /* ---------- 효과 ---------- */
+  function burst(x, y) {
+    for (let i = 0; i < 14; i++) {
+      const a = Math.random() * Math.PI * 2;
+      const sp = 0.05 + Math.random() * 0.16;
+      particles.push({
+        x: x, y: y,
+        vx: Math.cos(a) * sp * cell, vy: Math.sin(a) * sp * cell - cell * 0.02,
+        life: 1, r: cell * (0.06 + Math.random() * 0.09),
+        color: i % 3 ? "#ff6a5e" : (i % 2 ? "#ffd166" : "#ffffff")
+      });
+    }
+  }
+  function updateFx(dt) {
+    const f = dt / 16;
+    for (let i = particles.length - 1; i >= 0; i--) {
+      const p = particles[i];
+      p.x += p.vx * f; p.y += p.vy * f;
+      p.vy += cell * 0.012 * f;
+      p.life -= 0.026 * f;
+      if (p.life <= 0) particles.splice(i, 1);
+    }
+    for (let i = pops.length - 1; i >= 0; i--) {
+      pops[i].life -= 0.022 * f;
+      pops[i].y -= cell * 0.03 * f;
+      if (pops[i].life <= 0) pops.splice(i, 1);
+    }
+  }
+
+  /* ---------- 그리기 ---------- */
+  function layout() {
+    const r = stageEl.getBoundingClientRect();
+    const avail = Math.min(r.width, r.height);
+    size = Math.max(140, Math.floor(avail) - 1);
+    dpr = Math.min(2.5, window.devicePixelRatio || 1);
+    canvas.style.width = size + "px";
+    canvas.style.height = size + "px";
+    canvas.width = Math.round(size * dpr);
+    canvas.height = Math.round(size * dpr);
+    cell = size / N;
+    draw(performance.now());
+  }
+
+  function drawApple(now) {
+    const C = cell;
+    const cx = (apple.x + 0.5) * C, cy = (apple.y + 0.5) * C;
+    const r = C * 0.32 * (1 + Math.sin(now / 260) * 0.045);
+    ctx.save();
+    ctx.fillStyle = "rgba(40,110,60,.16)";
+    ctx.beginPath(); ctx.ellipse(cx, cy + r * 0.9, r * 0.85, r * 0.28, 0, 0, Math.PI * 2); ctx.fill();
+    const g = ctx.createRadialGradient(cx - r * 0.35, cy - r * 0.4, r * 0.15, cx, cy + r * 0.2, r * 1.2);
+    g.addColorStop(0, "#ff9a8c"); g.addColorStop(0.5, "#f0453f"); g.addColorStop(1, "#c8202b");
+    ctx.fillStyle = g;
+    ctx.beginPath();
+    ctx.moveTo(cx, cy - r * 0.6);
+    ctx.bezierCurveTo(cx + r * 1.18, cy - r * 1.02, cx + r * 1.1, cy + r * 0.95, cx, cy + r);
+    ctx.bezierCurveTo(cx - r * 1.1, cy + r * 0.95, cx - r * 1.18, cy - r * 1.02, cx, cy - r * 0.6);
+    ctx.closePath(); ctx.fill();
+    ctx.fillStyle = "rgba(255,255,255,.5)";
+    ctx.beginPath(); ctx.ellipse(cx - r * 0.36, cy - r * 0.28, r * 0.18, r * 0.28, -0.5, 0, Math.PI * 2); ctx.fill();
+    ctx.strokeStyle = "#8a5a2b"; ctx.lineWidth = Math.max(1.4, C * 0.075); ctx.lineCap = "round";
+    ctx.beginPath(); ctx.moveTo(cx, cy - r * 0.58); ctx.lineTo(cx + r * 0.08, cy - r * 1.1); ctx.stroke();
+    ctx.fillStyle = "#4cbf5e";
+    ctx.beginPath(); ctx.ellipse(cx + r * 0.58, cy - r * 1.02, r * 0.4, r * 0.19, -0.5, 0, Math.PI * 2); ctx.fill();
+    ctx.restore();
+  }
+
+  function draw(now) {
+    const W = size, C = cell;
+    ctx.setTransform(dpr, 0, 0, dpr, 0, 0);
+    ctx.clearRect(0, 0, W, W);
+
+    /* 잔디 바탕 + 체크 무늬 */
+    ctx.fillStyle = "#eefbe1";
+    ctx.fillRect(0, 0, W, W);
+    ctx.fillStyle = "rgba(126,196,116,.17)";
+    for (let y = 0; y < N; y++) {
+      for (let x = 0; x < N; x++) if ((x + y) % 2 === 0) ctx.fillRect(x * C, y * C, C, C);
+    }
+    ctx.strokeStyle = "rgba(86,150,104,.14)";
+    ctx.lineWidth = 1;
+    for (let i = 1; i < N; i++) {
+      ctx.beginPath(); ctx.moveTo(i * C, 0); ctx.lineTo(i * C, W); ctx.stroke();
+      ctx.beginPath(); ctx.moveTo(0, i * C); ctx.lineTo(W, i * C); ctx.stroke();
+    }
+
+    if (snake.length) {
+      const t = state === "run" ? Math.min(1, Math.max(0, (now - tickAt) / interval)) : state === "over" ? 1 : 0;
+      const pts = [];
+      for (let i = snake.length - 1; i >= 0; i--) {
+        const c = snake[i];
+        const p = prev[i] || prev[prev.length - 1] || c;
+        pts.push({
+          x: (p.x + (c.x - p.x) * t + 0.5) * C,
+          y: (p.y + (c.y - p.y) * t + 0.5) * C
+        });
+      }
+
+      /* 몸통 */
+      ctx.lineJoin = "round"; ctx.lineCap = "round";
+      ctx.strokeStyle = "#4fbb63";
+      ctx.lineWidth = C * 0.78;
+      ctx.beginPath();
+      for (let i = 0; i < pts.length; i++) { if (i) ctx.lineTo(pts[i].x, pts[i].y); else ctx.moveTo(pts[i].x, pts[i].y); }
+      ctx.stroke();
+      ctx.strokeStyle = "rgba(255,255,255,.22)";
+      ctx.lineWidth = C * 0.26;
+      ctx.beginPath();
+      for (let i = 0; i < pts.length; i++) { if (i) ctx.lineTo(pts[i].x, pts[i].y); else ctx.moveTo(pts[i].x, pts[i].y); }
+      ctx.stroke();
+
+      /* 머리 */
+      const h = pts[pts.length - 1];
+      const hr = C * 0.45;
+      const hg = ctx.createRadialGradient(h.x - hr * 0.3, h.y - hr * 0.4, hr * 0.15, h.x, h.y, hr * 1.25);
+      hg.addColorStop(0, "#86e492"); hg.addColorStop(0.6, "#43b45a"); hg.addColorStop(1, "#2b8a43");
+      ctx.fillStyle = hg;
+      ctx.beginPath(); ctx.arc(h.x, h.y, hr, 0, Math.PI * 2); ctx.fill();
+
+      const px = -dir.y, py = dir.x;
+      for (let s = -1; s <= 1; s += 2) {
+        const ex = h.x + dir.x * hr * 0.32 + px * hr * 0.38 * s;
+        const ey = h.y + dir.y * hr * 0.32 + py * hr * 0.38 * s;
+        ctx.fillStyle = "#ffffff";
+        ctx.beginPath(); ctx.arc(ex, ey, hr * 0.25, 0, Math.PI * 2); ctx.fill();
+        ctx.fillStyle = "#17342a";
+        ctx.beginPath();
+        ctx.arc(ex + dir.x * hr * 0.07, ey + dir.y * hr * 0.07, hr * 0.125, 0, Math.PI * 2);
+        ctx.fill();
+      }
+
+      /* 사과 (뱀 위에 겹치지 않게 머리 밑에) */
+      drawApple(now);
+
+      /* 파티클 */
+      for (let i = 0; i < particles.length; i++) {
+        const p = particles[i];
+        ctx.globalAlpha = Math.max(0, p.life);
+        ctx.fillStyle = p.color;
+        ctx.beginPath(); ctx.arc(p.x, p.y, p.r, 0, Math.PI * 2); ctx.fill();
+      }
+      ctx.globalAlpha = 1;
+
+      /* +1 */
+      ctx.textAlign = "center";
+      ctx.font = "900 " + Math.round(C * 0.62) + "px -apple-system,BlinkMacSystemFont,'Segoe UI',Roboto,sans-serif";
+      for (let i = 0; i < pops.length; i++) {
+        const p = pops[i];
+        ctx.globalAlpha = Math.max(0, p.life);
+        ctx.fillStyle = "#e6423f";
+        ctx.fillText("+1", p.x, p.y - C * 0.3);
+      }
+      ctx.globalAlpha = 1;
+    } else {
+      drawApple(now);
+    }
+
+    /* 보드 테두리 */
+    ctx.strokeStyle = "rgba(60,130,86,.32)";
+    ctx.lineWidth = 2;
+    ctx.strokeRect(1, 1, W - 2, W - 2);
+  }
+
+  function frame(now) {
+    raf = requestAnimationFrame(frame);
+    const dt = lastT ? Math.min(64, now - lastT) : 16;
+    lastT = now;
+    if (state === "run") {
+      let guard = 0;
+      while (now - tickAt >= interval && guard++ < 4) {
+        tickAt += interval;
+        if (!tick()) break;
+      }
+    }
+    updateFx(dt);
+    draw(now);
+  }
+
+  /* ---------- 입력 ---------- */
+  const DIRS = { up: { x: 0, y: -1 }, down: { x: 0, y: 1 }, left: { x: -1, y: 0 }, right: { x: 1, y: 0 } };
+
+  if (padEl) {
+    padEl.addEventListener("pointerdown", function (e) {
+      const b = e.target.closest("button[data-dir]");
+      if (!b) return;
+      e.preventDefault();
+      Snd.unlock();
+      const d = DIRS[b.dataset.dir];
+      if (d) turn(d.x, d.y);
+    });
+  }
+
+  window.addEventListener("keydown", function (e) {
+    if (activeGame !== "snake") return;
+    const k = e.key;
+    let d = null;
+    if (k === "ArrowUp" || k === "w" || k === "W") d = DIRS.up;
+    else if (k === "ArrowDown" || k === "s" || k === "S") d = DIRS.down;
+    else if (k === "ArrowLeft" || k === "a" || k === "A") d = DIRS.left;
+    else if (k === "ArrowRight" || k === "d" || k === "D") d = DIRS.right;
+    else if (k === "Enter" && state === "over") { reset(); e.preventDefault(); return; }
+    if (!d) return;
+    e.preventDefault();
     Snd.unlock();
-    load();
+    turn(d.x, d.y);
   });
+
+  /* 스와이프 */
+  let sx = 0, sy = 0, tracking = false;
+  stageEl.addEventListener("touchstart", function (e) {
+    if (activeGame !== "snake" || !e.touches.length) return;
+    sx = e.touches[0].clientX; sy = e.touches[0].clientY; tracking = true;
+  }, { passive: true });
+  stageEl.addEventListener("touchmove", function (e) {
+    if (!tracking || !e.touches.length) return;
+    const dx = e.touches[0].clientX - sx, dy = e.touches[0].clientY - sy;
+    if (Math.abs(dx) < 20 && Math.abs(dy) < 20) return;
+    if (Math.abs(dx) > Math.abs(dy)) turn(dx > 0 ? 1 : -1, 0);
+    else turn(0, dy > 0 ? 1 : -1);
+    sx = e.touches[0].clientX; sy = e.touches[0].clientY;
+  }, { passive: true });
+  stageEl.addEventListener("touchend", function () { tracking = false; }, { passive: true });
+
+  /* 버튼 */
+  soundBtn.textContent = Snd.muted ? "🔇" : "🔊";
+  soundBtn.addEventListener("click", function () { soundBtn.textContent = Snd.toggle() ? "🔇" : "🔊"; });
+  restartBtn.addEventListener("click", function () { Snd.unlock(); reset(); });
+  againBtn.addEventListener("click", function () { Snd.unlock(); reset(); });
+  lobbyBtn.addEventListener("click", function () { Snd.unlock(); showLobby({ push: true }); });
+  window.addEventListener("resize", function () { if (activeGame === "snake") layout(); });
+
+  /* 탭 진입 · 이탈 */
+  onEnter.snake = function () {
+    layout();
+    reset();
+    requestAnimationFrame(function () { if (activeGame === "snake") { layout(); } });
+    if (!raf) raf = requestAnimationFrame(frame);
+  };
+  onLeave.snake = function () {
+    if (raf) { cancelAnimationFrame(raf); raf = 0; }
+    lastT = 0;
+    state = "idle";
+  };
+
+  hud();
+
+  /* 테스트용 */
+  window.__games = window.__games || {};
+  window.__games.snake = {
+    get state() {
+      return {
+        state: state, score: score, best: best, len: snake.length, n: N,
+        dir: { x: dir.x, y: dir.y }, head: snake[0] ? { x: snake[0].x, y: snake[0].y } : null,
+        apple: { x: apple.x, y: apple.y }, interval: Math.round(interval),
+        overShown: overEl.hidden === false, size: size, cell: Math.round(cell * 100) / 100,
+        raf: raf, queued: queue.length, overScore: overScore.textContent, overSub: overSub.textContent
+      };
+    },
+    body: function () { return snake.map(function (s) { return { x: s.x, y: s.y }; }); },
+    turn: turn,
+    restart: reset,
+    stop: function () { if (raf) { cancelAnimationFrame(raf); raf = 0; } },
+    step: function (n) {
+      const k = Math.max(1, n || 1);
+      for (let i = 0; i < k; i++) if (!tick()) break;
+      draw(performance.now());
+      return { state: state, score: score, len: snake.length, head: snake[0] ? { x: snake[0].x, y: snake[0].y } : null };
+    },
+    setApple: function (x, y) { apple = { x: x, y: y }; return { x: x, y: y }; },
+    appleAhead: function (steps) {
+      const s = Math.max(1, steps || 1);
+      for (let k = 1; k <= s; k++) {
+        const x = snake[0].x + dir.x * k, y = snake[0].y + dir.y * k;
+        let hit = false;
+        for (let i = 0; i < snake.length; i++) if (snake[i].x === x && snake[i].y === y) hit = true;
+        if (x < 0 || y < 0 || x >= N || y >= N || hit) break;
+        apple = { x: x, y: y };
+      }
+      return { x: apple.x, y: apple.y };
+    },
+    die: function (kind) { die(kind || "wall"); }
+  };
 })();
 </script>
 <script>
