@@ -1,13 +1,6 @@
 {
-  "updatedAt": "2026-12-17T17:35:12Z",
+  "updatedAt": "2026-12-17T21:44:17Z",
   "videos": [
-    {
-      "id": "d_a_qTYR3Ok",
-      "title": "재수 계획을 좀 짜보자.",
-      "channelId": "UCm6DJzDbULepAlByJP5Pyvg",
-      "published": "2026-12-17T15:32:10+00:00",
-      "isShort": false
-    },
     {
       "id": "zXUVXg_9mTw",
       "title": "내신 1등급 최상위권용",
@@ -420,6 +413,13 @@
       "channelId": "UCm6DJzDbULepAlByJP5Pyvg",
       "published": "2026-12-14T05:19:07+00:00",
       "isShort": false
+    },
+    {
+      "id": "VHBS_mEMqUU",
+      "title": "이것이 시작이다 2028 통합사회",
+      "channelId": "UCm6DJzDbULepAlByJP5Pyvg",
+      "published": "2026-12-14T05:16:08+00:00",
+      "isShort": true
     },
     {
       "id": "6j5AvYTdPBk",
