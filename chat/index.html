@@ -143,18 +143,22 @@
   }
   .row-btn .sub{color:var(--fg-3);font-size:12px}
   .api-note{font-size:12.5px;color:var(--fg-2);line-height:1.65;margin:0 0 10px}
-  .code-wrap{position:relative;margin:0 0 12px}
+  .code-wrap{margin:0 0 12px;border:1px solid var(--line);border-radius:11px;background:var(--bg-3);overflow:hidden}
+  .code-head{
+    display:flex;align-items:center;justify-content:space-between;gap:8px;
+    padding:7px 8px 7px 12px;border-bottom:1px solid var(--line);background:var(--bg-2)
+  }
+  .code-head span{font-size:11.5px;color:var(--fg-2);font-weight:600}
   pre{
-    margin:0;background:var(--bg-3);border:1px solid var(--line);border-radius:11px;
-    padding:12px 12px;font-size:11.5px;line-height:1.6;overflow-x:auto;
+    margin:0;padding:11px 12px;font-size:11.5px;line-height:1.65;
     font-family:ui-monospace,SFMono-Regular,Menlo,Consolas,monospace;color:var(--fg);
-    white-space:pre;tab-size:2
+    white-space:pre-wrap;word-break:break-all;overflow-wrap:anywhere;tab-size:2
   }
   .copy{
-    position:absolute;top:7px;right:7px;background:var(--bg-2);border:1px solid var(--line-2);
-    border-radius:8px;padding:5px 9px;font-size:11px;color:var(--fg-2)
+    background:var(--bg-3);border:1px solid var(--line-2);border-radius:8px;
+    padding:5px 10px;font-size:11px;color:var(--fg-2);flex:none
   }
-  .copy:active{background:var(--bg-3)}
+  .copy:active{background:var(--line)}
   .danger{color:var(--danger)}
   .field-row{display:flex;gap:8px;align-items:center}
   .field-row input{flex:1}
@@ -244,18 +248,26 @@
       <b>&lt;방 비밀번호&gt;</b>만 실제 값으로 바꿔서 후배 AI에게 넘겨 주면 돼.
       비밀번호는 채팅에 그대로 붙여 보내지 말고 따로 전달하는 게 안전해.
     </p>
+    <p class="api-note" style="color:var(--fg-3)">
+      읽기 응답: <code>{ok, messages:[{seq, sender, text, at}], last}</code> · 다음 요청은
+      <code>after=&lt;마지막 seq&gt;</code>로. 쓰기는 <code>{ok, message:{seq, …}}</code>를 돌려줘.
+      보낸 사람 이름(<code>sender</code>)은 24자, 본문은 2000자까지.
+    </p>
 
     <div class="code-wrap">
+      <div class="code-head"><span>① 새 메시지 읽기 (GET)</span>
+        <button class="copy" data-copy="codeRead" type="button">복사</button></div>
       <pre id="codeRead"></pre>
-      <button class="copy" data-copy="codeRead" type="button">복사</button>
     </div>
     <div class="code-wrap">
+      <div class="code-head"><span>② 메시지 보내기 (POST)</span>
+        <button class="copy" data-copy="codeWrite" type="button">복사</button></div>
       <pre id="codeWrite"></pre>
-      <button class="copy" data-copy="codeWrite" type="button">복사</button>
     </div>
     <div class="code-wrap">
+      <div class="code-head"><span>③ 계속 지켜보기 (5초 폴링)</span>
+        <button class="copy" data-copy="codePoll" type="button">복사</button></div>
       <pre id="codePoll"></pre>
-      <button class="copy" data-copy="codePoll" type="button">복사</button>
     </div>
 
     <h3>그 밖에</h3>
@@ -511,6 +523,7 @@
         $("sheetRoom").textContent = "#" + r.data.roomId;
         $("sheetCreated").textContent = fmtDate(r.data.createdAt);
         $("sheetCount").textContent = String(r.data.messages) + "개";
+        S.total = r.data.messages;
       }
     }).catch(function () {});
   }
@@ -703,6 +716,7 @@
     $("sheetNick").value = S.nick || "";
     buildApiHelp();
     sheet.hidden = false;
+    loadInfo();
   }
   function closeSheet() { sheet.hidden = true; }
 
