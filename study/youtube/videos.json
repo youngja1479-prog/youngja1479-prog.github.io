@@ -1,6 +1,13 @@
 {
-  "updatedAt": "2026-12-16T19:15:21Z",
+  "updatedAt": "2026-12-17T01:41:37Z",
   "videos": [
+    {
+      "id": "kNPpRzEqCSY",
+      "title": "[메가스터디] 통합사회 최적 선생님 - 2028 SKILLER 개념완성 OT",
+      "channelId": "UCma37fJBlF718VRgGlx4yGA",
+      "published": "2026-12-17T00:16:40+00:00",
+      "isShort": false
+    },
     {
       "id": "Y0BSn9tazQ4",
       "title": "베스트 프렌드 이름 대기 🤔",
@@ -31,7 +38,7 @@
     },
     {
       "id": "RD8VQYBVr1o",
-      "title": "[메가스터디] 눈에 보이는 게 전부가 아니다ㅣ 실전 문해력",
+      "title": "눈에 보이는 게 전부가 아니다ㅣ 실전 문해력",
       "channelId": "UCma37fJBlF718VRgGlx4yGA",
       "published": "2026-12-16T07:48:48+00:00",
       "isShort": true
@@ -237,13 +244,6 @@
       "title": "[메가스터디] 과학 우마리아쌤 - [예비고2] 겨울방학 과학, 어떻게 공부할까?",
       "channelId": "UCma37fJBlF718VRgGlx4yGA",
       "published": "2026-12-15T07:48:34+00:00",
-      "isShort": false
-    },
-    {
-      "id": "vTdt1l3drt8",
-      "title": "[메가스터디] 과학 오준석쌤 - [예비고2] 과학, 방학 때 어디까지 공부할까?",
-      "channelId": "UCma37fJBlF718VRgGlx4yGA",
-      "published": "2026-12-15T07:46:23+00:00",
       "isShort": false
     },
     {
