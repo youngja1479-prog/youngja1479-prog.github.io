@@ -1,6 +1,27 @@
 {
-  "updatedAt": "2026-12-17T09:12:05Z",
+  "updatedAt": "2026-12-17T17:35:12Z",
   "videos": [
+    {
+      "id": "d_a_qTYR3Ok",
+      "title": "재수 계획을 좀 짜보자.",
+      "channelId": "UCm6DJzDbULepAlByJP5Pyvg",
+      "published": "2026-12-17T15:32:10+00:00",
+      "isShort": false
+    },
+    {
+      "id": "zXUVXg_9mTw",
+      "title": "내신 1등급 최상위권용",
+      "channelId": "UCm6DJzDbULepAlByJP5Pyvg",
+      "published": "2026-12-17T13:33:39+00:00",
+      "isShort": true
+    },
+    {
+      "id": "rKEEfl6m6UE",
+      "title": "다른 뜻이 있었습니다.",
+      "channelId": "UCGwOGZs0aoxMLhtY9q1WGRw",
+      "published": "2026-12-17T10:54:36+00:00",
+      "isShort": true
+    },
     {
       "id": "PpXeSVLQzms",
       "title": "[메가스터디] 어준규&이기상, 전문가들의 진짜 수능 통합사회",
@@ -401,25 +422,11 @@
       "isShort": false
     },
     {
-      "id": "VHBS_mEMqUU",
-      "title": "이것이 시작이다 2028 통합사회",
-      "channelId": "UCm6DJzDbULepAlByJP5Pyvg",
-      "published": "2026-12-14T05:16:08+00:00",
-      "isShort": true
-    },
-    {
       "id": "6j5AvYTdPBk",
       "title": "내가 그걸 받아줬냐고?",
       "channelId": "UChvD-OcXLp7em-mu4LpWw_A",
       "published": "2026-12-14T03:00:29+00:00",
       "isShort": true
-    },
-    {
-      "id": "ksZPCsoD_JY",
-      "title": "가위바위보 확률 게임 근황",
-      "channelId": "UCm6DJzDbULepAlByJP5Pyvg",
-      "published": "2026-12-13T15:48:50+00:00",
-      "isShort": false
     },
     {
       "id": "IJEXadzpN1g",
@@ -972,13 +979,6 @@
       "title": "새로운 문제도 같이 풉시다!",
       "channelId": "UCGwOGZs0aoxMLhtY9q1WGRw",
       "published": "2026-11-07T12:32:28+00:00",
-      "isShort": true
-    },
-    {
-      "id": "nrl9-jx8Kpk",
-      "title": "지금부터가 중요합니다.",
-      "channelId": "UCGwOGZs0aoxMLhtY9q1WGRw",
-      "published": "2026-11-05T09:58:05+00:00",
       "isShort": true
     },
     {
