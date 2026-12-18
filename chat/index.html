@@ -146,6 +146,13 @@
     padding:13px 0;border-bottom:1px solid var(--line);font-size:14.5px;text-align:left
   }
   .row-btn .sub{color:var(--fg-3);font-size:12px}
+  .install-btn{
+    display:flex;align-items:center;justify-content:space-between;gap:10px;width:100%;
+    margin-top:16px;padding:11px 13px;border:1px solid var(--line);border-radius:12px;
+    background:var(--bg-2);font-size:13.5px;text-align:left
+  }
+  .install-btn:active{background:var(--bg-3)}
+  .install-btn .sub{color:var(--fg-3);font-size:11.5px;flex:none}
   .api-note{font-size:12.5px;color:var(--fg-2);line-height:1.65;margin:0 0 10px}
   .code-wrap{margin:0 0 12px;border:1px solid var(--line);border-radius:11px;background:var(--bg-3);overflow:hidden}
   .code-head{
@@ -204,6 +211,10 @@
     <p id="gateErr" class="err" hidden></p>
     <button id="gateSubmit" class="primary" type="submit">방 만들기</button>
   </form>
+
+  <button id="gateInstall" class="install-btn" type="button" hidden>
+    <span>홈 화면에 앱 설치</span><span class="sub" id="gateInstallSub">탭해서 설치</span>
+  </button>
 
   <div id="recentWrap" hidden>
     <h2>최근 방</h2>
@@ -282,6 +293,9 @@
     </div>
 
     <h3>그 밖에</h3>
+    <button id="sheetInstall" class="row-btn" type="button">
+      <span>홈 화면에 앱 설치</span><span class="sub" id="sheetInstallSub">탭해서 설치</span>
+    </button>
     <button id="sheetTheme" class="row-btn" type="button">
       <span>테마</span><span class="sub" id="themeLabel">다크</span>
     </button>
@@ -326,6 +340,9 @@
     total: 0
   };
 
+  var swReg = null;
+  var installEvt = null;
+
   /* ---------- 저장소 ---------- */
   function get(key, def) {
     try { var v = localStorage.getItem(key); return v === null ? def : JSON.parse(v); }
@@ -362,12 +379,12 @@
 
   /* ---------- 토스트 ---------- */
   var toastTimer = null;
-  function toast(msg) {
+  function toast(msg, ms) {
     var el = $("toast");
     el.textContent = msg;
     el.classList.add("on");
     clearTimeout(toastTimer);
-    toastTimer = setTimeout(function () { el.classList.remove("on"); }, 1500);
+    toastTimer = setTimeout(function () { el.classList.remove("on"); }, ms || 1500);
   }
 
   /* ---------- HTTP ---------- */
@@ -806,6 +823,7 @@
   function openSheet() {
     $("sheetNick").value = S.nick || "";
     buildApiHelp();
+    updateInstallUI();
     sheet.hidden = false;
     loadInfo();
   }
@@ -933,11 +951,73 @@
     if (document.visibilityState === "visible" && S.roomId && S.token) pollOnce();
   });
 
+  /* ---------- 홈 화면에 앱 설치 ---------- */
+  function isStandalone() {
+    return (window.matchMedia && window.matchMedia("(display-mode: standalone)").matches) ||
+      window.navigator.standalone === true;
+  }
+  function isIOS() {
+    return /iphone|ipad|ipod/i.test(navigator.userAgent) ||
+      (navigator.platform === "MacIntel" && navigator.maxTouchPoints > 1);
+  }
+  function updateInstallUI() {
+    var gateBtn = $("gateInstall"), sheetRow = $("sheetInstall");
+    var sub = $("gateInstallSub"), ssub = $("sheetInstallSub");
+    if (!gateBtn || !sheetRow) return;
+    if (isStandalone()) {
+      gateBtn.hidden = true;
+      ssub.textContent = "앱으로 실행 중";
+      return;
+    }
+    var can = !!installEvt;
+    gateBtn.hidden = false;
+    sub.textContent = can ? "탭해서 설치" : (isIOS() ? "공유 → 홈 화면에 추가" : "메뉴 ⋮ → 홈 화면에 추가");
+    ssub.textContent = can ? "탭해서 설치" : (isIOS() ? "공유 → 홈 화면에 추가" : "Chrome 메뉴 ⋮ → 홈 화면에 추가");
+  }
+  function doInstall() {
+    if (isStandalone()) { toast("이미 앱으로 실행 중이야."); return; }
+    if (installEvt) {
+      var ev = installEvt;
+      installEvt = null;
+      try { ev.prompt(); } catch (e) {}
+      if (ev.userChoice && ev.userChoice.then) {
+        ev.userChoice.then(function (c) {
+          if (c && c.outcome === "accepted") toast("설치를 시작했어.");
+          updateInstallUI();
+        }).catch(function () { updateInstallUI(); });
+      } else {
+        updateInstallUI();
+      }
+      return;
+    }
+    if (isIOS()) toast("공유 버튼 → '홈 화면에 추가'를 눌러 줘.", 2600);
+    else toast("Chrome 메뉴(⋮) → '홈 화면에 추가'를 눌러 줘.", 2600);
+  }
+  window.addEventListener("beforeinstallprompt", function (e) {
+    e.preventDefault();
+    installEvt = e;
+    updateInstallUI();
+  });
+  window.addEventListener("appinstalled", function () {
+    installEvt = null;
+    updateInstallUI();
+    toast("홈 화면에 설치했어.");
+  });
+  $("gateInstall").addEventListener("click", doInstall);
+  $("sheetInstall").addEventListener("click", doInstall);
+  if (window.matchMedia) {
+    try { window.matchMedia("(display-mode: standalone)").addEventListener("change", updateInstallUI); } catch (e) {}
+  }
+  updateInstallUI();
+
   /* ---------- 서비스 워커 ---------- */
   if ("serviceWorker" in navigator) {
-    window.addEventListener("load", function () {
-      navigator.serviceWorker.register("./sw.js").catch(function () {});
-    });
+    navigator.serviceWorker.register("./sw.js").then(function (reg) {
+      swReg = reg;
+    }).catch(function () {});
+    if (navigator.serviceWorker.ready) {
+      navigator.serviceWorker.ready.then(function (reg) { swReg = reg; }).catch(function () {});
+    }
   }
 })();
 </script>
