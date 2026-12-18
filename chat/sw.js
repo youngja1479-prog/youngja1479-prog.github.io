@@ -5,17 +5,17 @@
  * - /api/ 와 sw.js 자신은 절대 캐시하지 않습니다.
  */
 
-const VERSION = "3";
+const VERSION = "4";
 const CACHE = "gkc-chat-v" + VERSION;
 const SCOPE = new URL("./", self.location.href).pathname;
 const SHELL = [
   "./",
   "./index.html",
   "./manifest.json",
-  "./icons/icon-192.png",
-  "./icons/icon-512.png",
-  "./icons/icon-maskable-512.png",
-  "./icons/apple-touch-icon.png",
+  "./icons/icon-192.png?v=4",
+  "./icons/icon-512.png?v=4",
+  "./icons/icon-maskable-512.png?v=4",
+  "./icons/apple-touch-icon.png?v=4",
 ];
 
 self.addEventListener("install", (e) => {
