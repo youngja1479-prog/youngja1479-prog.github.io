@@ -971,8 +971,8 @@
     }
     var can = !!installEvt;
     gateBtn.hidden = false;
-    sub.textContent = can ? "탭해서 설치" : (isIOS() ? "공유 → 홈 화면에 추가" : "메뉴 ⋮ → 홈 화면에 추가");
-    ssub.textContent = can ? "탭해서 설치" : (isIOS() ? "공유 → 홈 화면에 추가" : "Chrome 메뉴 ⋮ → 홈 화면에 추가");
+    sub.textContent = can ? "탭해서 설치" : (isIOS() ? "공유 → 홈 화면에 추가" : "메뉴 → 홈 화면에 추가");
+    ssub.textContent = can ? "탭해서 설치" : (isIOS() ? "공유 → 홈 화면에 추가" : "Chrome 메뉴 → 홈 화면에 추가");
   }
   function doInstall() {
     if (isStandalone()) { toast("이미 앱으로 실행 중이야."); return; }
