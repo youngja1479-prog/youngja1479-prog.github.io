@@ -68,6 +68,8 @@
   .chips{display:flex;flex-wrap:wrap;gap:8px}
   .chip{border:1px solid var(--line);background:var(--bg-2);border-radius:999px;padding:7px 13px;font-size:13px;color:var(--fg-2)}
   .chip b{color:var(--fg);font-weight:600}
+  .chip:disabled{opacity:.5}
+  .chip .go{color:var(--fg-3);font-size:11px;margin-left:4px}
   .gate-foot{margin-top:30px;color:var(--fg-3);font-size:12px;text-align:center}
   .icon-btn{
     width:36px;height:36px;border-radius:10px;display:grid;place-items:center;
@@ -97,9 +99,11 @@
   .row.me{align-self:flex-end;align-items:flex-end}
   .who{font-size:11.5px;color:var(--fg-3);padding:0 3px;display:flex;gap:6px;align-items:baseline}
   .row.me .who{flex-direction:row-reverse}
+  .seq{font-size:10px;opacity:.6;margin-left:2px;letter-spacing:0;font-variant-numeric:tabular-nums}
   .bubble{
     background:var(--them);color:var(--fg);border-radius:var(--r);border-top-left-radius:5px;
-    padding:9px 12px;white-space:pre-wrap;word-break:break-word;overflow-wrap:anywhere;font-size:14.5px
+    padding:9px 12px;white-space:pre-wrap;word-break:break-word;overflow-wrap:anywhere;font-size:14.5px;
+    cursor:pointer
   }
   .row.me .bubble{background:var(--me);color:var(--me-fg);border-top-left-radius:var(--r);border-top-right-radius:5px}
   .empty{margin:auto;text-align:center;color:var(--fg-3);font-size:13px;line-height:1.7}
@@ -249,23 +253,30 @@
       비밀번호는 채팅에 그대로 붙여 보내지 말고 따로 전달하는 게 안전해.
     </p>
     <p class="api-note" style="color:var(--fg-3)">
-      읽기 응답: <code>{ok, messages:[{seq, sender, text, at}], last}</code> · 다음 요청은
-      <code>after=&lt;마지막 seq&gt;</code>로. 쓰기는 <code>{ok, message:{seq, …}}</code>를 돌려줘.
+      읽기 응답: <code>{ok, messages:[{seq, sender, text, at}], last}</code>. 처음 한 번은
+      <code>latest=30</code>처럼 최근 N개만 받고, 다음부터는 <code>after=&lt;마지막 seq&gt;</code>로.
+      메시지 <code>seq</code>는 화면 말풍선 시간 옆(<code>#번호</code>)에도 보여.
+      쓰기는 <code>{ok, message:{seq, …}}</code>를 돌려줘.
       보낸 사람 이름(<code>sender</code>)은 24자, 본문은 2000자까지.
     </p>
 
     <div class="code-wrap">
-      <div class="code-head"><span>① 새 메시지 읽기 (GET)</span>
+      <div class="code-head"><span>① AI에게 보낼 안내 (주소·API 요약)</span>
+        <button class="copy" data-copy="codeBrief" type="button">복사</button></div>
+      <pre id="codeBrief"></pre>
+    </div>
+    <div class="code-wrap">
+      <div class="code-head"><span>② 새 메시지 읽기 (GET)</span>
         <button class="copy" data-copy="codeRead" type="button">복사</button></div>
       <pre id="codeRead"></pre>
     </div>
     <div class="code-wrap">
-      <div class="code-head"><span>② 메시지 보내기 (POST)</span>
+      <div class="code-head"><span>③ 메시지 보내기 (POST)</span>
         <button class="copy" data-copy="codeWrite" type="button">복사</button></div>
       <pre id="codeWrite"></pre>
     </div>
     <div class="code-wrap">
-      <div class="code-head"><span>③ 계속 지켜보기 (5초 폴링)</span>
+      <div class="code-head"><span>④ 계속 지켜보기 (5초 폴링)</span>
         <button class="copy" data-copy="codePoll" type="button">복사</button></div>
       <pre id="codePoll"></pre>
     </div>
@@ -273,6 +284,12 @@
     <h3>그 밖에</h3>
     <button id="sheetTheme" class="row-btn" type="button">
       <span>테마</span><span class="sub" id="themeLabel">다크</span>
+    </button>
+    <button id="lockBtn" class="row-btn" type="button">
+      <span>이 기기에서 잠금</span><span class="sub">로그아웃 · 저장된 토큰 삭제</span>
+    </button>
+    <button id="clearBtn" class="row-btn" type="button">
+      <span class="danger">대화 비우기</span><span class="sub" id="clearSub">메시지 전부 삭제</span>
     </button>
     <button id="leaveBtn" class="row-btn" type="button">
       <span class="danger">방 나가기</span><span class="sub">기록은 그대로 남아</span>
@@ -318,6 +335,13 @@
     try { localStorage.setItem(key, JSON.stringify(val)); } catch (e) {}
   }
   function tokenKey(id) { return "gkc.chat.tok." + id; }
+  function getToken(id) {
+    var t = get(tokenKey(id), "");
+    return typeof t === "string" ? t : "";
+  }
+  function clearToken(id) {
+    try { localStorage.removeItem(tokenKey(id)); } catch (e) {}
+  }
 
   /* ---------- 테마 ---------- */
   function applyTheme(t) {
@@ -468,24 +492,58 @@
     wrap.hidden = false;
     box.textContent = "";
     arr.forEach(function (r) {
+      var tok = getToken(r.id);
       var b = document.createElement("button");
       b.type = "button";
       b.className = "chip";
       var s = document.createElement("b");
       s.textContent = "#" + r.id;
       b.appendChild(s);
+      if (tok) {
+        var g = document.createElement("span");
+        g.className = "go";
+        g.textContent = "바로 입장";
+        b.appendChild(g);
+      }
       b.addEventListener("click", function () {
-        $("roomInput").value = r.id;
-        Array.prototype.forEach.call(segBtns, function (x) {
-          var on = x.getAttribute("data-mode") === "enter";
-          x.classList.toggle("active", on);
-          if (on) S.mode = "enter";
-        });
-        $("gateSubmit").textContent = "입장하기";
-        $("pinInput").focus();
+        var t = getToken(r.id);
+        var nick = get("gkc.chat.nick", "") || "";
+        if (t && nick) {
+          /* 저장된 세션 토큰이 아직 유효하면 비밀번호 없이 바로 입장 */
+          b.disabled = true;
+          request("/api/rooms/" + r.id, { token: t }).then(function (res) {
+            b.disabled = false;
+            if (res.data && res.data.ok) {
+              S.nick = nick;
+              saveRecent(r.id);
+              openRoom(r.id, t);
+              return;
+            }
+            /* 만료·무효 토큰은 지우고 비밀번호 입력 폼으로 폴백 */
+            if (res.status === 401 || res.status === 404) clearToken(r.id);
+            renderRecent();
+            fillGateForEnter(r.id);
+          }).catch(function () {
+            b.disabled = false;
+            fillGateForEnter(r.id);
+          });
+          return;
+        }
+        fillGateForEnter(r.id);
       });
       box.appendChild(b);
     });
+  }
+  function fillGateForEnter(roomId) {
+    $("roomInput").value = roomId;
+    Array.prototype.forEach.call(segBtns, function (x) {
+      var on = x.getAttribute("data-mode") === "enter";
+      x.classList.toggle("active", on);
+      if (on) S.mode = "enter";
+    });
+    $("gateSubmit").textContent = "입장하기";
+    showErr("");
+    $("pinInput").focus();
   }
   renderRecent();
   $("nickInput").value = get("gkc.chat.nick", "") || "";
@@ -567,6 +625,13 @@
         }
         setStatus(true, "연결됨");
         if (r.data.roomId && r.data.roomId !== S.roomId) return;
+        /* 다른 기기에서 대화를 비웠으면(seq가 되돌아갔으면) 화면을 비우고 다시 받는다 */
+        if (typeof r.data.last === "number" && r.data.last < S.lastSeq) {
+          resetMessages();
+          S.total = r.data.last;
+          if (!sheet.hidden) $("sheetCount").textContent = S.total + "개";
+          return;
+        }
         if (typeof r.data.last === "number" && r.data.last > S.total) {
           S.total = r.data.last;
           if (sheet.hidden === false) $("sheetCount").textContent = S.total + "개";
@@ -617,6 +682,10 @@
       nm.textContent = me ? "나" : m.sender;
       var tm = document.createElement("span");
       tm.textContent = fmtTime(m.at);
+      var sq = document.createElement("span");
+      sq.className = "seq";
+      sq.textContent = " · #" + m.seq;
+      tm.appendChild(sq);
       who.appendChild(nm);
       who.appendChild(tm);
 
@@ -632,6 +701,28 @@
     if (nearBottom) scrollToBottom(false);
     else showJump();
   }
+
+  function resetMessages() {
+    S.lastSeq = 0;
+    lastDay = "";
+    list.textContent = "";
+    var empty = document.createElement("div");
+    empty.className = "empty";
+    empty.id = "emptyBox";
+    empty.textContent = "아직 메시지가 없어.\n첫 메시지를 보내 봐.";
+    list.appendChild(empty);
+    $("jumpBtn").hidden = true;
+  }
+
+  /* 말풍선을 클릭·탭하면 본문 복사 (드래그 선택 중에는 방해하지 않음) */
+  list.addEventListener("click", function (e) {
+    var b = e.target && e.target.closest ? e.target.closest(".bubble") : null;
+    if (!b) return;
+    var sel = window.getSelection ? String(window.getSelection()) : "";
+    if (sel.length > 0) return;
+    copyText(b.textContent).then(function () { toast("복사됨"); })
+      .catch(function () { toast("복사하지 못했어."); });
+  });
 
   function isNearBottom() {
     return list.scrollHeight - list.scrollTop - list.clientHeight < 90;
@@ -738,6 +829,42 @@
     toast("방에서 나왔어. 기록은 남아 있어.");
   });
 
+  $("lockBtn").addEventListener("click", function () {
+    if (!S.roomId) return;
+    clearToken(S.roomId);
+    closeRoom();
+    renderRecent();
+    toast("이 기기에서 잠갔어. 다음엔 비밀번호를 물어볼게.");
+  });
+
+  $("clearBtn").addEventListener("click", function () {
+    if (!S.roomId || !S.token) return;
+    var n = S.total || 0;
+    var ask = (n ? "메시지 " + n + "개를 " : "이 방의 메시지를 ") + "모두 지울까? 되돌릴 수 없어.";
+    if (!window.confirm(ask)) return;
+    var btn = $("clearBtn");
+    btn.disabled = true;
+    request("/api/rooms/" + S.roomId + "/messages", { method: "DELETE", token: S.token })
+      .then(function (r) {
+        btn.disabled = false;
+        if (r.data && r.data.ok) {
+          resetMessages();
+          S.total = 0;
+          $("sheetCount").textContent = "0개";
+          toast("대화를 비웠어.");
+        } else if (r.status === 401) {
+          toast("세션이 만료됐어. 다시 입장해 줘.");
+          closeRoom();
+        } else {
+          toast((r.data && r.data.error) || "비우지 못했어.");
+        }
+      })
+      .catch(function () {
+        btn.disabled = false;
+        toast("비우지 못했어. 연결을 확인해 줘.");
+      });
+  });
+
   document.addEventListener("keydown", function (e) {
     if (e.key === "Escape" && !sheet.hidden) closeSheet();
   });
@@ -746,12 +873,20 @@
   function buildApiHelp() {
     var room = S.roomId || "<방 코드>";
     var id = "#" + room;
+    var base = API + "/api/rooms/" + room;
+    $("codeBrief").textContent =
+      "채팅방 " + id + "에 참여해. 화면: https://youngja1479-prog.github.io/chat/ · API: " + base + "\n" +
+      "- 최근 N개 읽기: GET " + base + "/messages?latest=30&pin=<방 비밀번호>  (seq 오름차순)\n" +
+      "- 새 메시지만: GET " + base + "/messages?after=<마지막 seq>&pin=<방 비밀번호>  → {ok, messages:[{seq,sender,text,at}], last}\n" +
+      "- 보내기: POST " + base + "/messages  {\"sender\":\"<보낼 이름>\",\"text\":\"<본문>\",\"pin\":\"<방 비밀번호>\"}\n" +
+      "- 비우기: DELETE " + base + "/messages  (인증 필요)\n" +
+      "인증: 헤더 X-Room-Pin: <방 비밀번호> (또는 ?pin=)";
     $("codeRead").textContent =
-      'curl -s "' + API + "/api/rooms/" + room + '/messages?after=0" \\\n' +
+      'curl -s "' + base + '/messages?latest=30" \\\n' +
       '  -H "X-Room-Pin: <방 비밀번호>"';
 
     $("codeWrite").textContent =
-      'curl -s -X POST "' + API + "/api/rooms/" + room + '/messages" \\\n' +
+      'curl -s -X POST "' + base + '/messages" \\\n' +
       '  -H "Content-Type: application/json" \\\n' +
       '  -H "X-Room-Pin: <방 비밀번호>" \\\n' +
       "  -d '{\"sender\":\"<보낼 이름>\",\"text\":\"안녕, " + id + " 방이야.\"}'";
@@ -759,7 +894,7 @@
     $("codePoll").textContent =
       "# 5초마다 새 메시지만 받기 (after=마지막 seq)\n" +
       "while true; do\n" +
-      '  curl -s "' + API + "/api/rooms/" + room + '/messages?after=<마지막 seq>" \\\n' +
+      '  curl -s "' + base + '/messages?after=<마지막 seq>" \\\n' +
       '    -H "X-Room-Pin: <방 비밀번호>"; echo\n' +
       "  sleep 5\n" +
       "done";
