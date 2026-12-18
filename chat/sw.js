@@ -4,7 +4,7 @@
  * - 아이콘·매니페스트는 stale-while-revalidate.
  */
 
-const VERSION = "1";
+const VERSION = "2";
 const CACHE = "gkc-chat-v" + VERSION;
 const SCOPE = new URL("./", self.location.href).pathname;
 const SHELL = [
