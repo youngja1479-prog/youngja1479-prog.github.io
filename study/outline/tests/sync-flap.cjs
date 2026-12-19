@@ -134,7 +134,7 @@ const OFF = /오프라인/;
     const calls = d.net.calls;
     for (let i = 0; i < 3; i++) await d.syncPullAndMaybeApply({ quiet: true });
     await sleep(150);
-    assert.match(d.statuses[d.statuses.length - 1], /용량이 너무 커서/);
+    assert.match(d.statuses[d.statuses.length - 1], /25MB를 넘어/);
     assert.ok(d.net.calls - calls <= 6, 'retry loop on a real error');
     assert.ok(d.DATA.notebooks[0].mokchas[0].sebus[0].pages[0].strokes.some(s => s.id === 'big'), 'local data kept');
     d.net.failWith = null; await d.syncPushNow();

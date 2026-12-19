@@ -1,14 +1,14 @@
-// PDF 넣기 logic (no browser): page-range parsing, sheet placement, size limits/warnings.
+// PDF 넣기 logic (no browser): page-range parsing, sheet placement, 200-page cap, per-page blob guard.
 // Production functions from index.html with a mocked pdf.js; real rendering is in pdf-insert-browser.cjs.
 const fs = require('node:fs'), vm = require('node:vm'), assert = require('node:assert/strict');
 const script = fs.readFileSync(__dirname + '/../index.html', 'utf8').match(/<script>([\s\S]*?)<\/script>/)[1];
 new vm.Script(script);
 function fn(n) { const a = script.indexOf((script.includes('async function ' + n + '(') ? 'async ' : '') + 'function ' + n + '('); assert(a >= 0, n); return script.slice(a, script.indexOf('\n}', a) + 2); }
 const constBlock = script.slice(script.indexOf('const PDFJS_DIR'), script.indexOf('let pdfjsPromise'));
-function setup({ lastBytes = 0, vault = 'v', answer = '', confirmOk = true, pageBytes = 250000, numPages = 5 } = {}) {
+function setup({ vault = 'v', answer = '', pageBytes = 250000, numPages = 5 } = {}) {
   const sebu = { pageHeight: 1200, pages: [{ strokes: [{ tool: 'pen', points: [{ x: 1, y: 300 }] }, { tool: 'eraser', points: [{ x: 1, y: 5000 }] }], texts: [], images: [] }] };
   const c = { toasts: [], confirms: [], prompts: [], saves: 0, Math, Array, Set, String, Uint8Array, Promise, Object, Number,
-    PAGE_W: 800, SHEET_H: 1200, SYNC_MAX_BYTES: 25 * 1024 * 1024 - 8192, syncLastBytes: lastBytes, syncVaultId: vault, CSS_H: 1200, DATA: {},
+    PAGE_W: 800, SHEET_H: 1200, syncVaultId: vault, CSS_H: 1200, DATA: {},
     getSebu: () => sebu, getStrokes: () => sebu.pages[0].strokes, getTexts: () => sebu.pages[0].texts, getImages: () => sebu.pages[0].images, getNotes: () => sebu.pages[0].notes || [],
     uid: (() => { let i = 0; return () => 'u' + (++i); })(), toast(t) { c.toasts.push(t); }, pushImgUndo() { c.undo = true; },
     scheduleSave() { c.saves++; }, resizeCanvas() {}, redrawAll() {}, updateGuideOverlay() {}, renderTextLayer() {}, renderImages() {},
@@ -21,7 +21,7 @@ function setup({ lastBytes = 0, vault = 'v', answer = '', confirmOk = true, page
     sebu };
   vm.createContext(c);
   vm.runInContext(constBlock + 'let pdfBusy = false; const fmtMB = b => (b / 1048576).toFixed(1);\n' +
-    ['parsePdfPages', 'pdfPageBox', 'pdfStartY', 'estimateSyncBytes', 'renderPdfPage', 'insertPdfFile'].map(fn).join('\n'), c);
+    ['parsePdfPages', 'pdfPageBox', 'pdfStartY', 'renderPdfPage', 'insertPdfFile'].map(fn).join('\n'), c);
   return c;
 }
 const file = { arrayBuffer: async () => new ArrayBuffer(8) };
@@ -43,22 +43,20 @@ const file = { arrayBuffer: async () => new ArrayBuffer(8) };
   // a 포스트잇 lower on the sheet counts as content: PDF starts on the next sheet below it
   c = setup(); c.sebu.pages[0].notes = [{ id: 'n', x: 10, y: 2000, w: 200, h: 150 }]; await c.insertPdfFile(file);
   assert.equal(c.sebu.pages[0].images[0].y, 2400 + 34);
-  // >30 pages: prompt proposes 1-30 and refuses more
-  c = setup({ numPages: 40, answer: '1-40' }); await c.insertPdfFile(file);
-  assert.equal(c.prompts[0][1], '1-30'); assert.match(c.toasts.pop(), /최대 30쪽/); assert.equal(c.sebu.pages[0].images.length, 0);
-  // near the limit: confirm shown; cancel adds nothing
-  c = setup({ lastBytes: 19.5 * 1048576, confirmOk: false }); await c.insertPdfFile(file);
-  assert.equal(c.confirms.length, 1); assert.match(c.confirms[0], /동기화 용량이 거의 찼어요/); assert.equal(c.sebu.pages[0].images.length, 0);
-  c = setup({ lastBytes: 19.5 * 1048576, confirmOk: true }); await c.insertPdfFile(file); assert.equal(c.sebu.pages[0].images.length, 5);
-  // over 25 MB: blocked with clear message, nothing added
-  c = setup({ lastBytes: 24 * 1048576 }); await c.insertPdfFile(file);
-  assert.match(c.toasts.pop(), /용량이 너무 커서 넣을 수 없어요/); assert.equal(c.sebu.pages[0].images.length, 0);
-  // not syncing: no limit prompt
-  c = setup({ lastBytes: 24 * 1048576, vault: null }); await c.insertPdfFile(file); assert.equal(c.sebu.pages[0].images.length, 5);
-  // estimate without a measured payload counts image data already in the notebook
-  c = setup(); c.DATA = { notebooks: [{ x: { images: [{ src: 'data:image/jpeg;base64,' + 'A'.repeat(4000) }] } }] };
-  vm.runInContext('DATA = this.DATA', c); assert(c.estimateSyncBytes() >= 4000);
-  // the existing 413 message path is untouched
-  assert(script.includes("if (/\\b413\\b/.test(msg)) return '용량이 너무 커서 못 올렸어요"));
-  console.log('PASS: page ranges, A4/landscape/tall fit, one page per sheet below content, 30-page cap, near-limit confirm, >25MB block, no-sync bypass, estimate, 413 message kept');
+  // >200 pages: prompt proposes 1-200 and refuses more
+  c = setup({ numPages: 220, answer: '1-220' }); await c.insertPdfFile(file);
+  assert.equal(c.prompts[0][1], '1-200'); assert.match(c.toasts.pop(), /최대 200쪽/); assert.equal(c.sebu.pages[0].images.length, 0);
+  // 40 pages ≈ 28 MB of images are no longer blocked or confirmed: each page is its own blob
+  c = setup({ numPages: 40, pageBytes: 700000 }); await c.insertPdfFile(file);
+  assert.equal(c.sebu.pages[0].images.length, 40); assert.equal(c.confirms.length, 0);
+  assert.match(c.toasts.pop(), /PDF 40쪽을 넣었어요/);
+  // a single page over ~25 MB is refused before anything is added
+  c = setup({ pageBytes: 24 * 1024 * 1024 }); await c.insertPdfFile(file);
+  assert.match(c.toasts.pop(), /그림이 너무 커서 넣을 수 없어요/); assert.equal(c.sebu.pages[0].images.length, 0);
+  // no sync connected: same behavior (still no total cap)
+  c = setup({ vault: null, numPages: 40, pageBytes: 700000 }); await c.insertPdfFile(file);
+  assert.equal(c.sebu.pages[0].images.length, 40);
+  // 413 now names the single-image 25 MB limit
+  assert(script.includes("if (/\\b413\\b/.test(msg)) return '한 장이 25MB를 넘어 못 올렸어요 — 이미지를 줄여 주세요'"));
+  console.log('PASS: page ranges, A4/landscape/tall fit, one page per sheet below content, 200-page cap, 28 MB multi-page insert allowed, single-page >25MB refused, 413 message updated');
 })().catch(e => { console.error(e); process.exitCode = 1; });

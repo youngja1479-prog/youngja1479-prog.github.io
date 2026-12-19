@@ -13,7 +13,7 @@ const a = script.indexOf("const SYNC_PW_KEY"), b = script.indexOf("/* ==========
 const syncBlock = script.slice(a, b);
 const workerSrc = fs.readFileSync(path.join(__dirname, '../sync-worker/worker.js'), 'utf8');
 const PW = 'throwaway-test-' + Math.random().toString(36).slice(2);
-let counts = { get: 0, meta: 0, put: 0, conflict: 0 };
+let counts = { get: 0, meta: 0, put: 0, conflict: 0, blobGet: 0, blobPut: 0 };
 
 function device(name, mf, clockSkew = 0) {
   const store = {};
@@ -28,11 +28,14 @@ function device(name, mf, clockSkew = 0) {
     confirm: () => true, toasts: [], renders: 0,
     fetch: async (u, init = {}) => {
       const url = new URL(u);
-      if (init.method === 'PUT') counts.put++; else if (url.search.includes('meta=1')) counts.meta++; else counts.get++;
-      const r = await mf.dispatchFetch('http://sync' + url.pathname + url.search, { ...init, headers: { ...(init.headers || {}), Origin: 'https://youngja1479-prog.github.io' } });
+      const isBlob = url.pathname.includes('/blob/');
+      if (isBlob) { if (init.method === 'PUT') counts.blobPut++; else if (init.method === 'GET') counts.blobGet++; }
+      else if (init.method === 'PUT') counts.put++; else if (url.search.includes('meta=1')) counts.meta++; else counts.get++;
+      const r = await mf.dispatchFetch('http://sync' + url.pathname + url.search, { ...init, headers: { ...(init.headers || {}), Origin: 'https://youngja1479-prog.github.io' }, body: init.body instanceof Uint8Array ? Buffer.from(init.body) : init.body });
       if (r.status === 409) counts.conflict++;
-      const body = await r.text();
-      return { ok: r.ok, status: r.status, headers: { get: h => r.headers.get(h) }, text: async () => body };
+      const ab = await r.arrayBuffer();
+      return { ok: r.ok, status: r.status, headers: { get: h => r.headers.get(h) },
+        text: async () => new TextDecoder().decode(ab), arrayBuffer: async () => ab };
     },
   };
   vm.createContext(ctx);
@@ -54,6 +57,7 @@ function device(name, mf, clockSkew = 0) {
   ` + syncBlock + `
     globalThis.api = { get DATA() { return DATA; }, set DATA(d) { DATA = d; },
       connectWithPassword, syncPushNow, syncPullAndMaybeApply, syncNowManual, decryptEnvelope, encryptData,
+      ensureAllImageSrcs, fetchBlobSrc,
       st: () => ({ syncBusy, syncPendingPush, syncConflicts, syncLastError }) };
   `, ctx);
   const api = ctx.api;
@@ -150,13 +154,53 @@ const subset = (A, B) => [...A].every(x => B.has(x));
     const added = pdfPages.reduce((a, o) => a + o.src.length, 0);
     assert.equal(await pt.connectWithPassword(PW + '-pdf'), true); await idle(pt);
     assert.equal(pt.st().syncLastError, '');
+    // v3: images go to individual encrypted blobs; the main vault upload stays tiny
     const sent = vm.runInContext('syncLastBytes', pt.ctx);
-    assert(sent > added * 0.95 && sent < added * 1.15, `estimate off: payload ${sent} vs images ${added}`);
-    assert.equal(await pp.connectWithPassword(PW + '-pdf'), true);
+    assert(sent < 400000, `main vault must stay small after blob split: ${sent}`);
+    const kvPdf = await mf.getKVNamespace('NOTES');
+    const vidPdf = await vm.runInContext(`vaultIdFromPassword('${PW}-pdf')`, pt.ctx);
+    const mainEnv = JSON.parse(await kvPdf.get(vidPdf));
+    const mainData = await pt.decryptEnvelope(mainEnv, PW + '-pdf');
+    const mainImgs = mainData.notebooks[0].mokchas[0].sebus[0].pages[0].images;
+    assert.equal(mainImgs.length, 30);
+    assert.ok(mainImgs.every(o => o.blobId && !o.src), 'main vault keeps only blob refs');
+    let blobBytes = 0;
+    for (let k = 0; k < 30; k++) {
+      const bv = await kvPdf.get('b:' + vidPdf + ':' + mainImgs[k].blobId, 'arrayBuffer');
+      assert.ok(bv && bv.byteLength > 100000, 'blob stored ' + mainImgs[k].blobId);
+      blobBytes += bv.byteLength;
+    }
+    assert(blobBytes > added * 0.7, 'blobs hold the image bytes: ' + blobBytes + ' vs ' + added);
+    assert.equal(await pp.connectWithPassword(PW + '-pdf'), true); await idle(pp);
+    const ref = pp.getSebu().pages[0].images || [];
+    assert.equal(ref.length, 30); assert.ok(ref.every(o => o.blobId && !o.src), 'fresh device gets refs first');
+    assert.equal(await pp.ensureAllImageSrcs(), 30);
     const got = pp.getSebu().pages[0].images || [];
     assert.equal(got.length, 30); got.forEach((o, k) => assert.equal(o.src, pdfPages[k].src));
     assert(subset(pt.ids(), pp.ids()) && pp.ids().size === 50, 'ink over PDF synced');
     assert.equal(pp.getSebu().pageHeight, 1200 * 31);
+    // 9b) legacy vault with inline images (old app upload): a new device splits it into blobs on connect
+    const lt = device('legacy-tablet', mf);
+    const legacyData = notebook(Date.now() - 1000);
+    legacyData.notebooks[0].mokchas[0].sebus[0].pages[0].images = Array.from({ length: 3 }, (_, k) => ({ id: 'lg' + k, x: 0, y: 1200 * (k + 1) + 34, w: 800, h: 1131, src: 'data:image/jpeg;base64,' + rnd(60000) }));
+    legacyData.notebooks[0].mokchas[0].sebus[0].pageHeight = 1200 * 4;
+    const vidLeg = await vm.runInContext(`vaultIdFromPassword('${PW}-legacy')`, lt.ctx);
+    const legacyEnv = await lt.encryptData(legacyData, PW + '-legacy');
+    await kvPdf.put(vidLeg, JSON.stringify(legacyEnv));
+    const beforeLen = JSON.stringify(legacyEnv).length;
+    assert.equal(await lt.connectWithPassword(PW + '-legacy'), true);
+    await idle(lt);
+    assert.equal(lt.st().syncLastError, '');
+    const afterEnv = JSON.parse(await kvPdf.get(vidLeg));
+    assert(afterEnv.ct.length < beforeLen / 2, `legacy vault shrunk after split: ${afterEnv.ct.length} vs ${beforeLen}`);
+    const afterData = await lt.decryptEnvelope(afterEnv, PW + '-legacy');
+    const afterImgs = afterData.notebooks[0].mokchas[0].sebus[0].pages[0].images;
+    assert.equal(afterImgs.length, 3); assert.ok(afterImgs.every(o => o.blobId && !o.src), 'legacy images became blob refs');
+    assert.ok(lt.getSebu().pages[0].images.every(o => o.src && o.src.startsWith('data:image/jpeg')), 'local device keeps its src');
+    for (const o of afterImgs) {
+      const bv = await kvPdf.get('b:' + vidLeg + ':' + o.blobId, 'arrayBuffer');
+      assert.ok(bv && bv.byteLength > 10000, 'legacy image blob uploaded');
+    }
     // 10) 목차 reorder on the tablet reaches the phone; a phone edit with the OLD order
     //     (newer updatedAt) must not undo the tablet's reorder; new items are kept
     const ot = device('ord-tablet', mf), op = device('ord-phone', mf);
@@ -248,7 +292,7 @@ const subset = (A, B) => [...A].every(x => B.has(x));
     assert.equal(nphone.getSebu().pages[0].notes.find(n => n.id === 'n1').k.find(st => st.id === 'hl-pink-note').color, '#f472b6');
     console.log('PASS: 포스트잇 필기 sync — concurrent ink on one note kept on both devices, newest text wins, undone ink stays gone; previous app version keeps ink; pink highlighter syncs');
     console.log('PASS: 목차 reorder syncs tablet → phone; newer stale-order edit cannot undo it');
-    console.log(`PASS: PDF 30 pages ${(added / 1e6).toFixed(1)} MB images → payload ${(sent / 1e6).toFixed(1)} MB, phone has all pages + ink`);
+    console.log(`PASS: PDF 30 pages ${(added / 1e6).toFixed(1)} MB images → split into 30 encrypted blobs (${(blobBytes / 1e6).toFixed(1)} MB), main vault ${(sent / 1e3).toFixed(0)} KB, phone decrypts all pages + ink; legacy inline vault auto-migrated`);
     console.log(`PASS: tablet→phone ink, poll pickup, meta-only unchanged polls, concurrent writes (409 conflicts: ${counts.conflict}) converge, stale+clock-skewed phone cannot drop tablet ink, empty device cannot wipe, legacy v1 ${(v1Len / 1e6).toFixed(1)} MB → v2 ${(v2Len / 1e6).toFixed(1)} MB, old client cannot read v2`);
   } finally { await mf.dispose(); }
 })().catch(e => { console.error('FAIL', e); process.exitCode = 1; });
