@@ -3,6 +3,11 @@
 // 25 MB KV limit, per-write revision in KV metadata, cheap ?meta=1 polling, and
 // optional compare-and-swap (X-Base-Rev) so a device that merged an older copy
 // cannot overwrite another device's newer upload. Old clients keep working.
+// v4 (2026-12-19): per-image encrypted blobs at /v1/<vault>/blob/<blobId> (KV key b:<vault>:<blobId>).
+// Images no longer have to fit inside the single vault value: each blob is one encrypted image
+// (≤ 25 MB KV cap) and the main vault JSON keeps only blob references. Access is the same
+// capability model as /v1 (the 256-bit vault id derived from the sync password); blob keys are
+// namespaced by vault id. /v1 and /link are unchanged for old clients.
 // v3 (2026-11-18): device linking (/link/<slot>) in a Durable Object (LINK, class LinkRoom).
 // A connected device stores an AES-GCM ciphertext of the sync secret under a slot id; both
 // the slot id and the key are PBKDF2 outputs of a short code the user shows on screen, so
@@ -43,6 +48,39 @@ export default {
         if (body && body.length > LINK_MAX) return new Response("too big", { status: 413, headers: h });
         const r = await stub.fetch("https://link/" + lm[1] + (lm[2] || ""), { method: req.method, headers: { "X-IP": ip }, body });
         return new Response(r.body, { status: r.status, headers: { ...h, "Content-Type": "application/json", "Cache-Control": "no-store" } });
+      }
+      // Encrypted per-image blobs: GET/PUT/DELETE /v1/<vaultId>/blob/<blobId>
+      const bm = url.pathname.match(/^\/v1\/([a-f0-9]{64})\/blob\/([A-Za-z0-9_-]{8,64})$/);
+      if (bm) {
+        const bk = "b:" + bm[1] + ":" + bm[2];
+        if (req.method === "GET") {
+          if (url.searchParams.get("meta") === "1") {
+            const md = await currentMeta(env, bk);
+            return new Response(JSON.stringify(md), { headers: { ...h, "Content-Type": "application/json", "Cache-Control": "no-store" } });
+          }
+          const r = await env.NOTES.getWithMetadata(bk, { type: "stream" });
+          const md = r.metadata || {};
+          const hh = { ...h, "Content-Type": "application/octet-stream", "Cache-Control": "no-store",
+            "X-Rev": r.value ? (md.rev || "legacy") : "empty", "X-Updated-At": String(md.at || 0) };
+          if (!r.value) return new Response("not found", { status: 404, headers: hh });
+          return new Response(r.value, { headers: hh });
+        }
+        if (req.method === "PUT") {
+          const len = Number(req.headers.get("Content-Length") || "0");
+          if (len > MAX) return new Response("too big", { status: 413, headers: h });
+          const body = await req.arrayBuffer();
+          if (body.byteLength > MAX) return new Response("too big", { status: 413, headers: h });
+          if (body.byteLength < 2) return new Response("empty", { status: 400, headers: h });
+          const rev = Date.now().toString(36) + "-" + crypto.randomUUID().slice(0, 8);
+          const at = Number(req.headers.get("X-Updated-At") || "0") || Date.now();
+          await env.NOTES.put(bk, body, { metadata: { rev, at, size: body.byteLength } });
+          return new Response("saved", { headers: { ...h, "X-Rev": rev } });
+        }
+        if (req.method === "DELETE") {
+          await env.NOTES.delete(bk);
+          return new Response("deleted", { headers: h });
+        }
+        return new Response("no", { status: 405, headers: h });
       }
       const m = url.pathname.match(/^\/v1\/([a-f0-9]{64})$/);
       if (!m) return new Response("ok", { headers: h });

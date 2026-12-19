@@ -547,6 +547,7 @@ button:focus-visible, .cr-link:focus-visible { outline: 2px solid var(--text); o
 #img-layer.active .img-item { pointer-events:auto; cursor:move; touch-action:none; }
 .img-item { position:absolute; user-select:none; -webkit-user-select:none; }
 .img-item img { width:100%; height:100%; display:block; pointer-events:none; -webkit-user-drag:none; }
+.img-item.img-loading img { opacity:.22; }
 .img-item.sel { outline:2px dashed var(--text); outline-offset:2px; }
 .img-item .img-rs, .img-item .img-del { display:none; }
 .img-item.sel .img-rs { display:block; position:absolute; right:-12px; bottom:-12px; width:24px; height:24px; border-radius:50%;
@@ -1397,7 +1398,7 @@ async function decryptEnvelopeFallback(env, password) {
 
 function syncKoreanError(err) {
   const msg = (err && err.message) ? String(err.message) : String(err || '');
-  if (/\b413\b/.test(msg)) return '용량이 너무 커서 못 올렸어요 — 사진을 줄여 주세요';
+  if (/\b413\b/.test(msg)) return '한 장이 25MB를 넘어 못 올렸어요 — 이미지를 줄여 주세요';
   if (/Failed to fetch|NetworkError|Load failed|network/i.test(msg)) return '네트워크 오류 — 연결을 확인해 주세요';
   if (/timeout/i.test(msg)) return '연결이 너무 느려요 — 잠시 후 다시 시도해요';
   if (/GET 4|PUT 4|GET 5|PUT 5|\b413\b|\b429\b|\b500\b|\b502\b|\b503\b/.test(msg)) return '서버 오류 (' + msg + ')';
@@ -1504,6 +1505,176 @@ async function syncFetchPut(vaultId, envelope, baseRev) {
   return (res.headers && res.headers.get) ? res.headers.get('X-Rev') : null;
 }
 
+/* ---------- 분리 이미지 blob (v3 sync, 2026-12-19) ----------
+   Each image is its own AES-GCM encrypted KV entry (/v1/<vault>/blob/<blobId>) so the main
+   vault JSON stays small and a PDF page never counts against the 25 MB vault cap until it
+   exceeds the KV cap itself. Blob id = content hash (idempotent, dedupes across devices).
+   Blob bytes: [1 byte version=1][12 byte IV][AES-GCM ciphertext]. Key: PBKDF2(password,
+   fixed salt "gkc-study-blob-v1") derived once per session; each blob has a fresh IV. */
+let blobKeyCache = null;
+async function blobAesKey(password) {
+  if (blobKeyCache && blobKeyCache.pw === password) return blobKeyCache.key;
+  const baseKey = await crypto.subtle.importKey('raw', new TextEncoder().encode(password), 'PBKDF2', false, ['deriveKey']);
+  const key = await crypto.subtle.deriveKey(
+    { name: 'PBKDF2', salt: new TextEncoder().encode('gkc-study-blob-v1'), iterations: PBKDF2_ITERS, hash: 'SHA-256' },
+    baseKey, { name: 'AES-GCM', length: 256 }, false, ['encrypt', 'decrypt']);
+  blobKeyCache = { pw: password, key };
+  return key;
+}
+async function blobIdForSrc(src) {
+  return 'b' + (await sha256Hex(src)).slice(0, 32);
+}
+function blobUrlFor(vaultId, blobId) {
+  return syncUrlFor(vaultId) + '/blob/' + blobId;
+}
+function imageMimeFromSrc(src) {
+  const m = /^data:([^;,]+)/i.exec(src || '');
+  return (m && m[1]) ? m[1] : 'image/jpeg';
+}
+function dataUrlBodyBytes(src) {
+  const i = src.indexOf(',');
+  if (i < 0) return null;
+  const head = src.slice(0, i), body = src.slice(i + 1);
+  if (/;base64/i.test(head)) return { mime: imageMimeFromSrc(src), base64: true, bytes: b64ToBuf(body) };
+  return { mime: imageMimeFromSrc(src), base64: false, bytes: new TextEncoder().encode(decodeURIComponent(body)) };
+}
+async function encryptImageBlob(src, password) {
+  const parsed = dataUrlBodyBytes(src);
+  if (!parsed) throw new Error('이미지 형식 오류');
+  const key = await blobAesKey(password);
+  const iv = crypto.getRandomValues(new Uint8Array(12));
+  const ct = new Uint8Array(await crypto.subtle.encrypt({ name: 'AES-GCM', iv }, key, parsed.bytes));
+  const out = new Uint8Array(13 + ct.length);
+  out[0] = 1; out.set(iv, 1); out.set(ct, 13);
+  return { bytes: out, mime: parsed.mime, base64: parsed.base64 };
+}
+async function decryptImageBlob(buf, mime, base64, password) {
+  const u8 = buf instanceof Uint8Array ? buf : new Uint8Array(buf);
+  if (u8.length < 30 || u8[0] !== 1) throw new Error('blob 형식 오류');
+  const iv = u8.subarray(1, 13), ct = u8.subarray(13);
+  const key = await blobAesKey(password);
+  const plain = new Uint8Array(await crypto.subtle.decrypt({ name: 'AES-GCM', iv }, key, ct));
+  const m = mime || 'image/jpeg';
+  const data = base64 === false ? encodeURIComponent(new TextDecoder().decode(plain)) : bufToB64(plain);
+  return 'data:' + m + (base64 === false ? ',' : ';base64,') + data;
+}
+function eachPageImage(d) {
+  const out = [];
+  ((d && d.notebooks) || []).forEach(n => (n.mokchas || []).forEach(m => (m.sebus || []).forEach(sb => {
+    const p = (sb.pages || [])[0];
+    if (p && Array.isArray(p.images)) p.images.forEach(o => { if (o) out.push(o); });
+  })));
+  return out;
+}
+function hasInlineImageSrc(d) {
+  return eachPageImage(d).some(o => typeof o.src === 'string' && o.src.startsWith('data:'));
+}
+/* Local-only save that does not bump updatedAt (blob ids / fetched src are local cache changes). */
+let blobLocalSaveTimer = null;
+function scheduleBlobLocalSave() {
+  if (blobLocalSaveTimer) return;
+  blobLocalSaveTimer = setTimeout(() => {
+    blobLocalSaveTimer = null;
+    try { idbSet('app', DATA); } catch (_) {}
+  }, 600);
+}
+async function putBlobBytes(url, bytes) {
+  const ac = (typeof AbortController !== 'undefined') ? new AbortController() : null;
+  const tm = ac ? setTimeout(() => ac.abort(), 180000) : null;
+  try {
+    const res = await fetch(url, ac
+      ? { method: 'PUT', headers: { 'Content-Type': 'application/octet-stream', 'X-Updated-At': String(Date.now()) }, body: bytes, signal: ac.signal }
+      : { method: 'PUT', headers: { 'Content-Type': 'application/octet-stream', 'X-Updated-At': String(Date.now()) }, body: bytes });
+    if (res.status === 413) throw new Error('BLOB 413');
+    if (!res.ok) throw new Error('BLOB PUT ' + res.status);
+  } catch (e) {
+    if (e && e.name === 'AbortError') throw new Error('timeout');
+    throw e;
+  } finally { if (tm) clearTimeout(tm); }
+}
+/* Upload every inline image that has no blobId yet. Deterministic id → safe to retry/overwrite. */
+async function uploadPendingBlobs(password) {
+  if (!syncVaultId) return 0;
+  const pending = eachPageImage(DATA).filter(o => typeof o.src === 'string' && o.src.startsWith('data:') && !o.blobId);
+  if (!pending.length) return 0;
+  let idx = 0, uploaded = 0, changed = false;
+  const worker = async () => {
+    while (idx < pending.length) {
+      const o = pending[idx++];
+      const id = await blobIdForSrc(o.src);
+      const enc = await encryptImageBlob(o.src, password);
+      await putBlobBytes(blobUrlFor(syncVaultId, id), enc.bytes);
+      o.blobId = id; o.mime = enc.mime;
+      if (enc.base64 === false) o.b64 = false; else delete o.b64;
+      uploaded++; changed = true;
+    }
+  };
+  try { await Promise.all([worker(), worker(), worker()]); }
+  finally { if (changed) scheduleBlobLocalSave(); }
+  return uploaded;
+}
+/* Sync payload: same tree, but image src data URLs are stripped (blobId + mime stay). */
+function buildSyncPayload(d) {
+  const out = Object.assign({}, d);
+  if (Array.isArray(d.notebooks)) {
+    out.notebooks = d.notebooks.map(n => Object.assign({}, n, {
+      mokchas: (n.mokchas || []).map(m => Object.assign({}, m, {
+        sebus: (m.sebus || []).map(sb => Object.assign({}, sb, {
+          pages: (sb.pages || []).map((p, pi) => {
+            if (pi !== 0 || !p || !Array.isArray(p.images) || !p.images.some(o => o && typeof o.src === 'string' && o.src.startsWith('data:'))) return p;
+            return Object.assign({}, p, { images: p.images.map(o => {
+              if (!o || typeof o.src !== 'string' || !o.src.startsWith('data:')) return o;
+              const c = Object.assign({}, o); delete c.src; return c;
+            }) });
+          })
+        }))
+      }))
+    }));
+  }
+  return out;
+}
+/* Fetch + decrypt a blob when this device only has its reference (fresh device / LS fallback). */
+const blobSrcCache = new Map(), blobFetching = new Map(), blobFailAt = new Map();
+async function fetchBlobSrc(blobId, mime, base64) {
+  if (blobSrcCache.has(blobId)) return blobSrcCache.get(blobId);
+  if (blobFetching.has(blobId)) return blobFetching.get(blobId);
+  const p = (async () => {
+    let lastErr = null;
+    for (let attempt = 0; attempt < 5; attempt++) {
+      try {
+        const ac = (typeof AbortController !== 'undefined') ? new AbortController() : null;
+        const tm = ac ? setTimeout(() => ac.abort(), 90000) : null;
+        let res;
+        try { res = await fetch(blobUrlFor(syncVaultId, blobId), ac ? { method: 'GET', cache: 'no-store', signal: ac.signal } : { method: 'GET', cache: 'no-store' }); }
+        finally { if (tm) clearTimeout(tm); }
+        if (res.status === 404) { lastErr = new Error('BLOB 404'); await new Promise(r => setTimeout(r, 800 * Math.pow(2, attempt))); continue; }
+        if (!res.ok) throw new Error('BLOB GET ' + res.status);
+        const buf = await res.arrayBuffer();
+        const src = await decryptImageBlob(buf, mime, base64, syncPassword);
+        blobSrcCache.set(blobId, src);
+        return src;
+      } catch (e) {
+        lastErr = e;
+        if (!isTransientSyncError(e)) throw e;
+        await new Promise(r => setTimeout(r, 800 * Math.pow(2, attempt)));
+      }
+    }
+    throw lastErr || new Error('BLOB GET');
+  })().finally(() => blobFetching.delete(blobId));
+  blobFetching.set(blobId, p);
+  return p;
+}
+
+async function ensureAllImageSrcs() {
+  if (!syncPassword || !syncVaultId) return 0;
+  const todo = eachPageImage(DATA).filter(o => !o.src && o.blobId);
+  let n = 0;
+  for (const o of todo) {
+    try { o.src = await fetchBlobSrc(o.blobId, o.mime, o.b64); n++; } catch (_) {}
+  }
+  if (n) scheduleBlobLocalSave();
+  return n;
+}
 function scheduleSyncPush() {
   if (!syncPassword || !syncVaultId) return;
   if (syncApplyingRemote) return; // don't bounce a just-pulled payload
@@ -1569,6 +1740,17 @@ function unionList(base, other, keyFn, tomb, pick, stat) {
   });
   return out;
 }
+// Image objects are immutable per id (geometry edits stay local until saved). One side may
+// carry the data URL (src) and the other only the blob reference, so keep every field.
+function mergeImage(a, b) {
+  if (!a) return b; if (!b) return a;
+  const out = Object.assign({}, a);
+  if (!out.blobId && b.blobId) out.blobId = b.blobId;
+  if (!out.mime && b.mime) out.mime = b.mime;
+  if (out.b64 == null && b.b64 != null) out.b64 = b.b64;
+  if (!out.src && b.src) out.src = b.src;
+  return out;
+}
 function mergePage(bp, op, stat) {
   bp = bp || { strokes: [], texts: [] }; op = op || { strokes: [], texts: [] };
   const m = Object.assign({}, bp);
@@ -1585,7 +1767,7 @@ function mergePage(bp, op, stat) {
   }
   if (bp.images || op.images) {
     m.images = unionList(bp.images, op.images, o => o && o.id, new Set(m.delI || []),
-      (a, b) => (a && a.src) ? a : (b && b.src ? Object.assign({}, a, { src: b.src }) : a), stat);
+      (a, b) => mergeImage(a, b), stat);
   }
   return m;
 }
@@ -1740,7 +1922,11 @@ async function syncPushNow() {
     } catch (me) {
       throw me; // could not read the cloud copy: do NOT overwrite it blindly; retry later
     }
-    const pushData = DATA, pushRevision = DATA.updatedAt;
+    // v3: split inline images into individual encrypted blobs before uploading the small vault.
+    if (state.drawing) { syncBusy = false; queueSyncPush(2000); return { ok: false, reason: 'busy' }; }
+    await uploadPendingBlobs(syncPassword);
+    const pushRef = DATA, pushRevision = DATA.updatedAt;
+    const pushData = buildSyncPayload(DATA);
     const env = await encryptData(pushData, syncPassword);
     // Compare-and-swap: if another device uploaded after our read, re-read and merge
     // again instead of overwriting its ink. After 3 tries fall back to the union push.
@@ -1757,10 +1943,10 @@ async function syncPushNow() {
       throw pe;
     }
     syncConflicts = 0;
-    lastQuietPull = newRev ? { env: null, rev: newRev, data: pushData, updatedAt: pushRevision, vault: syncVaultId } : null;
+    lastQuietPull = newRev ? { env: null, rev: newRev, data: pushRef, updatedAt: pushRevision, vault: syncVaultId } : null;
     // Worker encryption uses a snapshot. A stroke committed while it was busy
     // must get another push, not be marked as already uploaded.
-    if (DATA !== pushData || DATA.updatedAt !== pushRevision) {
+    if (DATA !== pushRef || DATA.updatedAt !== pushRevision) {
       syncBusy = false; syncRetryCount = 0; queueSyncPush(2000);
       updateSyncStatusUI();
       return { ok: true, pending: true };
@@ -1887,6 +2073,7 @@ async function syncPullAndMaybeApply(opts) {
     const localAt = DATA.updatedAt || 0;
     const localEmpty = !dataHasContent(DATA);
     const remoteHas = dataHasContent(remoteData);
+    const remoteUnsplit = hasInlineImageSrc(remoteData); // legacy vault: images still inline in the JSON
     // Empty local must never beat non-empty remote (fresh defaultData timestamps used to wipe cloud)
     if (remoteHas && localEmpty) {
       await applyRemoteData(remoteData);
@@ -1910,6 +2097,12 @@ async function syncPullAndMaybeApply(opts) {
       } else if (!syncPushTimer) {
         syncPendingPush = false;
       }
+    }
+    if (remoteUnsplit && !syncPushTimer) {
+      // One-time migration: the cloud copy still carries inline images. Upload them as blobs
+      // and push the small reference-only vault instead.
+      DATA.updatedAt = Math.max(Date.now(), remoteAt + 1);
+      queueSyncPush(500);
     }
     syncBusy = false;
     syncPullFails = 0;
@@ -2019,6 +2212,7 @@ async function connectWithPassword(pw) {
       syncLastError = '';
       updateSyncStatusUI('synced');
       toast('클라우드에서 불러왔어요');
+      if (hasInlineImageSrc(remoteData)) { DATA.updatedAt = Math.max(Date.now(), remoteAt + 1); queueSyncPush(600); }
       return true;
     }
 
@@ -2043,6 +2237,7 @@ async function connectWithPassword(pw) {
       syncLastError = '';
       updateSyncStatusUI('synced');
       toast('클라우드에서 불러왔어요');
+      if (hasInlineImageSrc(remoteData)) { DATA.updatedAt = Math.max(Date.now(), remoteAt + 1); queueSyncPush(600); }
     } else if (localHas && localAt > remoteAt) {
       syncBusy = false;
       await syncPushNow();
@@ -6193,6 +6388,24 @@ function applyImgMode() {
   layer.classList.toggle('active', on);
   if (!on && imgSel) { imgSel = null; renderImages(); }
 }
+/* 분리 blob: an image synced from another device has only blobId until fetched + decrypted. */
+function ensureImageSrc(o) {
+  if (!o || o.src || !o.blobId || !syncPassword || !syncVaultId) return;
+  if (blobFetching.has(o.blobId)) return;
+  const failedAt = blobFailAt.get(o.blobId);
+  if (failedAt && Date.now() - failedAt < 15000) return;
+  fetchBlobSrc(o.blobId, o.mime, o.b64).then(src => {
+    o.src = src;
+    blobFailAt.delete(o.blobId);
+    const el = $(`.img-item[data-id="${o.id}"]`);
+    if (el) {
+      el._imgSrc = src;
+      const img = el.querySelector('img'); if (img) img.src = src;
+      el.classList.remove('img-loading');
+    }
+    scheduleBlobLocalSave();
+  }).catch(() => { blobFailAt.set(o.blobId, Date.now()); });
+}
 function renderImages() {
   const layer = $('#img-layer'); if (!layer) return;
   const imgs = getImages();
@@ -6203,8 +6416,16 @@ function renderImages() {
       el = document.createElement('div'); el.className = 'img-item'; el.dataset.id = o.id;
       el.innerHTML = '<img alt="" draggable="false"><div class="img-rs"></div><button type="button" class="img-del">삭제</button>';
       el.querySelector('img').src = o.src || '';
+      el._imgSrc = o.src || '';
       bindImgItem(el);
       layer.appendChild(el);
+    }
+    if (o.src) {
+      if (el._imgSrc !== o.src) { const img = el.querySelector('img'); if (img) img.src = o.src; el._imgSrc = o.src; }
+      el.classList.remove('img-loading');
+    } else if (o.blobId) {
+      el.classList.add('img-loading');
+      ensureImageSrc(o);
     }
     have.delete(o.id);
     el.style.left = o.x + 'px'; el.style.top = o.y + 'px'; el.style.width = o.w + 'px'; el.style.height = o.h + 'px';
@@ -6327,10 +6548,11 @@ async function insertImageFile(file) {
 // Each chosen PDF page becomes one ordinary image (same as 🖼 photos) on its own sheet,
 // below existing content: ink/eraser/lasso work on top exactly like on photos.
 const PDFJS_DIR = 'vendor/pdfjs-3.11.174/';
-const PDF_MAX_PAGES = 30;            // per insert
+const PDF_MAX_PAGES = 200;           // per insert (no total-vault cap anymore: each page is its own blob)
 const PDF_RENDER_SCALE = 1.5;        // pixels per page unit (800px page → 1200px image)
 const PDF_JPEG_Q = 0.72;
-const SYNC_WARN_BYTES = 20 * 1024 * 1024;
+// A single rendered page must fit one blob (Worker KV cap 25 MB). ~24M data-URL chars ≈ 18 MB JPEG.
+const PDF_PAGE_SRC_MAX = 24 * 1024 * 1024;
 let pdfjsPromise = null;
 function loadPdfJs() {
   if (window.pdfjsLib) return Promise.resolve(window.pdfjsLib);
@@ -6380,20 +6602,6 @@ function pdfStartY() {
   getNotes().forEach(o => { const b = o.y + (o.f ? 40 : (o.h || 150)); if (b > bottom) bottom = b; });
   return bottom <= 0 ? 0 : Math.ceil(bottom / SHEET_H) * SHEET_H;
 }
-/** Rough sync payload size now (images dominate; JPEG data barely compresses). */
-function estimateSyncBytes() {
-  if (syncLastBytes) return syncLastBytes;
-  let n = 0;
-  const walk = (v, d) => {
-    if (d > 12 || !v) return;
-    if (typeof v === 'string') { if (v.length > 512 && v.startsWith('data:')) n += v.length; return; }
-    if (typeof v !== 'object') return;
-    if (Array.isArray(v)) { v.forEach(x => walk(x, d + 1)); return; }
-    for (const k in v) if (k !== 'points') walk(v[k], d + 1);
-  };
-  try { walk(DATA, 0); } catch (_) {}
-  return n;
-}
 const fmtMB = b => (b / 1048576).toFixed(1);
 async function renderPdfPage(doc, num) {
   const page = await doc.getPage(num);
@@ -6440,16 +6648,11 @@ async function insertPdfFile(file) {
     for (let k = 0; k < nums.length; k++) {
       toast(`PDF 변환 중 ${k + 1}/${nums.length}`);
       const r = await renderPdfPage(doc, nums[k]);
-      pages.push(r); added += r.src.length;
-    }
-    if (syncVaultId) {
-      const est = estimateSyncBytes() + added;
-      if (est > SYNC_MAX_BYTES) {
-        toast(`용량이 너무 커서 넣을 수 없어요 (동기화 약 ${fmtMB(est)}/25 MB) — 페이지 수를 줄여 주세요`);
+      if (r.src.length > PDF_PAGE_SRC_MAX) {
+        toast(`PDF ${nums[k]}쪽 그림이 너무 커서 넣을 수 없어요 — 한 장이 약 25 MB를 넘어요`);
         return;
       }
-      if (est > SYNC_WARN_BYTES &&
-          !window.confirm(`PDF ${pages.length}쪽 (약 ${fmtMB(added)} MB)\n동기화 용량이 거의 찼어요: 약 ${fmtMB(est)}/25 MB\n그래도 넣을까요?`)) return;
+      pages.push(r); added += r.src.length;
     }
     const sebu = getSebu(); if (!sebu) return;
     const y0 = pdfStartY();
@@ -6826,6 +7029,7 @@ function exportPng() {
 /* ========== Export / Import ========== */
 async function exportBackup() {
   await flushSave();
+  try { await ensureAllImageSrcs(); } catch (_) {}
   const blob = new Blob([JSON.stringify(DATA, null, 2)], { type: 'application/json' });
   const url = URL.createObjectURL(blob);
   const a = document.createElement('a');
@@ -7170,7 +7374,14 @@ window.__gkcSync = {
   startSyncPolling,
   stopSyncPolling,
   getSyncLastError: () => syncLastError,
-  getSyncState: () => ({ syncBusy, syncPendingPush, syncConflicts, lastRev: lastQuietPull && lastQuietPull.rev })
+  getSyncState: () => ({ syncBusy, syncPendingPush, syncConflicts, lastRev: lastQuietPull && lastQuietPull.rev }),
+  blobUrlFor, encryptImageBlob, decryptImageBlob, blobIdForSrc, fetchBlobSrc, ensureAllImageSrcs,
+  imageSummary: () => {
+    const imgs = eachPageImage(DATA);
+    let withSrc = 0, withBlob = 0, srcChars = 0;
+    imgs.forEach(o => { if (typeof o.src === 'string' && o.src.startsWith('data:')) { withSrc++; srcChars += o.src.length; } if (o.blobId) withBlob++; });
+    return { total: imgs.length, withSrc, withBlob, srcChars };
+  }
 };
 window.__gkcZoom = {
   get: () => drawZoom,
