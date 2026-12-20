@@ -1044,6 +1044,7 @@ button:focus-visible, .cr-link:focus-visible { outline: 2px solid var(--text); o
         <button class="tool-btn active" id="btn-bg-lined" title="줄노트" aria-label="줄노트"><svg width="16" height="16" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.6" stroke-linecap="round"><path d="M4 7h16"/><path d="M4 12h16"/><path d="M4 17h16"/></svg></button>
         <button class="tool-btn" id="btn-bg-grid" title="격자" aria-label="격자"><svg width="16" height="16" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.6" stroke-linecap="round"><rect x="4" y="4" width="16" height="16" rx="1"/><path d="M12 4v16"/><path d="M4 12h16"/></svg></button>
         <button class="tool-btn" id="btn-bg-blank" title="무지" aria-label="무지"><svg width="16" height="16" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.6" stroke-linejoin="round"><rect x="4" y="4" width="16" height="16" rx="1"/></svg></button>
+        <button class="tool-btn" id="btn-bg-lined3" title="3줄 노트" aria-label="3줄 노트"><svg width="16" height="16" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.6" stroke-linecap="round" stroke-linejoin="round"><path d="M3 7h18"/><path d="M3 12h18"/><path d="M3 17h18"/><path d="M5 4v16"/><path d="M9 4v16"/><path d="M13 4v16"/></svg></button>
       </div>
       <div class="tool-group">
         <button type="button" class="tool-btn finger-mode-btn" id="btn-finger-mode" title="손가락으로 화면 이동 (탭하면 쓰기로 전환)">손가락: 이동</button>
@@ -4826,9 +4827,7 @@ function initDrawPage() {
   $$('.thickness-btn').forEach(b => b.classList.toggle('active', parseFloat(b.dataset.w) === state.width));
   syncEraserFilterUI();
   closeEraserPop();
-  $('#btn-bg-lined').classList.toggle('active', state.bg === 'lined');
-  $('#btn-bg-grid').classList.toggle('active', state.bg === 'grid');
-  $('#btn-bg-blank').classList.toggle('active', state.bg === 'blank');
+  ['lined','lined3','grid','blank'].forEach(b => { const el = $('#btn-bg-' + b); if (el) el.classList.toggle('active', state.bg === b); });
   applyFingerModeUI();
 
   CSS_H = sebu.pageHeight || 1200;
@@ -4936,14 +4935,19 @@ function drawBackground(ctx, region) {
   ctx.save();
   ctx.fillStyle = '#ffffff';
   ctx.fillRect(x0, y0, x1 - x0, y1 - y0);
-  if (state.bg === 'lined') {
+  if (state.bg === 'lined' || state.bg === 'lined3') {
     ctx.strokeStyle = '#e6e6e8'; ctx.lineWidth = 1; ctx.beginPath();
     for (let y = 40 + Math.max(0, Math.ceil((y0 - 40) / 28)) * 28; y < Math.min(CSS_H, y1 + 1); y += 28) {
       ctx.moveTo(20, y); ctx.lineTo(CSS_W - 20, y);
     }
     ctx.stroke();
-    ctx.strokeStyle = '#e3dede'; ctx.beginPath();
-    ctx.moveTo(48, y0); ctx.lineTo(48, y1); ctx.stroke();
+    ctx.strokeStyle = '#e3dede'; ctx.lineWidth = 1; ctx.beginPath();
+    ctx.moveTo(48, y0); ctx.lineTo(48, y1);
+    if (state.bg === 'lined3') {
+      ctx.moveTo(84, y0); ctx.lineTo(84, y1);
+      ctx.moveTo(120, y0); ctx.lineTo(120, y1);
+    }
+    ctx.stroke();
   } else if (state.bg === 'grid') {
     ctx.strokeStyle = '#ececee'; ctx.lineWidth = 1; ctx.beginPath();
     for (let x = Math.ceil(x0 / 24) * 24; x < Math.min(CSS_W, x1 + 1); x += 24) {
@@ -7198,27 +7202,17 @@ function wireEvents() {
     if (wantUndo) doUndo(); else doRedo();
   });
   $('#btn-clear').addEventListener('click', doClear);
-  $('#btn-bg-lined').addEventListener('click', () => {
-    state.bg = 'lined';
-    const s = getSebu(); if (s) s.bg = 'lined';
+  const setBgMode = (bg) => {
+    state.bg = bg;
+    const s = getSebu(); if (s) s.bg = bg;
     scheduleSave();
-    ['lined','grid','blank'].forEach(b => $('#btn-bg-' + b).classList.toggle('active', b === 'lined'));
+    ['lined','lined3','grid','blank'].forEach(b => { const el = $('#btn-bg-' + b); if (el) el.classList.toggle('active', b === bg); });
     redrawAll();
-  });
-  $('#btn-bg-grid').addEventListener('click', () => {
-    state.bg = 'grid';
-    const s = getSebu(); if (s) s.bg = 'grid';
-    scheduleSave();
-    ['lined','grid','blank'].forEach(b => $('#btn-bg-' + b).classList.toggle('active', b === 'grid'));
-    redrawAll();
-  });
-  $('#btn-bg-blank').addEventListener('click', () => {
-    state.bg = 'blank';
-    const s = getSebu(); if (s) s.bg = 'blank';
-    scheduleSave();
-    ['lined','grid','blank'].forEach(b => $('#btn-bg-' + b).classList.toggle('active', b === 'blank'));
-    redrawAll();
-  });
+  };
+  $('#btn-bg-lined').addEventListener('click', () => setBgMode('lined'));
+  $('#btn-bg-lined3').addEventListener('click', () => setBgMode('lined3'));
+  $('#btn-bg-grid').addEventListener('click', () => setBgMode('grid'));
+  $('#btn-bg-blank').addEventListener('click', () => setBgMode('blank'));
   $('#btn-finger-mode').addEventListener('click', () => toggleFingerMode());
   applyFingerModeUI();
   $('#btn-extend').addEventListener('click', extendPage);
