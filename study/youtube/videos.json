@@ -1,6 +1,13 @@
 {
-  "updatedAt": "2026-12-20T03:25:37Z",
+  "updatedAt": "2026-12-20T11:32:30Z",
   "videos": [
+    {
+      "id": "X1vLYTxF_rA",
+      "title": "기하 내신 1등급용 강의 가이드",
+      "channelId": "UCm6DJzDbULepAlByJP5Pyvg",
+      "published": "2026-12-20T03:46:25+00:00",
+      "isShort": false
+    },
     {
       "id": "RRsBhYANBUY",
       "title": "옛날의 \"백구\"는 강아지가 아니다",
@@ -175,13 +182,6 @@
       "channelId": "UCEv0kqq3WYMjCnJ6AMKYCpg",
       "published": "2026-12-18T08:36:04+00:00",
       "isShort": false
-    },
-    {
-      "id": "P_VYuFlEauI",
-      "title": "개념에센스페셜에디션 #수능",
-      "channelId": "UCm6DJzDbULepAlByJP5Pyvg",
-      "published": "2026-12-18T08:33:38+00:00",
-      "isShort": true
     },
     {
       "id": "D1mdSR_aFBk",
