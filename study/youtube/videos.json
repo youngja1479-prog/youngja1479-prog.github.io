@@ -1,6 +1,13 @@
 {
-  "updatedAt": "2026-12-20T16:44:03Z",
+  "updatedAt": "2026-12-20T21:01:38Z",
   "videos": [
+    {
+      "id": "m1SuhKTKpyg",
+      "title": "재수 할까 말까?",
+      "channelId": "UCm6DJzDbULepAlByJP5Pyvg",
+      "published": "2026-12-20T19:21:59+00:00",
+      "isShort": false
+    },
     {
       "id": "X1vLYTxF_rA",
       "title": "기하 내신 1등급용 강의 가이드",
@@ -125,13 +132,6 @@
       "title": "소크라테스 = 키보드워리어",
       "channelId": "UCma37fJBlF718VRgGlx4yGA",
       "published": "2026-12-19T01:00:20+00:00",
-      "isShort": true
-    },
-    {
-      "id": "_V49P0K70XI",
-      "title": "강윤구T 필유공👍📖",
-      "channelId": "UCm6DJzDbULepAlByJP5Pyvg",
-      "published": "2026-12-18T13:04:54+00:00",
       "isShort": true
     },
     {
