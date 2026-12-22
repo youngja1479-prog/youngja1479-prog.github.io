@@ -1,5 +1,5 @@
 {
-  "updatedAt": "2026-12-22T13:24:24Z",
+  "updatedAt": "2026-12-22T20:40:10Z",
   "channels": [
     {
       "id": "UC-JSzYAYzGI19jPtanJ3mEQ",
@@ -23,7 +23,7 @@
       "id": "UCGwOGZs0aoxMLhtY9q1WGRw",
       "name": "이영수",
       "file": "UCGwOGZs0aoxMLhtY9q1WGRw.json",
-      "count": 290
+      "count": 291
     },
     {
       "id": "UCul_vrsVKqanG_vsLMkMPHg",
@@ -62,5 +62,5 @@
       "count": 2372
     }
   ],
-  "total": 31217
+  "total": 31218
 }

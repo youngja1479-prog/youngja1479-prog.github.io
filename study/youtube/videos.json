@@ -1,6 +1,13 @@
 {
-  "updatedAt": "2026-12-22T13:23:40Z",
+  "updatedAt": "2026-12-22T20:39:29Z",
   "videos": [
+    {
+      "id": "MMyxSRipRoQ",
+      "title": "순서만 바꿔도 3은 뜹니다.",
+      "channelId": "UCGwOGZs0aoxMLhtY9q1WGRw",
+      "published": "2026-12-22T13:46:53+00:00",
+      "isShort": false
+    },
     {
       "id": "NeQLYGffWRQ",
       "title": "쎈발점을 대체할 수단 최신형 유형서 추천 (언락 2028 강화출시)",
@@ -973,13 +980,6 @@
       "channelId": "UCGwOGZs0aoxMLhtY9q1WGRw",
       "published": "2026-11-10T10:33:10+00:00",
       "isShort": true
-    },
-    {
-      "id": "7Vs-TS78bKI",
-      "title": "[D-9] 마지막에는 이렇게 해야 점수 오릅니다.",
-      "channelId": "UCGwOGZs0aoxMLhtY9q1WGRw",
-      "published": "2026-11-10T09:14:05+00:00",
-      "isShort": false
     },
     {
       "id": "kcb5ts5qzGg",
