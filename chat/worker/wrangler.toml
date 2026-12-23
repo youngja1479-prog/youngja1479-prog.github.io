@@ -1,0 +1,15 @@
+# gkc-chat-room — Cloudflare Worker (방 하나 = Durable Object 하나)
+# 이미 배포된 Worker "gkc-chat-room" 의 소스 기록용 설정이다.
+#   - Durable Object 클래스 Room (migration v1 은 이미 적용됨 — 새 계정에서 처음 배포할 때만 쓰인다)
+#   - 비밀 값(PIN·토큰)은 여기에 두지 않는다. 방마다 PIN 해시는 방 Durable Object 저장소에만 있다.
+name = "gkc-chat-room"
+main = "worker.js"
+compatibility_date = "2025-12-01"
+
+[[durable_objects.bindings]]
+name = "ROOM"
+class_name = "Room"
+
+[[migrations]]
+tag = "v1"
+new_sqlite_classes = ["Room"]
