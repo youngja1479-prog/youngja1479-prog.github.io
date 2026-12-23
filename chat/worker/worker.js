@@ -7,7 +7,9 @@
      POST /api/rooms/:id/enter             {pin}                   방 입장 → 토큰
      GET  /api/rooms/:id                   ?pin= | X-Room-Pin      방 정보
      GET  /api/rooms/:id/messages          ?after=<seq>&limit=200 | ?latest=<N>  메시지 읽기
-     POST /api/rooms/:id/messages          {sender, text, pin}     메시지 쓰기
+     POST /api/rooms/:id/messages          {sender, text, pin, mentions?}  메시지 쓰기
+                                           mentions: ["pizza"|"mewtwo"|"all"] (선택, 한글 별칭·본문 @피자/@뮤츠/@모두 자동 감지)
+     GET  /api/rooms/:id/messages          ?mention=pizza 필터(선택)
      DELETE /api/rooms/:id/messages        방 메시지 전체 비우기 (파일 포함, 인증 필요)
      POST /api/rooms/:id/upload            파일·사진 업로드 → 메시지 생성 (인증 필요)
                                            multipart/form-data: file, sender, caption, type(선택), pin(선택)
@@ -161,6 +163,72 @@ function cleanText(v, max) {
 
 const pad10 = (n) => String(n).padStart(10, "0");
 const pad6 = (n) => String(n).padStart(6, "0");
+
+/* ---------- 멘션 (@피자 · @뮤츠 · @모두) ---------- */
+const MENTION_ORDER = ["pizza", "mewtwo", "all"];
+const MENTION_ALIASES = {
+  pizza: "pizza",
+  "@pizza": "pizza",
+  "피자": "pizza",
+  "@피자": "pizza",
+  mewtwo: "mewtwo",
+  "@mewtwo": "mewtwo",
+  "뮤츠": "mewtwo",
+  "@뮤츠": "mewtwo",
+  all: "all",
+  "@all": "all",
+  "모두": "all",
+  "@모두": "all",
+};
+
+function normalizeMention(v) {
+  const s = String(v == null ? "" : v).trim().toLowerCase();
+  return Object.prototype.hasOwnProperty.call(MENTION_ALIASES, s) ? MENTION_ALIASES[s] : "";
+}
+
+/* 배열·문자열(쉼표/JSON) → 정규화·중복 제거. "all" 이 있으면 ["all"] 로 통일. */
+function normalizeMentions(list) {
+  let out = [];
+  if (Array.isArray(list)) {
+    for (const raw of list) {
+      const m = normalizeMention(raw);
+      if (m && out.indexOf(m) === -1) out.push(m);
+    }
+  } else if (typeof list === "string" && list.trim()) {
+    const s = list.trim();
+    if (s[0] === "[" || s[0] === "{") {
+      try {
+        const parsed = JSON.parse(s);
+        if (Array.isArray(parsed)) return normalizeMentions(parsed);
+      } catch (_) {}
+    }
+    for (const part of s.split(",")) {
+      const m = normalizeMention(part);
+      if (m && out.indexOf(m) === -1) out.push(m);
+    }
+  }
+  if (out.indexOf("all") !== -1) return ["all"];
+  out = MENTION_ORDER.filter((m) => out.indexOf(m) !== -1);
+  return out;
+}
+
+/* 본문에서 @피자/@pizza · @뮤츠/@mewtwo · @모두/@all 자동 감지 */
+function detectMentions(text) {
+  const s = String(text == null ? "" : text);
+  const found = [];
+  if (/@(?:피자|pizza)(?![A-Za-z0-9_])/i.test(s)) found.push("pizza");
+  if (/@(?:뮤츠|mewtwo)(?![A-Za-z0-9_])/i.test(s)) found.push("mewtwo");
+  if (/@(?:모두|all)(?![A-Za-z0-9_])/i.test(s)) found.push("all");
+  return normalizeMentions(found);
+}
+
+/* 명시 mentions + 본문 자동 감지를 합친다. */
+function collectMentions(explicit, text) {
+  const a = normalizeMentions(explicit);
+  const b = detectMentions(text);
+  if (a.indexOf("all") !== -1 || b.indexOf("all") !== -1) return ["all"];
+  return MENTION_ORDER.filter((m) => a.indexOf(m) !== -1 || b.indexOf(m) !== -1);
+}
 
 /* 헤더 값은 ISO-8859-1 이라 Worker 쪽에서 encodeURIComponent 로 실어 보낸다. */
 function decodeHeader(v) {
@@ -412,6 +480,14 @@ export class Room {
       rows.reverse();
     }
 
+    /* 선택 필터: ?mention=pizza → pizza(또는 all) 멘션 메시지만 */
+    const mentionFilter = normalizeMention(url.searchParams.get("mention") || "");
+    if (mentionFilter) {
+      rows = rows.filter(
+        (m) => Array.isArray(m.mentions) && (m.mentions.indexOf(mentionFilter) !== -1 || (mentionFilter !== "all" && m.mentions.indexOf("all") !== -1))
+      );
+    }
+
     return jsonNoCors({
       ok: true,
       roomId: auth.meta.roomId,
@@ -455,9 +531,11 @@ export class Room {
     if (!text) return jsonNoCors({ ok: false, error: "보낼 내용이 없습니다." }, 400);
 
     const sender = cleanText(body.sender, MAX_SENDER) || "익명";
+    const mentions = collectMentions(body.mentions, text);
 
     const next = (await this.loadSeq()) + 1;
     const msg = { seq: next, sender, text, at: Date.now() };
+    if (mentions.length) msg.mentions = mentions;
     await this.storage.put("m:" + pad10(next), msg);
     this.seq = next;
     await this.storage.put("seq", next);
@@ -539,7 +617,10 @@ export class Room {
     const at = Date.now();
     const next = (await this.loadSeq()) + 1;
     const att = { id: fid, name, type, size, kind: def.kind };
+    const rawMentions = decodeHeader(headers.get("X-Mentions"));
+    const mentions = collectMentions(rawMentions, caption);
     const msg = { seq: next, sender, text: caption, at, attachments: [att] };
+    if (mentions.length) msg.mentions = mentions;
 
     await this.storage.put("fm:" + fid, {
       id: fid,
@@ -647,8 +728,10 @@ export default {
             create: "POST /api/rooms {roomId, pin, sender}",
             enter: "POST /api/rooms/:id/enter {pin}",
             info: "GET /api/rooms/:id?pin=...",
-            read: "GET /api/rooms/:id/messages?after=<seq>&pin=... | ?latest=<N>&pin=...",
-            write: "POST /api/rooms/:id/messages {sender, text, pin}",
+            read: "GET /api/rooms/:id/messages?after=<seq>&pin=... | ?latest=<N>&pin=... | ?mention=pizza(선택 필터)",
+            write: "POST /api/rooms/:id/messages {sender, text, pin, mentions?}",
+            mentions:
+              "선택 필드 mentions:[\"pizza\"|\"mewtwo\"|\"all\"] (한글 피자/뮤츠/모두 별칭 허용, 본문에 @피자·@뮤츠·@모두가 있으면 자동 저장, all 포함 시 [\"all\"]) → messages[].mentions", 
             clear: "DELETE /api/rooms/:id/messages?pin=...",
             upload:
               "POST /api/rooms/:id/upload (multipart/form-data: file, sender, caption | JSON {filename,type,data(base64),sender,caption})",
@@ -659,6 +742,7 @@ export default {
             imageMB: MAX_IMAGE_BYTES / 1048576,
             documentMB: MAX_DOC_BYTES / 1048576,
             types: Object.keys(ALLOWED_TYPES),
+            mentions: MENTION_ORDER,
           },
         },
         200,
@@ -729,17 +813,23 @@ export default {
       const parsed = await parseUpload(request);
       if (parsed.error) return json({ ok: false, error: parsed.error }, parsed.status, origin);
 
+      const upHeaders = {
+        "X-File-Name": encodeURIComponent(parsed.name),
+        "X-File-Type": parsed.type,
+        "X-Sender": encodeURIComponent(parsed.sender),
+        "X-Caption": encodeURIComponent(parsed.caption),
+      };
+      if (parsed.mentions != null && parsed.mentions !== "" && (!Array.isArray(parsed.mentions) || parsed.mentions.length)) {
+        upHeaders["X-Mentions"] = encodeURIComponent(
+          Array.isArray(parsed.mentions) ? JSON.stringify(parsed.mentions) : String(parsed.mentions)
+        );
+      }
       const res = await callRoomRaw(
         env,
         roomId,
         "upload",
         parsed.bytes,
-        {
-          "X-File-Name": encodeURIComponent(parsed.name),
-          "X-File-Type": parsed.type,
-          "X-Sender": encodeURIComponent(parsed.sender),
-          "X-Caption": encodeURIComponent(parsed.caption),
-        },
+        upHeaders,
         parsed.pin,
         url,
         request
@@ -820,6 +910,7 @@ async function parseUpload(request) {
       type,
       sender: String(form.get("sender") || ""),
       caption: String(form.get("caption") != null ? form.get("caption") : form.get("text") || ""),
+      mentions: form.get("mentions") != null ? String(form.get("mentions")) : "",
       pin: form.get("pin") ? String(form.get("pin")) : "",
     };
   }
@@ -841,6 +932,7 @@ async function parseUpload(request) {
       type: resolveType(body.type || body.mime || ""),
       sender: String(body.sender || ""),
       caption: String(body.caption != null ? body.caption : body.text || ""),
+      mentions: body.mentions != null ? body.mentions : "",
       pin: body.pin ? String(body.pin) : "",
     };
   }
@@ -862,6 +954,7 @@ async function parseUpload(request) {
     type: resolveType(ctype),
     sender: String(request.headers.get("X-Sender") || ""),
     caption: "",
+    mentions: "",
     pin: "",
   };
 }

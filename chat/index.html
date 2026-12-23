@@ -113,8 +113,24 @@
     box-shadow:0 6px 18px rgba(0,0,0,.35)
   }
   .composer{
-    display:flex;align-items:flex-end;gap:8px;padding:10px 12px calc(10px + env(safe-area-inset-bottom));
-    border-top:1px solid var(--line);background:var(--bg)
+    display:flex;align-items:flex-end;gap:8px;padding:8px 12px calc(10px + env(safe-area-inset-bottom));
+    background:var(--bg)
+  }
+  .mention-bar{
+    display:flex;align-items:center;gap:6px;padding:8px 12px 0;background:var(--bg);
+    border-top:1px solid var(--line)
+  }
+  .mention-chip{
+    border:1px solid var(--line);background:var(--bg-2);color:var(--fg-2);border-radius:999px;
+    padding:4px 10px;font-size:12px;font-weight:600;line-height:1.4;white-space:nowrap;flex:none;
+    transition:background .12s,color .12s,border-color .12s
+  }
+  .mention-chip:active{background:var(--bg-3)}
+  .mention-chip.on{background:var(--fg);color:var(--bg);border-color:var(--fg)}
+  .mbadges{display:flex;flex-wrap:wrap;gap:4px;margin-bottom:5px}
+  .mbadge{
+    display:inline-block;font-size:10.5px;font-weight:700;line-height:1.55;padding:0 6px;border-radius:999px;
+    background:rgba(127,127,127,.22);color:inherit;letter-spacing:0;white-space:nowrap
   }
   #msgInput{
     flex:1;resize:none;max-height:120px;min-height:44px;padding:11px 13px;border-radius:22px;background:var(--bg-2)
@@ -308,6 +324,11 @@
     </div>
     <button id="pendingDel" class="pdel" type="button" aria-label="첨부 취소">✕</button>
   </div>
+  <div id="mentionBar" class="mention-bar" role="group" aria-label="멘션 선택">
+    <button type="button" class="mention-chip" data-mention="pizza" aria-pressed="false">@피자</button>
+    <button type="button" class="mention-chip" data-mention="mewtwo" aria-pressed="false">@뮤츠</button>
+    <button type="button" class="mention-chip" data-mention="all" aria-pressed="false">@모두</button>
+  </div>
   <form id="sendForm" class="composer" autocomplete="off">
     <button id="attachBtn" class="attach-btn" type="button" aria-label="파일·사진 첨부">📎</button>
     <input id="fileInput" type="file" hidden
@@ -341,7 +362,7 @@
       비밀번호는 채팅에 그대로 붙여 보내지 말고 따로 전달하는 게 안전해.
     </p>
     <p class="api-note" style="color:var(--fg-3)">
-      읽기 응답: <code>{ok, messages:[{seq, sender, text, at}], last}</code>. 처음 한 번은
+      읽기 응답: <code>{ok, messages:[{seq, sender, text, at, mentions?, attachments?}], last}</code>. 처음 한 번은
       <code>latest=30</code>처럼 최근 N개만 받고, 다음부터는 <code>after=&lt;마지막 seq&gt;</code>로.
       메시지 <code>seq</code>는 화면 말풍선 시간 옆(<code>#번호</code>)에도 보여.
       쓰기는 <code>{ok, message:{seq, …}}</code>를 돌려줘.
@@ -808,6 +829,19 @@
       var bub = document.createElement("div");
       bub.className = "bubble";
       bub.dataset.copy = m.text || "";
+      var ments = Array.isArray(m.mentions) ? m.mentions.filter(function (x) { return MENTION_LABEL[x]; }) : [];
+      if (ments.length) {
+        var mb = document.createElement("div");
+        mb.className = "mbadges";
+        ments.forEach(function (x) {
+          var bd = document.createElement("span");
+          bd.className = "mbadge";
+          bd.dataset.mention = x;
+          bd.textContent = MENTION_LABEL[x];
+          mb.appendChild(bd);
+        });
+        bub.appendChild(mb);
+      }
       var atts = Array.isArray(m.attachments) ? m.attachments : [];
       if (atts.length) {
         bub.classList.add("has-att");
@@ -820,6 +854,8 @@
         atts.forEach(function (a) {
           if (a && a.id) bub.appendChild(buildAttachment(a));
         });
+      } else if (ments.length) {
+        bub.appendChild(document.createTextNode(m.text || ""));
       } else {
         bub.textContent = m.text;
       }
@@ -1160,6 +1196,7 @@
     fd.append("type", item.type);
     fd.append("sender", S.nick || "나");
     if (caption) fd.append("caption", caption);
+    if (selectedMentions.length) fd.append("mentions", JSON.stringify(selectedMentions));
 
     var finish = function () {
       uploading = false;
@@ -1186,6 +1223,7 @@
         setPending(null);
         input.value = "";
         input.style.height = "auto";
+        clearMentions();
         appendMessages([r.message]);
         scrollToBottom(false);
         toast("올렸어.");
@@ -1208,6 +1246,41 @@
     };
     xhr.send(fd);
   }
+
+  /* ---------- 멘션 ---------- */
+  var MENTION_LABEL = { pizza: "@피자", mewtwo: "@뮤츠", all: "@모두" };
+  var MENTION_ORDER = ["pizza", "mewtwo", "all"];
+  var mentionBtns = document.querySelectorAll(".mention-chip");
+  var selectedMentions = [];
+
+  function renderMentions() {
+    Array.prototype.forEach.call(mentionBtns, function (b) {
+      var on = selectedMentions.indexOf(b.getAttribute("data-mention")) !== -1;
+      b.classList.toggle("on", on);
+      b.setAttribute("aria-pressed", on ? "true" : "false");
+    });
+  }
+  function toggleMention(m) {
+    if (m === "all") {
+      selectedMentions = selectedMentions.indexOf("all") !== -1 ? [] : ["all"];
+    } else {
+      if (selectedMentions.indexOf("all") !== -1) selectedMentions = [];
+      if (selectedMentions.indexOf(m) !== -1) {
+        selectedMentions = selectedMentions.filter(function (x) { return x !== m; });
+      } else {
+        selectedMentions = MENTION_ORDER.filter(function (x) { return x === m || selectedMentions.indexOf(x) !== -1; });
+      }
+    }
+    renderMentions();
+  }
+  function clearMentions() {
+    if (!selectedMentions.length) return;
+    selectedMentions = [];
+    renderMentions();
+  }
+  Array.prototype.forEach.call(mentionBtns, function (b) {
+    b.addEventListener("click", function () { toggleMention(b.getAttribute("data-mention")); });
+  });
 
   /* ---------- 보내기 ---------- */
   var input = $("msgInput");
@@ -1232,14 +1305,17 @@
     $("sendBtn").disabled = true;
     scrollToBottom(false);
 
+    var payload = { sender: S.nick || "나", text: text };
+    if (selectedMentions.length) payload.mentions = selectedMentions.slice();
     request("/api/rooms/" + S.roomId + "/messages", {
       method: "POST",
       token: S.token,
-      body: { sender: S.nick || "나", text: text }
+      body: payload
     }).then(function (r) {
       if (r.data && r.data.ok && r.data.message) {
         input.value = "";
         input.style.height = "auto";
+        clearMentions();
         appendMessages([r.data.message]);
         scrollToBottom(false);
       } else if (r.status === 401) {
@@ -1334,6 +1410,7 @@
       "- 최근 N개 읽기: GET " + base + "/messages?latest=30&pin=<방 비밀번호>  (seq 오름차순)\n" +
       "- 새 메시지만: GET " + base + "/messages?after=<마지막 seq>&pin=<방 비밀번호>  → {ok, messages:[{seq,sender,text,at,attachments?}], last}\n" +
       "- 보내기: POST " + base + "/messages  {\"sender\":\"<보낼 이름>\",\"text\":\"<본문>\",\"pin\":\"<방 비밀번호>\"}\n" +
+      "- 멘션(선택): 본문에 \"mentions\":[\"pizza\"|\"mewtwo\"|\"all\"] 를 넣거나 본문에 @피자·@뮤츠·@모두를 쓰면 자동 저장 → 메시지에 mentions 배열 · 읽기 ?mention=pizza 로 멘션만 받기\n" +
       "- 파일·사진 올리기: POST " + base + "/upload  (multipart: file, sender, caption, pin | JSON: {filename,type,data(base64),sender,caption,pin})  → 메시지에 attachments:[{id,name,type,size,kind}]\n" +
       "- 첨부 받기: GET " + base + "/files/<파일 id>?pin=<방 비밀번호>  (인증 필요 · 이미지 5MB·문서 10MB까지)\n" +
       "- 첨부 삭제: DELETE " + base + "/files/<파일 id>  (그 메시지도 지워져)\n" +
