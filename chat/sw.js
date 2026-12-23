@@ -5,7 +5,7 @@
  * - /api/ 와 sw.js 자신은 절대 캐시하지 않습니다.
  */
 
-const VERSION = "4";
+const VERSION = "5";
 const CACHE = "gkc-chat-v" + VERSION;
 const SCOPE = new URL("./", self.location.href).pathname;
 const SHELL = [
