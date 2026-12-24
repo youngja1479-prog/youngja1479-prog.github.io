@@ -77,15 +77,31 @@ export function blockedMap(board) {
   return m;
 }
 
-export function isBlocked(board, r, c) {
+/* isBlocked 와 같은 규칙(꼭대기 돌 기준)을 아무 보드에나 적용하는 내부 헬퍼 */
+function isBlockedCell(grid, r, c) {
   if (!inBounds(r, c)) return false;
   for (const [dr, dc] of DIRS4) {
     const rr = r + dr, cc = c + dc;
     if (!inBounds(rr, cc)) continue;
-    const t = topStone(board[rr][cc]);
+    const t = topStone(grid[rr][cc]);
     if (t && t.size === "L") return true;
   }
   return false;
+}
+
+export function isBlocked(board, r, c) {
+  return isBlockedCell(board, r, c);
+}
+
+/* 막힌 칸(대 돌의 상하좌우)에 돌이 들어가 있는 위반 칸 목록 — 불변식 검증용 */
+export function blockedViolations(board) {
+  const out = [];
+  for (let r = 0; r < N; r++) {
+    for (let c = 0; c < N; c++) {
+      if (topStone(board[r][c]) && isBlockedCell(board, r, c)) out.push({ r, c });
+    }
+  }
+  return out;
 }
 
 /* 꼭대기 돌 색 기준 5목 판정. 양쪽 동시 성립 → 무승부('D') */
@@ -127,7 +143,7 @@ export function checkWin(board) {
 
 export function canPlace(board, r, c, color) {
   if (!inBounds(r, c)) return { ok: false, code: "out", message: "보드 밖이에요!" };
-  if (isBlocked(board, r, c)) return { ok: false, code: "blocked", message: "대돌 옆(십자 칸)에는 놓을 수 없어요!" };
+  if (isBlocked(board, r, c)) return { ok: false, code: "blocked", message: "너무 뚱뚱해서 놓을 수 없어" };
   const cell = board[r][c];
   if (!cell || cell.length === 0) return { ok: true };
   if (cell.length >= 2) return { ok: false, code: "stack2", message: "돌돌돌은 안 돼요! 2층까지!" };
@@ -185,8 +201,132 @@ export function applyResize(board, r, c, color, newSize) {
         }
       }
     }
+    /* 밀려난 돌이 다른 대 돌의 막힌 칸에 걸리면 가장 가까운 빈·안 막힌 칸으로 재배치 */
+    relocateBlockedStones(nb, pushed);
   }
   return { ok: true, board: nb, pushed, fellCount, from: top.size, to: newSize };
+}
+
+/* ---------- 막힌 칸 불변식: 대 돌의 상하좌우 4칸에는 아무 돌도 없어야 한다 ---------- */
+
+/* 재배치할 돌 한 묶음이 (r,c)에 놓여도 되는지. movedIsL 이면 이 묶음이 새 대 돌이 된다. */
+function canHostRelocated(board, r, c, movedIsL) {
+  if (!inBounds(r, c)) return false;
+  if (isBlockedCell(board, r, c)) return false;
+  const cell = board[r][c];
+  const len = cell ? cell.length : 0;
+  if (movedIsL) {
+    if (len > 0) return false; /* 대 돌은 빈 칸에만 */
+    for (const [dr, dc] of DIRS4) {
+      const rr = r + dr, cc = c + dc;
+      if (inBounds(rr, cc) && board[rr][cc] && board[rr][cc].length) return false; /* 새 대 돌의 상하좌우도 비어야 */
+    }
+    return true;
+  }
+  if (len >= 2) return false;
+  const t = topStone(cell);
+  if (t && t.size === "L") return false; /* 대 돌을 덮어 막힘을 풀지 않도록 */
+  return true;
+}
+
+/* grid 안의 막힌 칸 위반 돌을 바깥쪽 가장 가까운 빈·안 막힌 칸으로 옮긴다(결정론).
+   pushed 배열이 주어지면 이미 밀린 돌의 이동 이벤트 목적지를 이어 붙인다. */
+function relocateBlockedStones(grid, pushed) {
+  const byTarget = new Map();
+  if (pushed) for (const ev of pushed) if (ev.tr !== null && ev.tc !== null) byTarget.set(ev.tr + "," + ev.tc, ev);
+  for (let guard = 0; guard < N * N; guard++) {
+    let vr = -1, vc = -1;
+    for (let r = 0; r < N && vr < 0; r++) {
+      for (let c = 0; c < N; c++) {
+        if (topStone(grid[r][c]) && isBlockedCell(grid, r, c)) { vr = r; vc = c; break; }
+      }
+    }
+    if (vr < 0) break;
+    const stones = grid[vr][vc];
+    /* 이 칸을 막고 있는 대 돌(있으면) — 그 반대 방향(바깥쪽)을 우선한다 */
+    let br = -1, bc = -1;
+    for (const [dr, dc] of DIRS4) {
+      const rr = vr + dr, cc = vc + dc;
+      if (!inBounds(rr, cc)) continue;
+      const t = topStone(grid[rr][cc]);
+      if (t && t.size === "L") { br = rr; bc = cc; break; }
+    }
+    grid[vr][vc] = null;
+    const movedIsL = stones[stones.length - 1].size === "L";
+    let best = null;
+    for (let rr = 0; rr < N; rr++) {
+      for (let cc = 0; cc < N; cc++) {
+        if (rr === vr && cc === vc) continue;
+        if (!canHostRelocated(grid, rr, cc, movedIsL)) continue;
+        const occupied = grid[rr][cc] && grid[rr][cc].length ? 1 : 0; /* 빈 칸 우선 */
+        const dd = (rr - vr) * (rr - vr) + (cc - vc) * (cc - vc);
+        const away = br >= 0 ? (rr - br) * (rr - br) + (cc - bc) * (cc - bc) : 0; /* 막은 대 돌에서 먼 쪽 우선 */
+        if (
+          !best ||
+          occupied < best.occupied ||
+          (occupied === best.occupied && dd < best.dd) ||
+          (occupied === best.occupied && dd === best.dd && away > best.away) ||
+          (occupied === best.occupied && dd === best.dd && away === best.away && (rr < best.r || (rr === best.r && cc < best.c)))
+        ) {
+          best = { r: rr, c: cc, occupied, dd, away };
+        }
+      }
+    }
+    if (!best) { grid[vr][vc] = stones; break; } /* 빈 자리가 전혀 없는 이론상 예외 */
+    grid[best.r][best.c] = stones;
+    const key = vr + "," + vc;
+    const ev = byTarget.get(key);
+    if (ev) {
+      byTarget.delete(key);
+      ev.tr = best.r;
+      ev.tc = best.c;
+      byTarget.set(best.r + "," + best.c, ev);
+    } else {
+      const ev2 = { fr: vr, fc: vc, tr: best.r, tc: best.c, stones: stones.map((s) => ({ color: s.color, size: s.size })) };
+      if (pushed) pushed.push(ev2);
+      byTarget.set(best.r + "," + best.c, ev2);
+    }
+  }
+}
+
+/* 자동 정렬 목적지 후보 */
+function canSnapBig(grid, r, c) {
+  if (!inBounds(r, c)) return false;
+  const cell = grid[r][c];
+  if (cell && cell.length) return false; /* 대 돌은 빈 칸에만 */
+  for (const [dr, dc] of DIRS4) {
+    if (!inBounds(r + dr, c + dc)) continue;
+    const t = topStone(grid[r + dr][c + dc]);
+    if (t && t.size === "L") return false; /* 대 돌끼리 상하좌우 인접 금지 */
+  }
+  return true;
+}
+
+function canSnapSmall(grid, r, c) {
+  if (!inBounds(r, c) || !hasRoomAt(grid, r, c)) return false;
+  if (isBlockedCell(grid, r, c)) return false; /* 대 돌의 상하좌우 막힌 칸 금지 */
+  const t = topStone(grid[r][c]);
+  if (t && t.size === "L") return false; /* 대 돌을 덮어 막힘을 풀지 않도록 */
+  return true;
+}
+
+/* (bx,by)에서 가장 가까운 허용 칸. 거리 동률이면 행·열 오름차순으로 결정론적. */
+function nearestSnapCell(bx, by, ok) {
+  let best = null;
+  for (let rr = 0; rr < N; rr++) {
+    for (let cc = 0; cc < N; cc++) {
+      if (!ok(rr, cc)) continue;
+      const dd = (rr - by) * (rr - by) + (cc - bx) * (cc - bx);
+      if (
+        !best ||
+        dd < best.dd - 1e-12 ||
+        (Math.abs(dd - best.dd) <= 1e-12 && (rr < best.r || (rr === best.r && cc < best.c)))
+      ) {
+        best = { r: rr, c: cc, dd };
+      }
+    }
+  }
+  return best;
 }
 
 /* ---------------------------- 알까기 물리 ---------------------------- */
@@ -441,26 +581,7 @@ export class FlickSim {
     list.sort((p, q) => p.d - q.d || p.b.id - q.b.id);
     const grid = emptyBoard();
     const snaps = [];
-    for (const it of list) {
-      let r = it.ny, c = it.nx;
-      if (!hasRoomAt(grid, r, c)) {
-        let best = null;
-        for (let rr = 0; rr < N; rr++) {
-          for (let cc = 0; cc < N; cc++) {
-            if (!hasRoomAt(grid, rr, cc)) continue;
-            const dd = (rr - it.b.y) * (rr - it.b.y) + (cc - it.b.x) * (cc - it.b.x);
-            if (
-              !best ||
-              dd < best.dd - 1e-12 ||
-              (Math.abs(dd - best.dd) <= 1e-12 && (rr < best.r || (rr === best.r && cc < best.c)))
-            ) {
-              best = { r: rr, c: cc, dd };
-            }
-          }
-        }
-        r = best.r;
-        c = best.c;
-      }
+    const placeAt = (it, r, c) => {
       if (!grid[r][c]) grid[r][c] = [];
       grid[r][c].push({ color: it.b.color, size: it.b.size });
       snaps.push({
@@ -472,6 +593,59 @@ export class FlickSim {
         toR: r,
         toC: c,
       });
+    };
+    /* 1) 대 돌을 먼저 자리 잡는다 — 막힌 칸 규칙이 대 돌 기준이므로, 대 돌이 서로 인접하거나
+       다른 돌 위에 얹히지 않게 한 다음, 2) 나머지 돌이 대 돌의 상하좌우(막힌 칸)를 피해 정렬한다. */
+    const bigs = list.filter((it) => it.b.size === "L");
+    const others = list.filter((it) => it.b.size !== "L");
+    for (const it of bigs) {
+      let r = it.ny, c = it.nx;
+      if (!canSnapBig(grid, r, c)) {
+        const best = nearestSnapCell(it.b.x, it.b.y, (rr, cc) => canSnapBig(grid, rr, cc));
+        if (best) {
+          r = best.r;
+          c = best.c;
+        } else {
+          /* 자리가 없으면 일반 규칙으로라도 (이론상 예외) */
+          const alt = nearestSnapCell(it.b.x, it.b.y, (rr, cc) => hasRoomAt(grid, rr, cc));
+          if (alt) {
+            r = alt.r;
+            c = alt.c;
+          }
+        }
+      }
+      placeAt(it, r, c);
+    }
+    for (const it of others) {
+      let r = it.ny, c = it.nx;
+      if (!canSnapSmall(grid, r, c)) {
+        const best = nearestSnapCell(it.b.x, it.b.y, (rr, cc) => canSnapSmall(grid, rr, cc));
+        if (best) {
+          r = best.r;
+          c = best.c;
+        } else {
+          const alt = nearestSnapCell(it.b.x, it.b.y, (rr, cc) => hasRoomAt(grid, rr, cc));
+          if (alt) {
+            r = alt.r;
+            c = alt.c;
+          }
+        }
+      }
+      placeAt(it, r, c);
+    }
+    /* 안전망: 그래도 막힌 칸에 돌이 남았으면 스냅 결과와 함께 바깥으로 밀어낸다 */
+    if (blockedViolations(grid).length) {
+      const fixed = [];
+      relocateBlockedStones(grid, fixed);
+      for (const ev of fixed) {
+        /* 재배치된 묶음의 스냅 목적지를 갱신 */
+        const top = ev.stones[ev.stones.length - 1];
+        const hit = snaps.find((s) => s.toR === ev.fr && s.toC === ev.fc && s.size === top.size && s.color === top.color);
+        if (hit) {
+          hit.toR = ev.tr;
+          hit.toC = ev.tc;
+        }
+      }
     }
     this.snaps = snaps;
     this.resultBoard = grid;
