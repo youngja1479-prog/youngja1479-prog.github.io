@@ -7,7 +7,8 @@
      - 소(S)가 꼭대기인 칸: 더 못 얹음
      - 중(M)만 있는 칸: 최대 2층 (돌돌 O, 돌돌돌 X)
      - 대(L)가 들어 있는 칸: 최대 3층 (돌돌돌 O, 돌돌돌돌 X)
-     - 알까기 자동 정렬은 항상 빈 칸으로만(1층) → 정렬로 2층이 생기지 않음
+     - 알까기 자동 정렬: 손대지 않은(안 움직인) 기존 스택은 그 자리 그대로 유지,
+       움직인 돌만 빈 칸(1층)으로 정렬 → 정렬로 새 2층이 생기지 않음
    ===================================================================== */
 
 export const N = 15;
@@ -217,7 +218,26 @@ export function applyResize(board, r, c, color, newSize, layerIdx) {
   const nb = cloneBoard(board);
   nb[r][c][idx].size = newSize;
   const pushed = [];
+  const toppled = [];
   let fellCount = 0;
+
+  /* 받침돌이 소(S)로 작아지면 그 위에 있던 돌들은 받쳐 줄 수 없어 굴러 떨어진다.
+     소 돌과 아래층 돌들은 그대로 있고, 떨어진 돌들은 각자 가장 가까운 빈·안 막힌 칸(1층)으로
+     흩어진다(다른 돌 위에 얹지 않음). 빈 칸이 보드에 하나도 없으면 보드 밖으로 떨어져 제거. */
+  if (newSize === "S" && nb[r][c].length > idx + 1) {
+    const upper = nb[r][c].splice(idx + 1);
+    for (let k = upper.length - 1; k >= 0; k--) {
+      const st = upper[k];
+      const dest = nearestToppleCell(nb, r, c, st.size === "L");
+      if (dest) {
+        nb[dest.r][dest.c] = [{ color: st.color, size: st.size }];
+        toppled.push({ color: st.color, size: st.size, from: [r, c], to: [dest.r, dest.c] });
+      } else {
+        fellCount += 1;
+        toppled.push({ color: st.color, size: st.size, from: [r, c], to: null });
+      }
+    }
+  }
 
   if (newSize === "L") {
     for (const [dr, dc] of DIRS8) {
@@ -249,7 +269,7 @@ export function applyResize(board, r, c, color, newSize, layerIdx) {
     /* 밀려난 돌이 다른 대 돌의 막힌 칸에 걸리면 가장 가까운 빈·안 막힌 칸으로 재배치 */
     relocateBlockedStones(nb, pushed);
   }
-  return { ok: true, board: nb, pushed, fellCount, from: target.size, to: newSize, layer: idx };
+  return { ok: true, board: nb, pushed, toppled, fellCount, from: target.size, to: newSize, layer: idx };
 }
 
 /* ---------- 막힌 칸 불변식: 대 돌의 주변 8칸(3×3)에는 아무 돌도 없어야 한다 ---------- */
@@ -363,6 +383,32 @@ function canSnapSmall(grid, r, c) {
   return true;
 }
 
+/* 소(S)로 작아진 받침돌 위에서 굴러떨어질 돌의 목적지.
+   8칸 이웃(체비쇼프 거리 1)부터 바깥 링으로 넓혀 가며 가장 가까운 빈·안 막힌 칸을 찾는다.
+   대(L) 돌은 주변 8칸까지 비어 있어야 한다(canSnapBig). 같은 링 안에서는 유클리드 거리 → 행·열 오름차순. */
+function nearestToppleCell(grid, r0, c0, isBig) {
+  const ok = isBig ? canSnapBig : canSnapSmall;
+  for (let ring = 1; ring < N; ring++) {
+    let best = null;
+    for (let rr = r0 - ring; rr <= r0 + ring; rr++) {
+      for (let cc = c0 - ring; cc <= c0 + ring; cc++) {
+        if (Math.max(Math.abs(rr - r0), Math.abs(cc - c0)) !== ring) continue;
+        if (!ok(grid, rr, cc)) continue;
+        const dd = (rr - r0) * (rr - r0) + (cc - c0) * (cc - c0);
+        if (
+          !best ||
+          dd < best.dd ||
+          (dd === best.dd && (rr < best.r || (rr === best.r && cc < best.c)))
+        ) {
+          best = { r: rr, c: cc, dd };
+        }
+      }
+    }
+    if (best) return best;
+  }
+  return null;
+}
+
 /* (bx,by)에서 가장 가까운 허용 칸. 거리 동률이면 행·열 오름차순으로 결정론적. */
 function nearestSnapCell(bx, by, ok) {
   let best = null;
@@ -442,6 +488,7 @@ export class FlickSim {
     this.lastCollisions = 0;
     this.error = null;
     this.srcBody = null;
+    this.stackPairs = new Set(); /* 같은 칸에서 함께 출발한 스택 돌 쌍 — 막 떨어져 나올 때 초기 겹침 무시 */
 
     let id = 0;
     for (let r = 0; r < N; r++) {
@@ -458,6 +505,9 @@ export class FlickSim {
             made[i].covered = true;
             made[i].cover = made[i + 1];
           }
+        }
+        for (let i = 0; i < made.length; i++) {
+          for (let j = i + 1; j < made.length; j++) this.stackPairs.add(made[i].id + "," + made[j].id);
         }
         const top = made[made.length - 1];
         if (made.length > 1) {
@@ -480,6 +530,7 @@ export class FlickSim {
       this.srcBody.stackBottom = null;
       this.srcBody.stacked = false;
     }
+    this.srcBody.moved = true; /* 알까기로 튕겨 나간 돌 — 자동 정렬 대상 */
     this.srcBody.vx = vx;
     this.srcBody.vy = vy;
     /* 발사한 돌이 아무것도 못 맞히고 스스로 멈춘 경우까지 시간 제한 내 처리 */
@@ -502,6 +553,9 @@ export class FlickSim {
       stackBottom: null,
       stacked: false,
       fallen: false,
+      moved: false, /* 실제로 움직였거나 부딪힌 돌 = true. false 면 원래 칸·스택 그대로 보존 */
+      r0: y,
+      c0: x,
     };
     this.bodies.push(body);
     return body;
@@ -516,6 +570,7 @@ export class FlickSim {
     for (const b of this.bodies) {
       if (b.fallen || b.covered) continue;
       if (b.vx !== 0 || b.vy !== 0) {
+        b.moved = true;
         b.x += b.vx * dt;
         b.y += b.vy * dt;
         b.vx *= FRICTION_PER_TICK;
@@ -585,9 +640,20 @@ export class FlickSim {
         if (b.fallen || b.covered) continue;
         let dx = b.x - a.x, dy = b.y - a.y;
         const minD = a.rad + b.rad;
-        if (dx >= minD || dx <= -minD || dy >= minD || dy <= -minD) continue;
+        const pkey = a.id < b.id ? a.id + "," + b.id : b.id + "," + a.id;
+        const stackPair = this.stackPairs.has(pkey);
+        if (dx >= minD || dx <= -minD || dy >= minD || dy <= -minD) {
+          if (stackPair) this.stackPairs.delete(pkey);
+          continue;
+        }
         const d2 = dx * dx + dy * dy;
-        if (d2 >= minD * minD) continue;
+        if (d2 >= minD * minD) {
+          if (stackPair) this.stackPairs.delete(pkey);
+          continue;
+        }
+        if (stackPair) continue; /* 같은 스택에서 막 빠져나오는 돌끼리는 초기 겹침을 충돌로 치지 않는다 */
+        a.moved = true;
+        b.moved = true;
         let dist = Math.sqrt(d2);
         let nx, ny;
         if (dist < 1e-6) {
@@ -630,9 +696,37 @@ export class FlickSim {
   }
 
   _finish() {
-    const list = [];
+    const grid = emptyBoard();
+    const snaps = [];
+    const pushSnap = (b, r, c) => {
+      if (!grid[r][c]) grid[r][c] = [];
+      grid[r][c].push({ color: b.color, size: b.size });
+      snaps.push({
+        id: b.id,
+        color: b.color,
+        size: b.size,
+        fromX: b.x,
+        fromY: b.y,
+        toR: r,
+        toC: c,
+      });
+    };
+
+    /* 1) 손대지 않은(움직이지도, 부딪히지도 않은) 돌은 원래 칸에 그대로 둔다.
+       같은 칸의 스택 돌들은 층 순서(바닥→꼭대기) 그대로 유지 → 안 건드린 2·3층 스택은 그대로 남는다.
+       스택 꼭대기만 튕겨 나갔으면 남은 아래층 돌들은 원래 높이 그대로(1~2층). */
+    const stationary = [];
+    const movers = [];
     for (const b of this.bodies) {
       if (b.fallen) continue;
+      (b.moved ? movers : stationary).push(b);
+    }
+    stationary.sort((p, q) => p.r0 - q.r0 || p.c0 - q.c0 || p.stackLayer - q.stackLayer);
+    for (const b of stationary) pushSnap(b, b.r0, b.c0);
+
+    /* 2) 움직인 돌만 자동 정렬 — 항상 빈 칸(1층)으로. 보존된 스택·다른 돌 위에 새로 얹지 않는다. */
+    const list = [];
+    for (const b of movers) {
       const nx = clampInt(Math.round(b.x), 0, N - 1);
       const ny = clampInt(Math.round(b.y), 0, N - 1);
       const d = Math.hypot(b.x - nx, b.y - ny);
@@ -640,25 +734,11 @@ export class FlickSim {
     }
     /* 목표 칸에 더 가까운 돌이 먼저 그 칸을 차지한다 */
     list.sort((p, q) => p.d - q.d || p.b.id - q.b.id);
-    const grid = emptyBoard();
-    const snaps = [];
-    const placeAt = (it, r, c) => {
-      if (!grid[r][c]) grid[r][c] = [];
-      grid[r][c].push({ color: it.b.color, size: it.b.size });
-      snaps.push({
-        id: it.b.id,
-        color: it.b.color,
-        size: it.b.size,
-        fromX: it.b.x,
-        fromY: it.b.y,
-        toR: r,
-        toC: c,
-      });
-    };
-    /* 1) 대 돌을 먼저 자리 잡는다 — 막힌 칸 규칙이 대 돌 기준이므로, 대 돌이 서로 주변 8칸 안에
-       들어오거나(체비쇼프 거리 < 2) 다른 돌 위에 얹히지 않게 한 다음, 2) 나머지 돌이 대 돌의
+    const placeAt = (it, r, c) => pushSnap(it.b, r, c);
+    /* 대 돌을 먼저 자리 잡는다 — 막힌 칸 규칙이 대 돌 기준이므로, 대 돌이 서로 주변 8칸 안에
+       들어오거나(체비쇼프 거리 < 2) 다른 돌 위에 얹히지 않게 한 다음, 나머지 돌이 대 돌의
        주변 8칸(막힌 칸)을 피해 정렬한다.
-       ★ 자동 정렬은 항상 빈 칸(1층)으로만 — 돌이 있는 칸에 겹쳐 2층을 만들지 않는다. */
+       ★ 움직인 돌의 자동 정렬은 빈 칸(1층)으로만 — 새 2층을 만들지 않는다. */
     const bigs = list.filter((it) => it.b.size === "L");
     const others = list.filter((it) => it.b.size !== "L");
     for (const it of bigs) {
@@ -693,27 +773,39 @@ export class FlickSim {
           r = best.r;
           c = best.c;
         } else {
-          /* 이론상 예외: 보드가 완전히 꽉 찼을 때만 */
-          const last = nearestSnapCell(it.b.x, it.b.y, (rr, cc) => hasRoomAt(grid, rr, cc));
-          if (last) {
-            r = last.r;
-            c = last.c;
+          /* 이론상 예외: 빈·안 막힌 칸이 하나도 없을 때 — 빈 칸이라도 찾아 안전망 재배치에 맡긴다 */
+          const anyEmpty = nearestSnapCell(it.b.x, it.b.y, (rr, cc) => {
+            if (!inBounds(rr, cc)) return false;
+            const cl = grid[rr][cc];
+            return !cl || !cl.length;
+          });
+          if (anyEmpty) {
+            r = anyEmpty.r;
+            c = anyEmpty.c;
+          } else {
+            /* 보드가 돌로 완전히 꽉 찬 이론상 최후 예외 */
+            const last = nearestSnapCell(it.b.x, it.b.y, (rr, cc) => hasRoomAt(grid, rr, cc));
+            if (last) {
+              r = last.r;
+              c = last.c;
+            }
           }
         }
       }
       placeAt(it, r, c);
     }
-    /* 안전망: 그래도 막힌 칸에 돌이 남았으면 스냅 결과와 함께 바깥으로 밀어낸다(빈 칸만, 2층 금지) */
+    /* 안전망: 그래도 막힌 칸에 돌이 남았으면 스냅 결과와 함께 바깥으로 밀어낸다.
+       칸 전체(보존된 스택 포함)를 묶음 그대로 빈·안 막힌 칸으로 옮겨 스택은 유지하고 새 스택은 만들지 않는다. */
     if (blockedViolations(grid).length) {
       const fixed = [];
       relocateBlockedStones(grid, fixed, { noStack: true });
       for (const ev of fixed) {
-        /* 재배치된 묶음의 스냅 목적지를 갱신 */
-        const top = ev.stones[ev.stones.length - 1];
-        const hit = snaps.find((s) => s.toR === ev.fr && s.toC === ev.fc && s.size === top.size && s.color === top.color);
-        if (hit) {
-          hit.toR = ev.tr;
-          hit.toC = ev.tc;
+        if (ev.tr === null || ev.tc === null) continue;
+        for (const s of snaps) {
+          if (s.toR === ev.fr && s.toC === ev.fc) {
+            s.toR = ev.tr;
+            s.toC = ev.tc;
+          }
         }
       }
     }
