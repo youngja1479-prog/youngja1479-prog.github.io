@@ -33,7 +33,7 @@
         <button id="btn-online" class="big-btn primary" type="button">
           <span class="big-ico">📡</span>
           <span class="big-main">온라인 1:1 대전</span>
-          <span class="big-sub">방 코드 하나로 친구와 바로 연결</span>
+          <span class="big-sub">방 코드 하나로 친구와 바로 연결 · 흑/백 랜덤</span>
         </button>
         <button id="btn-local" class="big-btn" type="button">
           <span class="big-ico">👥</span>
@@ -43,7 +43,7 @@
         <button id="btn-ai" class="big-btn" type="button">
           <span class="big-ico">🤖</span>
           <span class="big-main">AI 대전</span>
-          <span class="big-sub">연습용 · AI도 얹고 튕기고 키워요</span>
+          <span class="big-sub">연습용 · AI도 얹고 튕기고 키워요 · 흑/백 랜덤</span>
         </button>
       </div>
 
@@ -80,7 +80,7 @@
         <summary>병맛 규칙 한눈에 보기</summary>
         <ul class="rules-list">
           <li><b>기본</b> 15×15, <b>꼭대기 돌 색</b> 기준으로 가로·세로·대각선 5개 이상 이으면 승리. 동시에 5목이면 무승부. 새로 놓는 돌은 항상 <b>중간 크기</b>.</li>
-          <li><b>① 덮어 얹기</b> 빈 칸 또는 <b>상대의 1층 돌 위</b>에 얹기(돌돌 O). 2층 위엔 못 얹음(돌돌돌 X), 내 돌 위에도 못 얹음.</li>
+          <li><b>① 덮어 얹기</b> 빈 칸 또는 <b>1층 돌 위(내 돌·상대 돌 모두)</b>에 얹기(돌돌 O). 2층 위엔 못 얹음(돌돌돌 X) — 최대 2층.</li>
           <li><b>② 알까기</b> 내 돌을 당겼다 놓으면 1턴! 부딪힌 돌은 날아가고, 보드 밖으로 넘어가면 낙하. 멈추면 <i>“이유는 모르겠지만”</i> 가장 가까운 교차점으로 자동 정렬(최대 2층).</li>
           <li><b>③ 크기 조절</b> 내 돌을 골라 <b>소/중/대</b>로 변경(1턴). <b>소</b>는 작고 가벼워 멀리 날아가고, <b>대</b>는 엄청 크고 무거워요.</li>
           <li><b>대 돌</b>로 커지면 주변 8칸(상하좌우·대각선)의 돌을 1칸씩 연쇄로 밀쳐냄(대각선은 대각선 방향으로, 밖으로 밀리면 낙하). 대 돌의 <b>주변 8칸(대각선 포함)은 빗금으로 막혀</b> 아무도 새 돌을 못 놓아요(주인 포함!). 줄이거나 밀려나면 풀림.</li>
@@ -132,7 +132,7 @@
         </div>
 
         <div class="size-row" id="size-row">
-          <span class="size-hint" id="size-hint">빈 칸이나 상대 1층 돌 위를 탭!</span>
+          <span class="size-hint" id="size-hint">빈 칸이나 1층 돌 위를 탭!</span>
           <div class="size-btns">
             <button class="size-btn" data-size="S" type="button" disabled>소</button>
             <button class="size-btn" data-size="M" type="button" disabled>중</button>
@@ -191,7 +191,7 @@
       <h2 id="rules-title">병맛 규칙 다시 보기</h2>
       <ul class="rules-list">
         <li><b>기본</b> 15×15, <b>꼭대기 돌 색</b> 기준 5개 이상 이으면 승리. 동시에 5목이면 무승부. 새 돌은 항상 중간 크기.</li>
-        <li><b>① 덮어 얹기</b> 빈 칸 또는 상대 1층 돌 위에 얹기(돌돌 O). 2층 위에 못 얹음(돌돌돌 X), 내 돌 위에도 못 얹음.</li>
+        <li><b>① 덮어 얹기</b> 빈 칸 또는 1층 돌 위(내 돌·상대 돌 모두)에 얹기(돌돌 O). 2층 위에 못 얹음(돌돌돌 X) — 최대 2층.</li>
         <li><b>② 알까기</b> 내 돌을 당겼다 놓으면 1턴. 부딪힌 돌은 날아가고 보드 밖으로 나가면 낙하. 멈추면 가장 가까운 교차점으로 자동 정렬(최대 2층).</li>
         <li><b>③ 크기 조절</b> 내 돌을 골라 소/중/대로 변경(1턴). 소는 작고 가볍게 멀리, 대는 엄청 크고 무겁게.</li>
         <li><b>대 돌</b>은 주변 8칸(상하좌우·대각선)의 돌을 1칸씩 연쇄로 밀쳐냄(대각선은 대각선 방향으로, 밖으로 밀리면 낙하). 대 돌의 주변 8칸(대각선 포함)은 빗금으로 막혀 아무도 새 돌을 못 놓음(주인 포함). 줄이거나 밀려나면 풀림.</li>

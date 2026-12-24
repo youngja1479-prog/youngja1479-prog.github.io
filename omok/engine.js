@@ -152,14 +152,15 @@ export function checkWin(board) {
   return { winner, lines };
 }
 
+/* 1층 돌 위에는 내 돌·상대 돌 구분 없이 얹을 수 있다 (돌돌 O). 2층 위는 불가 (돌돌돌 X).
+   대 돌 주변 8칸(막힌 칸)은 주인 포함 아무도 못 놓는다. */
 export function canPlace(board, r, c, color) {
   if (!inBounds(r, c)) return { ok: false, code: "out", message: "보드 밖이에요!" };
   if (isBlocked(board, r, c)) return { ok: false, code: "blocked", message: "너무 뚱뚱해서 놓을 수 없어" };
   const cell = board[r][c];
   if (!cell || cell.length === 0) return { ok: true };
   if (cell.length >= 2) return { ok: false, code: "stack2", message: "돌돌돌은 안 돼요! 2층까지!" };
-  if (cell[0].color === color) return { ok: false, code: "own", message: "내 돌 위에는 못 얹어요!" };
-  return { ok: true, stack: true };
+  return { ok: true, stack: true, own: cell[0].color === color };
 }
 
 export function applyPlace(board, r, c, color, size) {

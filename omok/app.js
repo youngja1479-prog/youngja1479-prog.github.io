@@ -113,6 +113,7 @@ const G = {
   animating: false,
   history: [],
   online: null, /* {code, token, color, seq, lastReactionAt, lastPoll, timer} */
+  aiHuman: "B", /* AI 대전: 사람에게 랜덤 배정된 색 ('B' | 'W') */
   rematchVotes: { B: false, W: false },
   players: { B: true, W: true },
   names: { B: "", W: "" },
@@ -141,7 +142,9 @@ function nick() {
 /* 화면에 보여 줄 흑/백 이름 (비어 있으면 기본값) */
 function displayNames() {
   const myNick = nick();
-  if (G.mode === "ai") return { B: myNick || "나", W: "AI" };
+  if (G.mode === "ai") {
+    return G.aiHuman === "B" ? { B: myNick || "나", W: "AI" } : { B: "AI", W: myNick || "나" };
+  }
   if (G.mode === "online") {
     const nm = G.names || {};
     const myCol = G.online ? G.online.color : null;
@@ -841,9 +844,15 @@ function showScreen(name) {
   if (name === "game") setTimeout(resizeCanvas, 0);
 }
 
+/* AI 대전: AI가 두는 색 (사람 색의 반대) */
+function aiColor() { return G.aiHuman === "B" ? "W" : "B"; }
+function aiAssignToast() {
+  return G.aiHuman === "W" ? "랜덤 배정: 당신은 백돌! (AI 선공)" : "랜덤 배정: 당신은 흑돌! (선공)";
+}
+
 function myColor() {
   if (G.mode === "online") return G.online ? G.online.color : null;
-  if (G.mode === "ai") return "B";
+  if (G.mode === "ai") return G.aiHuman;
   return G.turn; /* 같은 폰 2인: 지금 차례인 사람 */
 }
 
@@ -851,7 +860,7 @@ function canAct() {
   if (G.animating) return false;
   if (G.status !== "playing") return false;
   if (G.mode === "online") return !!G.online && G.online.color === G.turn;
-  if (G.mode === "ai") return G.turn === "B";
+  if (G.mode === "ai") return G.turn === G.aiHuman;
   return true;
 }
 
@@ -860,11 +869,11 @@ function toastTurnBlocked() {
   if (G.status === "waiting") { showToast("아직 상대가 입장하지 않았어요!", 1400); return; }
   if (G.status === "finished") return;
   if (G.mode === "online") showToast("상대 차례예요. 잠시만!", 1100);
-  else if (G.mode === "ai" && G.turn === "W") showToast("AI가 생각 중... 🤖", 900);
+  else if (G.mode === "ai" && G.turn !== G.aiHuman) showToast("AI가 생각 중... 🤖", 900);
 }
 
 const MODE_INFO = {
-  place: "<b>빈 교차점</b>, 또는 <b>상대 1층 돌 위</b>에 얹어 2층으로! (돌돌 O / 돌돌돌 X) 대돌 주변 8칸(대각선 포함, 빗금)은 못 놓아요.",
+  place: "<b>빈 교차점</b>, 또는 <b>1층 돌 위(내 돌·상대 돌 모두)</b>에 얹어 2층으로! (돌돌 O / 돌돌돌 X) 대돌 주변 8칸(대각선 포함, 빗금)은 못 놓아요.",
   flick: "내 돌을 <b>뒤로 당겼다 놓으면 알까기</b>! 1턴을 쓰고, 부딪힌 돌은 날아가요. 멈추면 ‘이유는 모르겠지만’ 자동 정렬!",
   resize: "내 돌을 탭해 고르고 <b>소/중/대</b> 선택(1턴). 대는 엄청 무겁고 주변 8칸(대각선 포함) 돌을 1칸씩 연쇄로 밀쳐내요. 소는 가볍고 멀리 날아가요.",
 };
@@ -878,7 +887,7 @@ const MODE_WARN = {
 function turnBannerText(names) {
   const tn = names[G.turn] || "";
   if (G.mode === "ai") {
-    if (G.turn === "B") return tn && tn !== "나" ? `${tn} 차례!` : "내 차례!";
+    if (G.turn === G.aiHuman) return tn && tn !== "나" ? `${tn} 차례!` : "내 차례!";
     return "AI 차례 · 생각 중...";
   }
   if (G.mode === "online" && G.online) {
@@ -903,7 +912,7 @@ function updateUI() {
   $("chip-B").classList.toggle("active", G.status === "playing" && G.turn === "B");
   $("chip-W").classList.toggle("active", G.status === "playing" && G.turn === "W");
   let tagB = "", tagW = "";
-  if (G.mode === "ai") { tagB = "나"; tagW = "CPU"; }
+  if (G.mode === "ai") { tagB = G.aiHuman === "B" ? "나" : "CPU"; tagW = G.aiHuman === "W" ? "나" : "CPU"; }
   else if (G.mode === "online" && G.online) {
     tagB = G.online.color === "B" ? "나" : G.players && G.players.B ? "상대" : "대기";
     tagW = G.online.color === "W" ? "나" : G.players && G.players.W ? "상대" : "대기";
@@ -925,7 +934,7 @@ function updateUI() {
     b.classList.toggle("current", !!selStone && selStone.size === b.dataset.size);
   });
   let hint = "";
-  if (G.uiMode === "place") hint = "빈 칸 또는 상대 1층 돌 위를 탭!";
+  if (G.uiMode === "place") hint = "빈 칸 또는 1층 돌 위(내 돌·상대 돌)를 탭!";
   else if (G.uiMode === "flick") hint = "내 돌을 뒤로 당겼다 놓으면 알까기!";
   else if (!selStone) hint = "크기를 바꿀 내 돌을 탭하세요 (1턴)";
   else hint = `${selStone.color === "B" ? "흑" : "백"} 돌(${SIZES[selStone.size].label}) → 새 크기를 고르세요`;
@@ -943,7 +952,7 @@ function updateUI() {
     if (G.status === "waiting") statusLine = "친구가 입장하면 자동으로 시작돼요";
     else statusLine = `방 코드 ${G.online ? G.online.code : ""} · ${G.round}라운드`;
   } else if (G.mode === "local") statusLine = "같은 폰에서 번갈아 둬요 · 무르기는 사이드 버튼";
-  else statusLine = "당신은 흑! AI는 백으로 두며 얹기·알까기·크기 조절도 해요";
+  else statusLine = `당신은 ${G.aiHuman === "B" ? "흑" : "백"}! AI는 ${aiColor() === "B" ? "흑" : "백"}으로 두며 얹기·알까기·크기 조절도 해요`;
   $("status-line").textContent = statusLine;
 
   /* 온라인 박스 */
@@ -1004,7 +1013,7 @@ function showResultModal(winner) {
   const title = winner === "D" ? "동시 오목! 무승부!" : `${names[winner]} 승리!`;
   let sub = "";
   if (G.mode === "ai") {
-    sub = winner === "D" ? "AI랑 비겼다! 한 판 더?" : winner === "B" ? "AI를 이겼다! 🎉" : "AI 승리... 한 판 더 하자!";
+    sub = winner === "D" ? "AI랑 비겼다! 한 판 더?" : winner === G.aiHuman ? "AI를 이겼다! 🎉" : "AI 승리... 한 판 더 하자!";
   } else if (G.mode === "online" && G.online) {
     sub = winner === "D" ? "둘 다 5목! 진짜 무승부!" : winner === G.online.color ? "내가 이겼다! 🎉" : `${names[winner]} 승리... 다음 판 가자!`;
   } else {
@@ -1078,8 +1087,8 @@ function finishLocalMove(board, mover, lastMove) {
     G.turn = mover === "B" ? "W" : "B";
     updateUI();
     requestDraw();
-    if (G.mode === "ai" && G.turn === "W") scheduleAI();
-    else if (G.mode === "ai" && G.turn === "B") showToast("네 차례예요!", 800);
+    if (G.mode === "ai" && G.turn === aiColor()) scheduleAI();
+    else if (G.mode === "ai" && G.turn === G.aiHuman) showToast("네 차례예요!", 800);
   }
 }
 
@@ -1169,7 +1178,7 @@ function undoMove() {
   for (let i = 0; i < 3 && G.history.length; i++) {
     restored = G.history.pop();
     if (G.mode !== "ai") break;
-    if (restored.turn === "B" && restored.status === "playing") break;
+    if (restored.turn === G.aiHuman && restored.status === "playing") break;
   }
   if (!restored) return;
   aiToken++;
@@ -1186,7 +1195,7 @@ function undoMove() {
   updateUI();
   requestDraw();
   showToast("한 수 되돌렸어요 ↩", 1100);
-  if (G.mode === "ai" && G.turn === "W" && G.status === "playing") scheduleAI();
+  if (G.mode === "ai" && G.turn === aiColor() && G.status === "playing") scheduleAI();
 }
 
 /* ------------------------------ AI ------------------------------ */
@@ -1237,7 +1246,8 @@ function pickAIMove(board, ai, human) {
     const w = checkWin(after);
     if (w.winner === ai || w.winner === "D") return { type: "place", r, c };
     let sc = evalBoardFor(after, ai, human);
-    if (board[r][c] && board[r][c].length === 1) sc += 18;
+    const base = board[r][c];
+    if (base && base.length === 1) sc += base[0].color !== ai ? 18 : -30; /* 상대 돌 덮기 선호, 내 돌 위 얹기는 웬만하면 피함 */
     sc += Math.random() * 6;
     consider({ type: "place", r, c }, sc);
   }
@@ -1294,16 +1304,17 @@ function pickAIMove(board, ai, human) {
 
 function scheduleAI() {
   clearTimeout(aiTimer);
-  if (G.mode !== "ai" || G.turn !== "W" || G.status !== "playing") return;
+  if (G.mode !== "ai" || G.turn !== aiColor() || G.status !== "playing") return;
   const token = ++aiToken;
   aiTimer = setTimeout(() => runAIMove(token), 620);
 }
 async function runAIMove(token) {
   if (token !== aiToken) return;
-  if (G.mode !== "ai" || G.turn !== "W" || G.status !== "playing" || G.animating) return;
-  const mv = pickAIMove(G.board, "W", "B");
+  const ac = aiColor();
+  if (G.mode !== "ai" || G.turn !== ac || G.status !== "playing" || G.animating) return;
+  const mv = pickAIMove(G.board, ac, G.aiHuman);
   if (!mv) {
-    G.turn = "B";
+    G.turn = G.aiHuman;
     updateUI();
     return;
   }
@@ -1312,23 +1323,23 @@ async function runAIMove(token) {
   if (mv.type === "place") {
     const stack = !!(before[mv.r][mv.c] && before[mv.r][mv.c].length === 1);
     clearSelection();
-    await animatePlace(before, mv.r, mv.c, stack, "W");
-    const after = applyPlace(before, mv.r, mv.c, "W", PLACE_SIZE);
-    finishLocalMove(after, "W", { type: "place", r: mv.r, c: mv.c, color: "W", stack });
+    await animatePlace(before, mv.r, mv.c, stack, ac);
+    const after = applyPlace(before, mv.r, mv.c, ac, PLACE_SIZE);
+    finishLocalMove(after, ac, { type: "place", r: mv.r, c: mv.c, color: ac, stack });
   } else if (mv.type === "flick") {
     clearSelection();
     Sound.whoosh();
     const fin = applyFlick(before, { r: mv.r, c: mv.c }, mv.vx, mv.vy);
     await animateFlick(before, { r: mv.r, c: mv.c }, fin.vx, fin.vy, fin.board);
     G.animating = false;
-    finishLocalMove(fin.board, "W", { type: "flick", r: mv.r, c: mv.c, color: "W", vx: fin.vx, vy: fin.vy, eliminated: fin.eliminated });
+    finishLocalMove(fin.board, ac, { type: "flick", r: mv.r, c: mv.c, color: ac, vx: fin.vx, vy: fin.vy, eliminated: fin.eliminated });
   } else if (mv.type === "resize") {
-    const res = applyResize(before, mv.r, mv.c, "W", mv.size);
-    if (!res.ok) { G.turn = "B"; updateUI(); return; }
+    const res = applyResize(before, mv.r, mv.c, ac, mv.size);
+    if (!res.ok) { G.turn = G.aiHuman; updateUI(); return; }
     clearSelection();
     await animateResize(before, res, mv.r, mv.c, res.from, res.to);
     showToast("AI가 돌을 거대하게 키웠다!", 1600);
-    finishLocalMove(res.board, "W", { type: "resize", r: mv.r, c: mv.c, color: "W", from: res.from, to: res.to, pushed: res.pushed, fellCount: res.fellCount });
+    finishLocalMove(res.board, ac, { type: "resize", r: mv.r, c: mv.c, color: ac, from: res.from, to: res.to, pushed: res.pushed, fellCount: res.fellCount });
   }
 }
 
@@ -1353,7 +1364,7 @@ function apiCall(path, body, method = "POST") {
   });
 }
 
-function enterGame(mode, state) {
+function enterGame(mode, state, note) {
   aiToken++;
   clearTimeout(aiTimer);
   G.mode = mode;
@@ -1390,6 +1401,7 @@ function enterGame(mode, state) {
     G.players = { B: true, W: true };
     G.names = { B: "", W: "" };
     G.round = 1;
+    if (mode === "ai") G.aiHuman = Math.random() < 0.5 ? "B" : "W"; /* 매 판 50/50 랜덤 배정 */
   }
   showScreen("game");
   updateUI();
@@ -1399,17 +1411,17 @@ function enterGame(mode, state) {
     if (G.status === "waiting") showToast("초대 코드를 친구에게 알려주세요!", 2200);
     else if (G.status === "finished") { showResultModal(G.winner); resultShownFor = "shown"; }
   } else if (mode === "ai") {
-    showToast("당신은 흑! AI와 한 판 시작!", 1500);
+    showToast((note ? note + " " : "") + aiAssignToast(), 2600);
+    if (aiColor() === "B") scheduleAI(); /* AI가 흑이면 AI 선공 */
   } else {
     showToast("흑부터 시작! 같은 폰 2인 대전", 1500);
   }
 }
 
 function startLocalGame() { G.online = null; enterGame("local"); }
-function startAIGame(toastMsg) {
+function startAIGame(note) {
   G.online = null;
-  enterGame("ai");
-  if (toastMsg) showToast(toastMsg, 2600);
+  enterGame("ai", null, note);
 }
 
 function goHome() {
@@ -1998,7 +2010,7 @@ function wireEvents() {
   $("btn-match-cancel").addEventListener("click", cancelMatch);
   $("btn-match-ai").addEventListener("click", matchGoAI);
   $("btn-local").addEventListener("click", startLocalGame);
-  $("btn-ai").addEventListener("click", () => startAIGame("당신은 흑! AI와 한 판 시작!"));
+  $("btn-ai").addEventListener("click", () => startAIGame());
   $("btn-home").addEventListener("click", goHome);
   $("btn-mute").addEventListener("click", () => { Sound.toggle(); updateUI(); });
 
@@ -2073,6 +2085,8 @@ window.__omok = {
   checkWin(board) { return checkWin(board || G.board); },
   applyResize(board, r, c, color, size) { return applyResize(board, r, c, color, size); },
   applyFlick(board, from, vx, vy) { return applyFlick(board, from, vx, vy); },
+  pickAIMove(board, ai, human) { return pickAIMove(board, ai, human); },
+  aiColor,
   emptyBoard, cloneBoard, applyPlace, SIZES, N, PLACE_SIZE, WORKER_URL,
   showToast,
   setUiMode,
