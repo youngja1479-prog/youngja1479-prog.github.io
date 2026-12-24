@@ -6,7 +6,7 @@ import {
   N, SIZES, R0, PLACE_SIZE,
   emptyBoard, cloneBoard, inBounds, topStone, blockedMap,
   checkWin, canPlace, applyPlace, applyResize, FlickSim, applyFlick,
-  validateFlickSource, MAX_FLICK_SPEED,
+  validateFlickSource, MAX_FLICK_SPEED, blockedViolations,
 } from "./engine.js";
 
 const qs = new URLSearchParams(location.search);
@@ -154,6 +154,17 @@ function displayNames() {
   return { B: myNick || "흑돌", W: "친구" };
 }
 
+/* 이름 옆 꼬리표: 이름과 같은 말이면 '나 (나)', 'AI (AI)' 처럼 겹치므로 숨긴다 */
+function chipTagText(name, tag) {
+  if (!tag) return "";
+  const n = String(name || "").trim();
+  if (!n) return `(${tag})`;
+  const nl = n.toLowerCase(), tl = tag.toLowerCase();
+  if (nl === tl) return "";
+  if (tl === "cpu" && (nl === "ai" || nl === "컴퓨터")) return "";
+  return `(${tag})`;
+}
+
 /* 자동매치 상태 */
 const match = { active: false, ticket: null, deadline: 0, timer: null, pollBusy: false, lastPoll: 0, clientId: null };
 
@@ -169,6 +180,13 @@ const FALL_TOASTS = ["어이! 보드 밖으로...", "잘 가...", "증발 완료
 const STACK_TOASTS = ["얹었다! 2층 완성", "돌돌 성공! 돌돌돌은 안 돼요", "위에 올라탔다! 얹기 성공"];
 let toastTimer = null;
 function pick(arr) { return arr[Math.floor(Math.random() * arr.length)]; }
+/* 막힌 칸 토스트: 첫 시도는 항상 정식 문구, 2번째부터 가끔 "아 살 좀 빼" */
+let blockedToastCount = 0;
+function blockedToastMessage() {
+  blockedToastCount += 1;
+  if (blockedToastCount > 1 && Math.random() < 0.3) return "아 살 좀 빼";
+  return "너무 뚱뚱해서 놓을 수 없어";
+}
 function showToast(text, ms = 1700, warn = false) {
   const el = $("toast");
   el.textContent = text;
@@ -480,8 +498,8 @@ function draw(now) {
   if (flickAnim) { drawFlickFrame(now); return; }
   if (tween && tween.drawScene) { tween.drawScene(now); return; }
 
+  drawBlockedOverlay(G.board); /* 빗금을 먼저 그려 돌(특히 대 돌)이 그 위에 덮이게 → 잘린 것처럼 안 보임 */
   drawBoardScene(G.board, {});
-  drawBlockedOverlay(G.board);
   drawWinLines(G.winLines);
 
   /* 마지막 수 표시 */
@@ -856,6 +874,20 @@ const MODE_WARN = {
   resize: "대로 키우면 주변 돌이 밀려나고, 내 돌도 그 옆 4칸이 막혀요!",
 };
 
+/* 차례 배너 문구: '나 차례 · 내 차례!' 처럼 차례가 두 번 겹치지 않게 */
+function turnBannerText(names) {
+  const tn = names[G.turn] || "";
+  if (G.mode === "ai") {
+    if (G.turn === "B") return tn && tn !== "나" ? `${tn} 차례!` : "내 차례!";
+    return "AI 차례 · 생각 중...";
+  }
+  if (G.mode === "online" && G.online) {
+    if (G.turn === G.online.color) return tn && tn !== "나" ? `${tn} 차례!` : "내 차례!";
+    return tn && tn !== "상대" ? `${tn} 차례` : "상대 차례";
+  }
+  return `${tn} 차례`;
+}
+
 function updateUI() {
   if (G.screen !== "game") { $("btn-mute").textContent = Sound.muted ? "🔇" : "🔊"; return; }
   /* 배너 */
@@ -865,12 +897,7 @@ function updateUI() {
   const banner = $("banner");
   if (G.status === "waiting") banner.textContent = "상대 기다리는 중...";
   else if (G.status === "finished") banner.textContent = G.winner === "D" ? "동시 오목! 무승부!" : `${names[G.winner]} 승리!`;
-  else {
-    let extra = "";
-    if (G.mode === "online" && G.online) extra = G.turn === G.online.color ? " · 내 차례!" : " · 상대 차례";
-    else if (G.mode === "ai") extra = G.turn === "B" ? " · 내 차례!" : " · 생각 중...";
-    banner.textContent = `${names[G.turn]} 차례${extra}`;
-  }
+  else banner.textContent = turnBannerText(names);
 
   /* 플레이어 칩 */
   $("chip-B").classList.toggle("active", G.status === "playing" && G.turn === "B");
@@ -881,8 +908,8 @@ function updateUI() {
     tagB = G.online.color === "B" ? "나" : G.players && G.players.B ? "상대" : "대기";
     tagW = G.online.color === "W" ? "나" : G.players && G.players.W ? "상대" : "대기";
   }
-  $("chip-B-tag").textContent = tagB ? `(${tagB})` : "";
-  $("chip-W-tag").textContent = tagW ? `(${tagW})` : "";
+  $("chip-B-tag").textContent = chipTagText(names.B, tagB);
+  $("chip-W-tag").textContent = chipTagText(names.W, tagW);
 
   /* 모드 버튼 */
   document.querySelectorAll(".mode-btn").forEach((b) => {
@@ -1061,7 +1088,7 @@ async function handleTapPlace(r, c) {
   const color = myColor();
   const chk = canPlace(G.board, r, c, color);
   if (!chk.ok) {
-    showToast(chk.message, 1500, true);
+    showToast(chk.code === "blocked" ? blockedToastMessage() : chk.message, 1500, true);
     Sound.invalid();
     return;
   }
@@ -1657,7 +1684,8 @@ async function onlineSendMove(move) {
     const res = await apiCall(`/api/rooms/${G.online.code}/move`, { seq: G.online.seq, move });
     if (!res || !res.ok) {
       if (res && res.state) await applyServerState(res.state, false);
-      showToast((res && res.message) || "움직임을 보내지 못했어요", 1700, true);
+      const errMsg = res && res.error === "blocked" ? blockedToastMessage() : (res && res.message) || "움직임을 보내지 못했어요";
+      showToast(errMsg, 1700, true);
       Sound.invalid();
       G.animating = false;
       updateUI();
@@ -2038,6 +2066,8 @@ window.__omok = {
   cellClient(r, c) { return cellToClient(r, c); },
   get layoutInfo() { return { cssW: layout.cssW, scale: layout.scale }; },
   blockedMap() { return blockedMap(G.board); },
+  blockedViolations(board) { return blockedViolations(board || G.board); },
+  get blockedToastCount() { return blockedToastCount; },
   topStone(r, c) { return topStone(G.board[r][c]); },
   canPlace(r, c, color) { return canPlace(G.board, r, c, color); },
   checkWin(board) { return checkWin(board || G.board); },
