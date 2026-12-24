@@ -6,7 +6,7 @@ import {
   N, SIZES, R0, PLACE_SIZE,
   emptyBoard, cloneBoard, inBounds, topStone, blockedMap,
   checkWin, canPlace, applyPlace, applyResize, FlickSim, applyFlick,
-  validateFlickSource, MAX_FLICK_SPEED, blockedViolations,
+  validateFlickSource, MAX_FLICK_SPEED, blockedViolations, maxStackHeight,
 } from "./engine.js";
 
 const qs = new URLSearchParams(location.search);
@@ -180,7 +180,11 @@ const SNAP_TOASTS = [
 ];
 const GROW_TOASTS = ["돌이 너무 커져버렸다...", "이게 돌이야 바위야", "주변 정리 완료 (물리력)"];
 const FALL_TOASTS = ["어이! 보드 밖으로...", "잘 가...", "증발 완료"];
-const STACK_TOASTS = ["얹었다! 2층 완성", "돌돌 성공! 돌돌돌은 안 돼요", "위에 올라탔다! 얹기 성공"];
+const STACK_TOASTS = ["얹었다! 2층 완성", "돌돌 성공! 소 위엔 못 얹어요", "위에 올라탔다! 얹기 성공"];
+const STACK3_TOASTS = ["돌돌돌 성공! 3층 완성!", "대 돌 위엔 3층까지 얹힌다!", "3층 돌탑 완성!"];
+function stackToastForLayer(layer) {
+  return layer >= 3 ? pick(STACK3_TOASTS) : pick(STACK_TOASTS);
+}
 let toastTimer = null;
 function pick(arr) { return arr[Math.floor(Math.random() * arr.length)]; }
 /* 막힌 칸 토스트: 첫 시도는 항상 정식 문구, 2번째부터 가끔 "아 살 좀 빼" */
@@ -347,8 +351,8 @@ function drawStoneRad(x, y, rad, color, alpha = 1) {
 function drawStone(x, y, size, color, alpha = 1, scaleMul = 1) {
   drawStoneRad(x, y, SIZES[size].radius * layout.scale * scaleMul, color, alpha);
 }
-function drawPip(x, y, alpha = 1) {
-  const rad = Math.max(8, layout.scale * 0.17);
+function drawPip(x, y, alpha = 1, label = "2", sizeMul = 1) {
+  const rad = Math.max(8, layout.scale * 0.17) * sizeMul;
   ctx.save();
   ctx.globalAlpha = alpha;
   ctx.beginPath();
@@ -362,23 +366,61 @@ function drawPip(x, y, alpha = 1) {
   ctx.font = `800 ${Math.round(rad * 1.35)}px system-ui, sans-serif`;
   ctx.textAlign = "center";
   ctx.textBaseline = "middle";
-  ctx.fillText("2", x, y + rad * 0.06);
+  ctx.fillText(String(label), x, y + rad * 0.06);
   ctx.restore();
 }
 
-/* 셀 좌표(r,c)에 스택(1~2개)을 그린다 */
+/* 스택 층별 오프셋(칸 단위). 아래층일수록 오른쪽 아래로 삐져나와 2·3층이 다 구분된다. */
+function stackOffsets(n) {
+  if (n <= 1) return [[0, 0]];
+  if (n === 2) {
+    const o = STACK_OFF;
+    return [[o, o], [-o * 0.28, -o * 0.28]];
+  }
+  const o = 0.16; /* 3층: 층마다 더 넓게 벌려 3개 층이 다 보이게 */
+  return [[o, o], [0, 0], [-o, -o]];
+}
+function stackOffsetPx(n, layer) {
+  const offs = stackOffsets(n);
+  const p = offs[Math.max(0, Math.min(offs.length - 1, layer))] || [0, 0];
+  return [p[0] * layout.scale, p[1] * layout.scale];
+}
+
+/* 셀 좌표(r,c)에 스택(1~3개)을 그린다. 2층은 노란 2, 3층은 노란 3 배지. */
 function drawCellAt(cell, r, c, alpha = 1) {
   if (!cell || !cell.length) return;
   const cx = px(c), cy = py(r);
-  if (cell.length === 1) {
+  const n = cell.length;
+  if (n === 1) {
     drawStone(cx, cy, cell[0].size, cell[0].color, alpha);
     return;
   }
-  const bottom = cell[0], top = cell[1];
-  const off = STACK_OFF * layout.scale;
-  drawStone(cx + off, cy + off, bottom.size, bottom.color, alpha);
-  drawStone(cx - off * 0.28, cy - off * 0.28, top.size, top.color, alpha);
-  drawPip(cx - off * 0.28 + SIZES[top.size].radius * layout.scale * 0.74, cy - off * 0.28 - SIZES[top.size].radius * layout.scale * 0.74, alpha);
+  const offs = stackOffsets(n);
+  for (let i = 0; i < n; i++) {
+    const sx = cx + offs[i][0] * layout.scale, sy = cy + offs[i][1] * layout.scale;
+    /* 위층 돌(2층·3층)에는 밝은 테두리를 먼저 그려 같은 색 아래층과 경계가 또렷하게 보이게 한다 */
+    if (i > 0) {
+      const rr = SIZES[cell[i].size].radius * layout.scale;
+      ctx.save();
+      ctx.globalAlpha = alpha * 0.85;
+      ctx.beginPath();
+      ctx.arc(sx, sy, rr + Math.max(1.4, layout.scale * 0.06), 0, Math.PI * 2);
+      ctx.lineWidth = Math.max(1.8, layout.scale * 0.075);
+      ctx.strokeStyle = "rgba(255, 247, 228, 0.92)";
+      ctx.stroke();
+      ctx.restore();
+    }
+    drawStone(sx, sy, cell[i].size, cell[i].color, alpha);
+  }
+  const top = cell[n - 1];
+  const tp = offs[n - 1];
+  drawPip(
+    cx + tp[0] * layout.scale + SIZES[top.size].radius * layout.scale * 0.74,
+    cy + tp[1] * layout.scale - SIZES[top.size].radius * layout.scale * 0.74,
+    alpha,
+    String(n),
+    n === 3 ? 1.12 : 1
+  );
 }
 
 function drawBoardScene(board, opts = {}) {
@@ -509,12 +551,15 @@ function draw(now) {
   if (G.lastMove && (G.lastMove.type === "place" || G.lastMove.type === "resize") && G.status !== "finished") {
     drawMarker(G.lastMove.r, G.lastMove.c, G.lastMove.color);
   }
-  /* 크기 조절 선택 링 */
+  /* 크기 조절 선택 링 (고른 층의 돌 위치에 그린다) */
   if (G.uiMode === "resize" && G.selected) {
     const { r, c } = G.selected;
-    const t = topStone(G.board[r][c]);
-    if (t) {
-      const rad = SIZES[t.size].radius * layout.scale + layout.scale * 0.14;
+    const cell = G.board[r][c];
+    const sel = selectedStone();
+    if (sel && cell) {
+      const idx = G.selected.layer == null ? cell.length - 1 : G.selected.layer;
+      const [ox, oy] = stackOffsetPx(cell.length, idx);
+      const rad = SIZES[sel.size].radius * layout.scale + layout.scale * 0.14;
       ctx.save();
       ctx.setLineDash([layout.scale * 0.16, layout.scale * 0.1]);
       ctx.lineWidth = Math.max(2.5, layout.scale * 0.08);
@@ -522,7 +567,7 @@ function draw(now) {
       ctx.shadowColor = "rgba(0,0,0,0.45)";
       ctx.shadowBlur = 4;
       ctx.beginPath();
-      ctx.arc(px(c), py(r), rad, 0, Math.PI * 2);
+      ctx.arc(px(c) + ox, py(r) + oy, rad, 0, Math.PI * 2);
       ctx.stroke();
       ctx.restore();
     }
@@ -539,7 +584,7 @@ function draw(now) {
         const off = STACK_OFF * layout.scale;
         ctx.save();
         ctx.globalAlpha = 0.55;
-        drawPip(px(hover.c) + off + R0 * layout.scale * 0.72, py(hover.r) - off * 0.3 - R0 * layout.scale * 0.72, 0.7);
+        drawPip(px(hover.c) + off + R0 * layout.scale * 0.72, py(hover.r) - off * 0.3 - R0 * layout.scale * 0.72, 0.7, String(chk.layer || 2));
         ctx.restore();
       }
     } else {
@@ -693,12 +738,23 @@ function drawFlickFrame(now) {
     for (const b of fa.sim.bodies) {
       if (b.fallen) continue;
       let ox = 0, oy = 0;
-      if (b.covered) { ox = STACK_OFF * layout.scale; oy = STACK_OFF * layout.scale; }
-      else if (b.stacked) { ox = -STACK_OFF * 0.28 * layout.scale; oy = -STACK_OFF * 0.28 * layout.scale; }
+      if (b.stackSize > 1) {
+        const [dx, dy] = stackOffsetPx(b.stackSize, (b.stackLayer || 1) - 1);
+        ox = dx; oy = dy;
+      }
       drawStone(px(b.x) + ox, py(b.y) + oy, b.size, b.color);
-      if (b.covered && b.cover && !b.cover.fallen) {
+    }
+    for (const b of fa.sim.bodies) {
+      if (b.fallen) continue;
+      /* 가려진 층 중 바로 위가 꼭대기 돌이면 그 묶음의 층수 배지(2/3)를 그린다 */
+      if (b.covered && b.cover && !b.cover.fallen && !b.cover.covered) {
+        let ox = 0, oy = 0;
+        if (b.stackSize > 1) {
+          const [dx, dy] = stackOffsetPx(b.stackSize, (b.stackLayer || 1) - 1);
+          ox = dx; oy = dy;
+        }
         const tt = b.cover;
-        drawPip(px(tt.x) + ox * 0.3 + SIZES[tt.size].radius * layout.scale * 0.74, py(tt.y) + oy * 0.3 - SIZES[tt.size].radius * layout.scale * 0.74);
+        drawPip(px(tt.x) + ox + SIZES[tt.size].radius * layout.scale * 0.74, py(tt.y) + oy - SIZES[tt.size].radius * layout.scale * 0.74, 1, String((b.stackLayer || 1) + 1));
       }
     }
     drawFallAnims(fa, now);
@@ -740,14 +796,10 @@ function animatePlace(before, r, c, stack, color) {
         const e = t * t;
         drawBoardScene(before, {});
         const cx = px(c), cyT = py(r);
-        const off = STACK_OFF * layout.scale;
-        let tx = cx, ty = cyT;
-        if (stack) {
-          const bottom = before[r][c][0];
-          drawStone(cx + off, cyT + off, bottom.size, bottom.color);
-          tx = cx - off * 0.28;
-          ty = cyT - off * 0.28;
-        }
+        const prev = before[r][c] || [];
+        const n = prev.length + 1; /* 놓은 뒤 층수 (2 또는 3) */
+        const [ox, oy] = stackOffsetPx(n, n - 1);
+        const tx = cx + ox, ty = cyT + oy;
         const startY = ty - layout.scale * 1.9;
         drawStone(tx, startY + (ty - startY) * e, PLACE_SIZE, color);
       },
@@ -759,15 +811,13 @@ function animatePlace(before, r, c, stack, color) {
 /* ------------------------------ 크기 조절 애니메이션 ------------------------------ */
 function drawPushedStack(x, y, stones) {
   if (!stones || !stones.length) return;
-  const off = STACK_OFF * layout.scale;
-  if (stones.length === 1) {
-    drawStone(x, y, stones[0].size, stones[0].color);
-  } else {
-    drawStone(x + off, y + off, stones[0].size, stones[0].color);
-    drawStone(x - off * 0.28, y - off * 0.28, stones[1].size, stones[1].color);
+  const n = stones.length;
+  const offs = stackOffsets(n);
+  for (let i = 0; i < n; i++) {
+    drawStone(x + offs[i][0] * layout.scale, y + offs[i][1] * layout.scale, stones[i].size, stones[i].color);
   }
 }
-function animateResize(before, res, r, c, fromSize, toSize) {
+function animateResize(before, res, r, c, fromSize, toSize, layerIdx) {
   return new Promise((resolve) => {
     const start = performance.now();
     const dur = 340;
@@ -797,20 +847,21 @@ function animateResize(before, res, r, c, fromSize, toSize) {
         const t = Math.min(1, (now - start) / dur);
         const e = easeOutCubic(t);
         drawBoardScene(before, { hidden });
-        /* 크기가 바뀌는 돌 */
+        /* 크기가 바뀌는 돌 (고른 층, 기본은 꼭대기) */
         const cell = before[r][c];
-        const hasBottom = cell.length === 2;
-        const bottom = hasBottom ? cell[0] : null;
-        const top = cell[cell.length - 1];
+        const idx = layerIdx === undefined || layerIdx === null ? cell.length - 1 : layerIdx;
+        const n = cell.length;
+        const offs = stackOffsets(n);
         const cx = px(c), cy = py(r);
-        const off = STACK_OFF * layout.scale;
-        if (bottom) drawStone(cx + off, cy + off, bottom.size, bottom.color);
         const r0 = SIZES[fromSize].radius * layout.scale;
         const r1 = SIZES[toSize].radius * layout.scale;
         const rad = r0 + (r1 - r0) * e;
-        const tx = hasBottom ? cx - off * 0.28 : cx;
-        const ty = hasBottom ? cy - off * 0.28 : cy;
-        drawStoneRad(tx, ty, rad, top.color);
+        /* 층 순서대로 그린다: 바꿔지는 층은 크기 보간, 나머지는 그대로 (위층이 덮는다) */
+        for (let i = 0; i < n; i++) {
+          const sx = cx + offs[i][0] * layout.scale, sy = cy + offs[i][1] * layout.scale;
+          if (i === idx) drawStoneRad(sx, sy, rad, cell[i].color);
+          else drawStone(sx, sy, cell[i].size, cell[i].color);
+        }
         /* 밀려나는 돌들 */
         for (const ev of pushed) {
           if (ev.tr === null) {
@@ -873,12 +924,12 @@ function toastTurnBlocked() {
 }
 
 const MODE_INFO = {
-  place: "<b>빈 교차점</b>, 또는 <b>1층 돌 위(내 돌·상대 돌 모두)</b>에 얹어 2층으로! (돌돌 O / 돌돌돌 X) 대돌 주변 8칸(대각선 포함, 빗금)은 못 놓아요.",
-  flick: "내 돌을 <b>뒤로 당겼다 놓으면 알까기</b>! 1턴을 쓰고, 부딪힌 돌은 날아가요. 멈추면 ‘이유는 모르겠지만’ 자동 정렬!",
-  resize: "내 돌을 탭해 고르고 <b>소/중/대</b> 선택(1턴). 대는 엄청 무겁고 주변 8칸(대각선 포함) 돌을 1칸씩 연쇄로 밀쳐내요. 소는 가볍고 멀리 날아가요.",
+  place: "<b>빈 교차점</b>, 또는 <b>1층 돌 위(내 돌·상대 돌 모두)</b>에 얹기(돌돌 O). <b>소(S)</b> 위엔 얹기 불가 · <b>중(M)</b> 최대 2층 · <b>대(L)</b> 포함 칸 최대 3층! 대돌 주변 8칸(대각선 포함, 빗금)은 못 놓아요.",
+  flick: "내 돌을 <b>뒤로 당겼다 놓으면 알까기</b>! 1턴을 쓰고, 부딪힌 돌은 날아가요. 멈추면 ‘이유는 모르겠지만’ 빈 교차점으로 자동 정렬(빈 칸으로만, 2층 안 생김)!",
+  resize: "내 돌을 탭해 고르고 <b>소/중/대</b> 선택(1턴). 깔려 있는 내 돌도 층을 골라 크기 변경 가능! 대는 엄청 무겁고 주변 8칸(대각선 포함) 돌을 1칸씩 연쇄로 밀쳐내요. 소는 가볍고 멀리 날아가요.",
 };
 const MODE_WARN = {
-  place: "대돌 주변 8칸(대각선 포함, 빗금)은 주인도 못 놓아요!",
+  place: "대돌 주변 8칸(대각선 포함, 빗금)은 주인도 못 놓아요! 소 돌 위에는 못 얹어요!",
   flick: "돌을 너무 세게 튕기면 보드 밖으로 떨어져 증발해요!",
   resize: "대로 키우면 주변 8칸(대각선 포함) 돌이 밀려나고, 내 돌도 그 주변 8칸이 막혀요!",
 };
@@ -927,17 +978,33 @@ function updateUI() {
   });
 
   /* 크기 버튼 */
-  const selStone = G.selected ? topStone(G.board[G.selected.r][G.selected.c]) : null;
-  const canResize = G.uiMode === "resize" && canAct() && !!selStone;
+  const selCell = G.selected ? G.board[G.selected.r][G.selected.c] : null;
+  const selIdx = selCell ? (G.selected.layer == null ? selCell.length - 1 : G.selected.layer) : -1;
+  const selStone = selCell ? selCell[selIdx] || null : null;
+  const mineLayers = selCell ? myLayerIndices(selCell, myColor()) : [];
+  const canResize = G.uiMode === "resize" && canAct() && !!selStone && selStone.color === myColor();
   document.querySelectorAll(".size-btn").forEach((b) => {
     b.disabled = !canResize;
     b.classList.toggle("current", !!selStone && selStone.size === b.dataset.size);
   });
+  /* 층 선택 버튼 (내 돌이 2개 이상 쌓인 칸에서만 표시) */
+  const layerRow = $("layer-row");
+  if (layerRow) {
+    const showLayers = G.uiMode === "resize" && canAct() && !!selCell && mineLayers.length >= 2;
+    layerRow.classList.toggle("hidden", !showLayers);
+    document.querySelectorAll(".layer-btn").forEach((b) => {
+      const idx = Number(b.dataset.layer);
+      const has = showLayers && idx < selCell.length && mineLayers.includes(idx);
+      b.classList.toggle("hidden", !has);
+      b.classList.toggle("active", has && idx === selIdx);
+      b.disabled = !has || !canAct();
+    });
+  }
   let hint = "";
   if (G.uiMode === "place") hint = "빈 칸 또는 1층 돌 위(내 돌·상대 돌)를 탭!";
   else if (G.uiMode === "flick") hint = "내 돌을 뒤로 당겼다 놓으면 알까기!";
   else if (!selStone) hint = "크기를 바꿀 내 돌을 탭하세요 (1턴)";
-  else hint = `${selStone.color === "B" ? "흑" : "백"} 돌(${SIZES[selStone.size].label}) → 새 크기를 고르세요`;
+  else hint = `${selStone.color === "B" ? "흑" : "백"} 돌(${SIZES[selStone.size].label}) · ${selIdx + 1}층 → 새 크기를 고르세요`;
   $("size-hint").textContent = hint;
 
   /* 모드 설명 */
@@ -1070,6 +1137,23 @@ function clearSelection() {
   G.selected = null;
 }
 
+/* 지금 고른 층의 돌 (layer 생략 시 꼭대기) */
+function selectedStone() {
+  if (!G.selected) return null;
+  const cell = G.board[G.selected.r] && G.board[G.selected.r][G.selected.c];
+  if (!cell || !cell.length) return null;
+  const idx = G.selected.layer == null ? cell.length - 1 : G.selected.layer;
+  return cell[idx] || null;
+}
+
+/* 이 칸에서 내 색 돌이 있는 층 인덱스들 (0 = 바닥) */
+function myLayerIndices(cell, color) {
+  const out = [];
+  if (!cell) return out;
+  for (let i = 0; i < cell.length; i++) if (cell[i].color === color) out.push(i);
+  return out;
+}
+
 function finishLocalMove(board, mover, lastMove) {
   const w = checkWin(board);
   G.board = board;
@@ -1112,26 +1196,36 @@ async function handleTapPlace(r, c) {
   const after = applyPlace(before, r, c, color, PLACE_SIZE);
   clearSelection();
   await animatePlace(before, r, c, stack, color);
-  if (stack) showToast(pick(STACK_TOASTS), 1300);
-  finishLocalMove(after, color, { type: "place", r, c, color, stack });
+  if (stack) showToast(stackToastForLayer(chk.layer || 2), 1300);
+  finishLocalMove(after, color, { type: "place", r, c, color, stack, layer: chk.layer || 1 });
 }
 
 async function handleTapResize(r, c) {
   if (!canAct()) { toastTurnBlocked(); return; }
-  const t = topStone(G.board[r][c]);
-  if (!t) { showToast("그 자리에 돌이 없어요. 내 돌을 탭하세요!", 1300, true); return; }
-  if (t.color !== myColor()) { showToast("내 돌만 크기를 바꿀 수 있어요!", 1300, true); Sound.invalid(); return; }
-  if (G.selected && G.selected.r === r && G.selected.c === c) G.selected = null;
-  else G.selected = { r, c };
+  const cell = G.board[r][c];
+  if (!cell || !cell.length) { showToast("그 자리에 돌이 없어요. 내 돌을 탭하세요!", 1300, true); Sound.invalid(); return; }
+  const my = myColor();
+  const mine = myLayerIndices(cell, my);
+  if (!mine.length) { showToast("내 돌이 있는 칸을 골라 주세요!", 1300, true); Sound.invalid(); return; }
+  const topMine = mine[mine.length - 1];
+  if (mine.length === 1) {
+    /* 내 돌이 하나면 깔려 있어도 그 층을 바로 선택 */
+    if (G.selected && G.selected.r === r && G.selected.c === c && G.selected.layer === mine[0]) G.selected = null;
+    else G.selected = { r, c, layer: mine[0] };
+  } else {
+    /* 내 돌이 2개 이상: 기본은 제일 위층, 층 버튼으로 골라 바꿈 */
+    const keep = G.selected && G.selected.r === r && G.selected.c === c && mine.includes(G.selected.layer);
+    G.selected = { r, c, layer: keep ? G.selected.layer : topMine };
+  }
   Sound.place();
   updateUI();
   requestDraw();
 }
 
-async function performResize(r, c, size) {
+async function performResize(r, c, size, layer) {
   if (!canAct()) { toastTurnBlocked(); return; }
   const color = myColor();
-  const res = applyResize(G.board, r, c, color, size);
+  const res = applyResize(G.board, r, c, color, size, layer);
   if (!res.ok) {
     showToast(res.message, 1400, true);
     Sound.invalid();
@@ -1139,16 +1233,16 @@ async function performResize(r, c, size) {
   }
   if (G.mode === "online") {
     clearSelection();
-    await onlineSendMove({ type: "resize", r, c, size });
+    await onlineSendMove({ type: "resize", r, c, size, layer: res.layer });
     return;
   }
   pushHistory();
   const before = G.board;
   clearSelection();
-  await animateResize(before, res, r, c, res.from, res.to);
+  await animateResize(before, res, r, c, res.from, res.to, res.layer);
   if (size === "L") showToast(pick(GROW_TOASTS), 1700);
   if (res.fellCount > 0) showToast(`밀려난 돌 ${res.fellCount}개 낙하!`, 1600);
-  finishLocalMove(res.board, color, { type: "resize", r, c, color, from: res.from, to: res.to, pushed: res.pushed, fellCount: res.fellCount });
+  finishLocalMove(res.board, color, { type: "resize", r, c, color, layer: res.layer, from: res.from, to: res.to, pushed: res.pushed, fellCount: res.fellCount });
 }
 
 async function performFlick(r, c, vx, vy) {
@@ -1247,7 +1341,12 @@ function pickAIMove(board, ai, human) {
     if (w.winner === ai || w.winner === "D") return { type: "place", r, c };
     let sc = evalBoardFor(after, ai, human);
     const base = board[r][c];
-    if (base && base.length === 1) sc += base[0].color !== ai ? 18 : -30; /* 상대 돌 덮기 선호, 내 돌 위 얹기는 웬만하면 피함 */
+    if (base && base.length) {
+      const top = base[base.length - 1];
+      const hasL = base.some((s) => s.size === "L");
+      const val = top.color !== ai ? 18 : -30; /* 상대 돌 덮기 선호, 내 돌 위 얹기는 웬만하면 피함 */
+      sc += hasL ? val * 0.5 : val;
+    }
     sc += Math.random() * 6;
     consider({ type: "place", r, c }, sc);
   }
@@ -1321,11 +1420,13 @@ async function runAIMove(token) {
   pushHistory();
   const before = G.board;
   if (mv.type === "place") {
-    const stack = !!(before[mv.r][mv.c] && before[mv.r][mv.c].length === 1);
+    const prevCell = before[mv.r][mv.c];
+    const stack = !!(prevCell && prevCell.length);
+    const layer = (prevCell ? prevCell.length : 0) + 1;
     clearSelection();
     await animatePlace(before, mv.r, mv.c, stack, ac);
     const after = applyPlace(before, mv.r, mv.c, ac, PLACE_SIZE);
-    finishLocalMove(after, ac, { type: "place", r: mv.r, c: mv.c, color: ac, stack });
+    finishLocalMove(after, ac, { type: "place", r: mv.r, c: mv.c, color: ac, stack, layer });
   } else if (mv.type === "flick") {
     clearSelection();
     Sound.whoosh();
@@ -1337,9 +1438,9 @@ async function runAIMove(token) {
     const res = applyResize(before, mv.r, mv.c, ac, mv.size);
     if (!res.ok) { G.turn = G.aiHuman; updateUI(); return; }
     clearSelection();
-    await animateResize(before, res, mv.r, mv.c, res.from, res.to);
+    await animateResize(before, res, mv.r, mv.c, res.from, res.to, res.layer);
     showToast("AI가 돌을 거대하게 키웠다!", 1600);
-    finishLocalMove(res.board, ac, { type: "resize", r: mv.r, c: mv.c, color: ac, from: res.from, to: res.to, pushed: res.pushed, fellCount: res.fellCount });
+    finishLocalMove(res.board, ac, { type: "resize", r: mv.r, c: mv.c, color: ac, layer: res.layer, from: res.from, to: res.to, pushed: res.pushed, fellCount: res.fellCount });
   }
 }
 
@@ -1726,11 +1827,13 @@ async function applyServerState(state, animate) {
     G.animating = true;
     if (lm.type === "place") {
       G.board = prevBoard;
+      const prevCell = prevBoard[lm.r] && prevBoard[lm.r][lm.c];
+      const layerAfter = (prevCell ? prevCell.length : 0) + 1;
       await animatePlace(prevBoard, lm.r, lm.c, !!lm.stack, lm.color);
-      if (lm.stack) showToast(pick(STACK_TOASTS), 1300);
+      if (lm.stack) showToast(stackToastForLayer(lm.layer || layerAfter), 1300);
     } else if (lm.type === "resize") {
       const res = { ok: true, board: state.board, pushed: lm.pushed || [], fellCount: lm.fellCount || 0, from: lm.from, to: lm.to };
-      await animateResize(prevBoard, res, lm.r, lm.c, lm.from, lm.to);
+      await animateResize(prevBoard, res, lm.r, lm.c, lm.from, lm.to, lm.layer);
       if (lm.to === "L") showToast(pick(GROW_TOASTS), 1700);
       if ((lm.fellCount || 0) > 0) showToast(`밀려난 돌 ${lm.fellCount}개 낙하!`, 1600);
     } else if (lm.type === "flick") {
@@ -1984,8 +2087,18 @@ function setUiMode(mode) {
 
 function onSizeButton(size) {
   if (!G.selected || !canAct()) return;
-  const { r, c } = G.selected;
-  performResize(r, c, size);
+  const { r, c, layer } = G.selected;
+  performResize(r, c, size, layer);
+}
+
+function onLayerButton(layer) {
+  if (!G.selected || !canAct()) return;
+  const cell = G.board[G.selected.r] && G.board[G.selected.r][G.selected.c];
+  if (!cell || !myLayerIndices(cell, myColor()).includes(layer)) return;
+  G.selected = { r: G.selected.r, c: G.selected.c, layer };
+  Sound.place();
+  updateUI();
+  requestDraw();
 }
 
 function wireEvents() {
@@ -2016,6 +2129,7 @@ function wireEvents() {
 
   document.querySelectorAll(".mode-btn").forEach((b) => b.addEventListener("click", () => setUiMode(b.dataset.mode)));
   document.querySelectorAll(".size-btn").forEach((b) => b.addEventListener("click", () => onSizeButton(b.dataset.size)));
+  document.querySelectorAll(".layer-btn").forEach((b) => b.addEventListener("click", () => onLayerButton(Number(b.dataset.layer))));
   document.querySelectorAll("#react-row button").forEach((b) => b.addEventListener("click", () => sendReact(b.dataset.react)));
 
   $("btn-undo").addEventListener("click", undoMove);
@@ -2083,11 +2197,12 @@ window.__omok = {
   topStone(r, c) { return topStone(G.board[r][c]); },
   canPlace(r, c, color) { return canPlace(G.board, r, c, color); },
   checkWin(board) { return checkWin(board || G.board); },
-  applyResize(board, r, c, color, size) { return applyResize(board, r, c, color, size); },
+  applyResize(board, r, c, color, size, layer) { return applyResize(board, r, c, color, size, layer); },
   applyFlick(board, from, vx, vy) { return applyFlick(board, from, vx, vy); },
   pickAIMove(board, ai, human) { return pickAIMove(board, ai, human); },
   aiColor,
   emptyBoard, cloneBoard, applyPlace, SIZES, N, PLACE_SIZE, WORKER_URL,
+  maxStackHeight,
   showToast,
   setUiMode,
 };

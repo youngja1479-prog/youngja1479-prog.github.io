@@ -3,7 +3,11 @@
    - 브라우저(omok/app.js)와 Cloudflare Worker(work/omok-room/worker.js)가
      같은 소스를 공유한다. (build_worker.py 가 이 파일을 worker.js 안에 넣는다)
    - 보드 칸(board[r][c]): null 또는 [{color:'B'|'W', size:'S'|'M'|'L'}, ...]
-     배열의 앞이 바닥, 뒤가 꼭대기. 최대 길이 2 (돌돌 O, 돌돌돌 X)
+     배열의 앞이 바닥, 뒤가 꼭대기.
+     - 소(S)가 꼭대기인 칸: 더 못 얹음
+     - 중(M)만 있는 칸: 최대 2층 (돌돌 O, 돌돌돌 X)
+     - 대(L)가 들어 있는 칸: 최대 3층 (돌돌돌 O, 돌돌돌돌 X)
+     - 알까기 자동 정렬은 항상 빈 칸으로만(1층) → 정렬로 2층이 생기지 않음
    ===================================================================== */
 
 export const N = 15;
@@ -71,14 +75,15 @@ export function topColor(board, r, c) {
   return t ? t.color : null;
 }
 
-/* 대(L) 돌의 주변 8칸(상하좌우 + 대각선)은 '막힌 칸' — 아무도 새 돌을 놓을 수 없다 */
+/* 대(L) 돌의 주변 8칸(상하좌우 + 대각선)은 '막힌 칸' — 아무도 새 돌을 놓을 수 없다.
+   L 돌이 다른 돌 아래 깔려 있어도(어느 층이든) 뚱뚱한 몸집은 그대로라 후광은 유지된다. */
 export function blockedMap(board) {
   const m = new Array(N);
   for (let r = 0; r < N; r++) m[r] = new Array(N).fill(false);
   for (let r = 0; r < N; r++) {
     for (let c = 0; c < N; c++) {
-      const t = topStone(board[r][c]);
-      if (!t || t.size !== "L") continue;
+      const cell = board[r][c];
+      if (!cell || !cell.length || !cell.some((s) => s.size === "L")) continue;
       for (const [dr, dc] of DIRS8) {
         const rr = r + dr, cc = c + dc;
         if (inBounds(rr, cc)) m[rr][cc] = true;
@@ -88,14 +93,14 @@ export function blockedMap(board) {
   return m;
 }
 
-/* isBlocked 와 같은 규칙(꼭대기 돌 기준)을 아무 보드에나 적용하는 내부 헬퍼 */
+/* isBlocked 와 같은 규칙(어느 층이든 L 돌 포함)을 아무 보드에나 적용하는 내부 헬퍼 */
 function isBlockedCell(grid, r, c) {
   if (!inBounds(r, c)) return false;
   for (const [dr, dc] of DIRS8) {
     const rr = r + dr, cc = c + dc;
     if (!inBounds(rr, cc)) continue;
-    const t = topStone(grid[rr][cc]);
-    if (t && t.size === "L") return true;
+    const cell = grid[rr][cc];
+    if (cell && cell.length && cell.some((s) => s.size === "L")) return true;
   }
   return false;
 }
@@ -152,15 +157,33 @@ export function checkWin(board) {
   return { winner, lines };
 }
 
-/* 1층 돌 위에는 내 돌·상대 돌 구분 없이 얹을 수 있다 (돌돌 O). 2층 위는 불가 (돌돌돌 X).
-   대 돌 주변 8칸(막힌 칸)은 주인 포함 아무도 못 놓는다. */
+/* 칸의 최대 층수: 대(L) 돌이 하나라도 들어 있으면 3층, 중(M)만 있으면 2층 */
+export function maxStackHeight(cell) {
+  if (!cell || !cell.length) return 0;
+  return cell.some((s) => s.size === "L") ? 3 : 2;
+}
+
+/* 얹기 규칙
+   - 빈 칸: 항상 가능
+   - 꼭대기 돌이 소(S): 위에 못 얹음 (small_top)
+   - 칸에 대(L) 돌이 있으면(어느 층이든): 최대 3층, 4층째는 stack3
+   - 중(M)만 있는 칸: 최대 2층, 3층째는 stack2
+   - 내 돌·상대 돌 구분 없이 얹을 수 있다. 대 돌 주변 8칸(막힌 칸)은 주인 포함 아무도 못 놓는다. */
 export function canPlace(board, r, c, color) {
   if (!inBounds(r, c)) return { ok: false, code: "out", message: "보드 밖이에요!" };
   if (isBlocked(board, r, c)) return { ok: false, code: "blocked", message: "너무 뚱뚱해서 놓을 수 없어" };
   const cell = board[r][c];
   if (!cell || cell.length === 0) return { ok: true };
-  if (cell.length >= 2) return { ok: false, code: "stack2", message: "돌돌돌은 안 돼요! 2층까지!" };
-  return { ok: true, stack: true, own: cell[0].color === color };
+  const top = cell[cell.length - 1];
+  if (top.size === "S") return { ok: false, code: "small_top", message: "너무 작아서 위에 못 올려요!" };
+  const hasL = cell.some((s) => s.size === "L");
+  const maxH = hasL ? 3 : 2;
+  if (cell.length >= maxH) {
+    return hasL
+      ? { ok: false, code: "stack3", message: "돌돌돌돌은 안 돼요! 대 돌은 3층까지!" }
+      : { ok: false, code: "stack2", message: "돌돌돌은 안 돼요! 2층까지!" };
+  }
+  return { ok: true, stack: true, own: cell[0].color === color, layer: cell.length + 1 };
 }
 
 export function applyPlace(board, r, c, color, size) {
@@ -170,20 +193,29 @@ export function applyPlace(board, r, c, color, size) {
   return nb;
 }
 
-/* 크기 조절 (1턴 소모). 대로 커지면 주변 8칸(상하좌우·대각선)의 돌을 바깥으로
-   1칸씩 연쇄 밀치고(대각선은 대각선 방향으로 1칸), 보드 밖으로 밀려난 돌은 떨어져 제거된다.
-   막힌 칸은 별도 계산(blockedMap). */
-export function applyResize(board, r, c, color, newSize) {
+/* 크기 조절 (1턴 소모). layerIdx 로 칸 안의 어느 층 돌을 바꿀지 고른다(0=바닥, 생략 시 꼭대기).
+   내 돌이면 다른 돌 아래 깔려 있어도 바꿀 수 있다.
+   대로 커지면 주변 8칸(상하좌우·대각선)의 돌을 바깥으로 1칸씩 연쇄 밀치고(대각선은 대각선 방향으로 1칸),
+   보드 밖으로 밀려난 돌은 떨어져 제거된다. 막힌 칸은 별도 계산(blockedMap). */
+export function applyResize(board, r, c, color, newSize, layerIdx) {
   if (!inBounds(r, c)) return { ok: false, code: "out", message: "보드 밖이에요!" };
   const cell = board[r][c];
-  const top = topStone(cell);
-  if (!top) return { ok: false, code: "empty", message: "그 자리에 돌이 없어요!" };
-  if (top.color !== color) return { ok: false, code: "notyours", message: "내 돌만 크기를 바꿀 수 있어요!" };
+  if (!cell || !cell.length) return { ok: false, code: "empty", message: "그 자리에 돌이 없어요!" };
+  let idx;
+  if (layerIdx === undefined || layerIdx === null || layerIdx === "") idx = cell.length - 1;
+  else {
+    idx = Number(layerIdx);
+    if (!Number.isInteger(idx) || idx < 0 || idx >= cell.length) {
+      return { ok: false, code: "badlayer", message: "그 층에는 돌이 없어요!" };
+    }
+  }
+  const target = cell[idx];
+  if (target.color !== color) return { ok: false, code: "notyours", message: "내 돌만 크기를 바꿀 수 있어요!" };
   if (!SIZES[newSize]) return { ok: false, code: "badsize", message: "알 수 없는 크기예요." };
-  if (top.size === newSize) return { ok: false, code: "same", message: "이미 그 크기예요!" };
+  if (target.size === newSize) return { ok: false, code: "same", message: "이미 그 크기예요!" };
 
   const nb = cloneBoard(board);
-  nb[r][c][nb[r][c].length - 1].size = newSize;
+  nb[r][c][idx].size = newSize;
   const pushed = [];
   let fellCount = 0;
 
@@ -217,18 +249,21 @@ export function applyResize(board, r, c, color, newSize) {
     /* 밀려난 돌이 다른 대 돌의 막힌 칸에 걸리면 가장 가까운 빈·안 막힌 칸으로 재배치 */
     relocateBlockedStones(nb, pushed);
   }
-  return { ok: true, board: nb, pushed, fellCount, from: top.size, to: newSize };
+  return { ok: true, board: nb, pushed, fellCount, from: target.size, to: newSize, layer: idx };
 }
 
 /* ---------- 막힌 칸 불변식: 대 돌의 주변 8칸(3×3)에는 아무 돌도 없어야 한다 ---------- */
 
-/* 재배치할 돌 한 묶음이 (r,c)에 놓여도 되는지. movedIsL 이면 이 묶음이 새 대 돌이 된다. */
-function canHostRelocated(board, r, c, movedIsL) {
+/* 재배치할 돌 묶음(moved)이 (r,c)에 놓여도 되는지.
+   moved 안에 대(L) 돌이 있으면 이 묶음이 새 대 돌이 된다(빈 칸 + 주변 8칸 비어야).
+   noStack 이면 빈 칸에만(알까기 자동 정렬 안전망 — 2층 금지). */
+function canHostRelocated(board, r, c, moved, noStack) {
   if (!inBounds(r, c)) return false;
   if (isBlockedCell(board, r, c)) return false;
   const cell = board[r][c];
   const len = cell ? cell.length : 0;
-  if (movedIsL) {
+  const movedHasL = moved.some((s) => s.size === "L");
+  if (movedHasL) {
     if (len > 0) return false; /* 대 돌은 빈 칸에만 */
     for (const [dr, dc] of DIRS8) {
       const rr = r + dr, cc = c + dc;
@@ -236,15 +271,20 @@ function canHostRelocated(board, r, c, movedIsL) {
     }
     return true;
   }
-  if (len >= 2) return false;
-  const t = topStone(cell);
-  if (t && t.size === "L") return false; /* 대 돌을 덮어 막힘을 풀지 않도록 */
+  if (len === 0) return true;
+  if (noStack) return false;
+  const top = cell[len - 1];
+  if (top.size === "S") return false; /* 소 돌 위엔 못 얹음 */
+  const hostHasL = cell.some((s) => s.size === "L");
+  const maxH = hostHasL ? 3 : 2;
+  if (len + moved.length > maxH) return false;
   return true;
 }
 
 /* grid 안의 막힌 칸 위반 돌을 바깥쪽 가장 가까운 빈·안 막힌 칸으로 옮긴다(결정론).
    pushed 배열이 주어지면 이미 밀린 돌의 이동 이벤트 목적지를 이어 붙인다. */
-function relocateBlockedStones(grid, pushed) {
+function relocateBlockedStones(grid, pushed, opts) {
+  const noStack = !!(opts && opts.noStack);
   const byTarget = new Map();
   if (pushed) for (const ev of pushed) if (ev.tr !== null && ev.tc !== null) byTarget.set(ev.tr + "," + ev.tc, ev);
   for (let guard = 0; guard < N * N; guard++) {
@@ -261,16 +301,15 @@ function relocateBlockedStones(grid, pushed) {
     for (const [dr, dc] of DIRS8) {
       const rr = vr + dr, cc = vc + dc;
       if (!inBounds(rr, cc)) continue;
-      const t = topStone(grid[rr][cc]);
-      if (t && t.size === "L") { br = rr; bc = cc; break; }
+      const nb = grid[rr][cc];
+      if (nb && nb.some((s) => s.size === "L")) { br = rr; bc = cc; break; }
     }
     grid[vr][vc] = null;
-    const movedIsL = stones[stones.length - 1].size === "L";
     let best = null;
     for (let rr = 0; rr < N; rr++) {
       for (let cc = 0; cc < N; cc++) {
         if (rr === vr && cc === vc) continue;
-        if (!canHostRelocated(grid, rr, cc, movedIsL)) continue;
+        if (!canHostRelocated(grid, rr, cc, stones, noStack)) continue;
         const occupied = grid[rr][cc] && grid[rr][cc].length ? 1 : 0; /* 빈 칸 우선 */
         const dd = (rr - vr) * (rr - vr) + (cc - vc) * (cc - vc);
         const away = br >= 0 ? (rr - br) * (rr - br) + (cc - bc) * (cc - bc) : 0; /* 막은 대 돌에서 먼 쪽 우선 */
@@ -315,11 +354,12 @@ function canSnapBig(grid, r, c) {
   return true;
 }
 
+/* 자동 정렬은 빈 칸(1층)으로만 — 돌이 이미 있는 칸에 겹쳐 2층을 만들지 않는다 */
 function canSnapSmall(grid, r, c) {
-  if (!inBounds(r, c) || !hasRoomAt(grid, r, c)) return false;
+  if (!inBounds(r, c)) return false;
+  const cell = grid[r][c];
+  if (cell && cell.length) return false; /* 빈 칸으로만 (2층 안 생김) */
   if (isBlockedCell(grid, r, c)) return false; /* 대 돌의 주변 8칸 막힌 칸 금지 */
-  const t = topStone(grid[r][c]);
-  if (t && t.size === "L") return false; /* 대 돌을 덮어 막힘을 풀지 않도록 */
   return true;
 }
 
@@ -359,7 +399,10 @@ function clampInt(v, lo, hi) {
 
 function hasRoomAt(grid, r, c) {
   const cell = grid[r][c];
-  return !cell || cell.length < 2;
+  if (!cell || !cell.length) return true;
+  const top = cell[cell.length - 1];
+  if (top.size === "S") return false;
+  return cell.length < maxStackHeight(cell);
 }
 
 export function validateFlickSource(board, r, c, color) {
@@ -405,15 +448,20 @@ export class FlickSim {
       for (let c = 0; c < N; c++) {
         const cell = board[r][c];
         if (!cell || !cell.length) continue;
-        let bottom = null;
-        if (cell.length === 2) {
-          bottom = this._makeBody(id++, cell[0], c, r);
-          bottom.covered = true;
+        /* 1~3층 스택: 꼭대기 아래 돌들은 위 돌에 가려진 채로 차례로 깨어난다 */
+        const made = [];
+        for (let i = 0; i < cell.length; i++) made.push(this._makeBody(id++, cell[i], c, r));
+        for (let i = 0; i < made.length; i++) {
+          made[i].stackSize = made.length;
+          made[i].stackLayer = i + 1; /* 1 = 바닥 */
+          if (i < made.length - 1) {
+            made[i].covered = true;
+            made[i].cover = made[i + 1];
+          }
         }
-        const top = this._makeBody(id++, cell[cell.length - 1], c, r);
-        if (bottom) {
-          bottom.cover = top;
-          top.stackBottom = bottom;
+        const top = made[made.length - 1];
+        if (made.length > 1) {
+          top.stackBottom = made[made.length - 2];
           top.stacked = true;
         }
         if (r === from.r && c === from.c) this.srcBody = top;
@@ -424,7 +472,7 @@ export class FlickSim {
       this.done = true;
       return;
     }
-    /* 발사: 2층 스택이면 바닥 돌이 즉시 드러난다 */
+    /* 발사: 스택이면 발사한 돌 바로 아래 돌이 즉시 드러난다 */
     if (this.srcBody.stackBottom) {
       const b = this.srcBody.stackBottom;
       b.covered = false;
@@ -609,7 +657,8 @@ export class FlickSim {
     };
     /* 1) 대 돌을 먼저 자리 잡는다 — 막힌 칸 규칙이 대 돌 기준이므로, 대 돌이 서로 주변 8칸 안에
        들어오거나(체비쇼프 거리 < 2) 다른 돌 위에 얹히지 않게 한 다음, 2) 나머지 돌이 대 돌의
-       주변 8칸(막힌 칸)을 피해 정렬한다. */
+       주변 8칸(막힌 칸)을 피해 정렬한다.
+       ★ 자동 정렬은 항상 빈 칸(1층)으로만 — 돌이 있는 칸에 겹쳐 2층을 만들지 않는다. */
     const bigs = list.filter((it) => it.b.size === "L");
     const others = list.filter((it) => it.b.size !== "L");
     for (const it of bigs) {
@@ -620,11 +669,17 @@ export class FlickSim {
           r = best.r;
           c = best.c;
         } else {
-          /* 자리가 없으면 일반 규칙으로라도 (이론상 예외) */
-          const alt = nearestSnapCell(it.b.x, it.b.y, (rr, cc) => hasRoomAt(grid, rr, cc));
+          /* 이론상 예외: 빈·안 막힌 칸이라도 */
+          const alt = nearestSnapCell(it.b.x, it.b.y, (rr, cc) => canSnapSmall(grid, rr, cc));
           if (alt) {
             r = alt.r;
             c = alt.c;
+          } else {
+            const last = nearestSnapCell(it.b.x, it.b.y, (rr, cc) => hasRoomAt(grid, rr, cc));
+            if (last) {
+              r = last.r;
+              c = last.c;
+            }
           }
         }
       }
@@ -638,19 +693,20 @@ export class FlickSim {
           r = best.r;
           c = best.c;
         } else {
-          const alt = nearestSnapCell(it.b.x, it.b.y, (rr, cc) => hasRoomAt(grid, rr, cc));
-          if (alt) {
-            r = alt.r;
-            c = alt.c;
+          /* 이론상 예외: 보드가 완전히 꽉 찼을 때만 */
+          const last = nearestSnapCell(it.b.x, it.b.y, (rr, cc) => hasRoomAt(grid, rr, cc));
+          if (last) {
+            r = last.r;
+            c = last.c;
           }
         }
       }
       placeAt(it, r, c);
     }
-    /* 안전망: 그래도 막힌 칸에 돌이 남았으면 스냅 결과와 함께 바깥으로 밀어낸다 */
+    /* 안전망: 그래도 막힌 칸에 돌이 남았으면 스냅 결과와 함께 바깥으로 밀어낸다(빈 칸만, 2층 금지) */
     if (blockedViolations(grid).length) {
       const fixed = [];
-      relocateBlockedStones(grid, fixed);
+      relocateBlockedStones(grid, fixed, { noStack: true });
       for (const ev of fixed) {
         /* 재배치된 묶음의 스냅 목적지를 갱신 */
         const top = ev.stones[ev.stones.length - 1];
