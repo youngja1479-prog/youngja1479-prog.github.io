@@ -4,7 +4,7 @@
    ===================================================================== */
 import {
   N, SIZES, R0, PLACE_SIZE,
-  emptyBoard, cloneBoard, inBounds, topStone, blockedMap,
+  emptyBoard, cloneBoard, inBounds, topStone, topColor, blockedMap,
   checkWin, canPlace, applyPlace, applyResize, FlickSim, applyFlick,
   validateFlickSource, MAX_FLICK_SPEED, blockedViolations, maxStackHeight,
 } from "./engine.js";
@@ -1326,112 +1326,413 @@ function undoMove() {
 }
 
 /* ------------------------------ AI ------------------------------ */
+/* AI v7: 확률 게이트 제거 · 즉시 승리 → 상대 즉시 승리 차단 → 평가 최고 수.
+   - evalBoardFor: 4방향 런(run)의 열린 끝(양쪽/한쪽/막힘)을 세어 점수화하고, 5칸 창 보조 점수로
+     띄어진 패턴(XX_X 등)을 보완한다. 막힌 끝(보드 밖 · 대 돌 후광 · 소 꼭대기 · 최대 층)은 열린 끝이 아니다.
+     상대 위협에는 1.2배 가중해 단단한 방어를 한다.
+   - pickAIMove: 합법 배치(덮기 포함) + 영리한 알까기(위협 돌 겨냥, 평소 ≤6 · 상대 즉시 승리 위협 시 ≤10 시뮬) +
+     크기 조절(대 확장 ≤12 · 받침돌 소 축소 ≤8, 합계 ≤20)을 모두 평가한다. 확률 게이트 없음.
+     상대의 즉시 승리(덮어쓰기 포함)가 남는 수는 '불안전' 등급으로 밀리고, 안전한 수가 있으면 절대 고르지 않는다.
+     동점 흔들림은 ±1.2로 작게 유지한다. */
+const AI_DIRS = [[0, 1], [1, 0], [1, 1], [1, -1]];
+const AI_DIRS8 = [[-1, -1], [-1, 0], [-1, 1], [0, -1], [0, 1], [1, -1], [1, 0], [1, 1]];
+const AI_WIN = 1e9;
+/* 런 점수: [0] 양쪽 막힘, [1] 한쪽 열림, [2] 양쪽 열림 */
+const AI_RUN_SCORE = {
+  1: [0, 3, 16],
+  2: [0, 80, 430],
+  3: [0, 900, 6200],
+  4: [0, 16000, 130000],
+};
+const AI_RUN_WIN = 1e7;
+/* 5칸 창 보조 점수 (띄어진 패턴 보완) */
+const AI_WINDOW_SCORE = [0, 0, 22, 300, 3000, AI_RUN_WIN];
+const AI_FLICK_CAP = 6; /* 한 수당 FlickSim 최대 실행 (평소) */
+const AI_FLICK_CAP_THREAT = 10; /* 상대 즉시 승리 위협을 막아야 할 때 */
+const AI_FLICK_SRC_PER_TARGET = 2;
+const AI_RESIZE_CAP = 20; /* 한 수당 applyResize 최대 실행 */
+const AI_RESIZE_L_CAP = 12;
+const AI_RESIZE_S_CAP = 8;
+const AI_NOISE = 1.2; /* 동점 흔들림 */
+
+/* eval/승리 칸 탐색용 공유 스크래치 버퍼 (한 번에 한 보드만 로드해 사용) */
+const AI_CELLS = N * N;
+const aiInfo = (() => {
+  const top = new Uint8Array(AI_CELLS); /* 0 없음 · 1 B · 2 W */
+  const len = new Uint8Array(AI_CELLS); /* 칸 층수 */
+  const topS = new Uint8Array(AI_CELLS); /* 꼭대기가 소(S) → 더 못 얹음 */
+  const hasL = new Uint8Array(AI_CELLS); /* 어느 층이든 대(L) 포함 */
+  const blocked = new Uint8Array(AI_CELLS); /* 대 돌 주변 8칸 막힘 */
+  return { top, len, topS, hasL, blocked };
+})();
+
+function aiLoadInfo(board) {
+  const { top, len, topS, hasL, blocked } = aiInfo;
+  top.fill(0);
+  len.fill(0);
+  topS.fill(0);
+  hasL.fill(0);
+  blocked.fill(0);
+  for (let r = 0; r < N; r++) {
+    for (let c = 0; c < N; c++) {
+      const cell = board[r][c];
+      if (!cell || !cell.length) continue;
+      const i = r * N + c;
+      const t = cell[cell.length - 1];
+      top[i] = t.color === "B" ? 1 : 2;
+      len[i] = cell.length;
+      if (t.size === "S") topS[i] = 1;
+      for (let k = 0; k < cell.length; k++) {
+        if (cell[k].size === "L") { hasL[i] = 1; break; }
+      }
+    }
+  }
+  for (let r = 0; r < N; r++) {
+    for (let c = 0; c < N; c++) {
+      if (!hasL[r * N + c]) continue;
+      for (const [dr, dc] of AI_DIRS8) {
+        const rr = r + dr, cc = c + dc;
+        if (rr >= 0 && rr < N && cc >= 0 && cc < N) blocked[rr * N + cc] = 1;
+      }
+    }
+  }
+  return aiInfo;
+}
+
+/* 그 색이 (r,c)에 놓았을 때 5목이 되는 칸인지 (top/len/topS/hasL/blocked 기준) */
+function aiWouldWinAt(info, r, c, colId) {
+  const { top } = info;
+  for (let d = 0; d < 4; d++) {
+    const dr = AI_DIRS[d][0], dc = AI_DIRS[d][1];
+    let n = 1;
+    for (let s = 1; s <= 4; s++) {
+      const rr = r + dr * s, cc = c + dc * s;
+      if (rr < 0 || rr >= N || cc < 0 || cc >= N || top[rr * N + cc] !== colId) break;
+      n++;
+    }
+    for (let s = 1; s <= 4 && n < 5; s++) {
+      const rr = r - dr * s, cc = c - dc * s;
+      if (rr < 0 || rr >= N || cc < 0 || cc >= N || top[rr * N + cc] !== colId) break;
+      n++;
+    }
+    if (n >= 5) return true;
+  }
+  return false;
+}
+
+/* color 가 다음 수에 '놓기'로 즉시 이길 수 있는 모든 칸 (합법 배치 = 덮어쓰기 포함) */
+function aiWinningCells(info, color) {
+  const { top, len, topS, hasL, blocked } = info;
+  const colId = color === "B" ? 1 : 2;
+  const out = [];
+  for (let r = 0; r < N; r++) {
+    for (let c = 0; c < N; c++) {
+      const i = r * N + c;
+      if (blocked[i] || topS[i] || top[i] === colId) continue;
+      const maxH = hasL[i] ? 3 : 2;
+      if (len[i] >= maxH) continue;
+      if (aiWouldWinAt(info, r, c, colId)) out.push({ r, c });
+    }
+  }
+  return out;
+}
+
+function aiEvalInfo(info, me, opp) {
+  const { top, len, topS, hasL, blocked } = info;
+  const meId = me === "B" ? 1 : 2;
+  const oppId = opp === "B" ? 1 : 2;
+  let sm = 0, so = 0;
+  /* 그 색이 그 칸에 이어 놓을 수 있는 열린 끝인지 */
+  const endOpen = (i, colId) => {
+    if (blocked[i] || topS[i] || top[i] === colId) return false;
+    return len[i] < (hasL[i] ? 3 : 2);
+  };
+  for (let d = 0; d < 4; d++) {
+    const dr = AI_DIRS[d][0], dc = AI_DIRS[d][1];
+    for (let r = 0; r < N; r++) {
+      for (let c = 0; c < N; c++) {
+        const col = top[r * N + c];
+        if (!col) continue;
+        const pr = r - dr, pc = c - dc;
+        if (pr >= 0 && pr < N && pc >= 0 && pc < N && top[pr * N + pc] === col) continue; /* 런 시작만 */
+        let k = 1, rr = r + dr, cc = c + dc;
+        while (rr >= 0 && rr < N && cc >= 0 && cc < N && top[rr * N + cc] === col) {
+          k++;
+          rr += dr;
+          cc += dc;
+        }
+        let val;
+        if (k >= 5) val = AI_RUN_WIN;
+        else {
+          let opens = 0;
+          if (pr >= 0 && pr < N && pc >= 0 && pc < N && endOpen(pr * N + pc, col)) opens++;
+          if (rr >= 0 && rr < N && cc >= 0 && cc < N && endOpen(rr * N + cc, col)) opens++;
+          val = AI_RUN_SCORE[k][opens];
+        }
+        if (col === meId) sm += val;
+        else if (col === oppId) so += val;
+      }
+    }
+  }
+  /* 5칸 창 보조 점수: 띄어진 패턴(예: XX_X)도 위협으로 반영. 막힌 칸이 낀 창은 제외. */
+  for (let d = 0; d < 4; d++) {
+    const dr = AI_DIRS[d][0], dc = AI_DIRS[d][1];
+    for (let r = 0; r < N; r++) {
+      for (let c = 0; c < N; c++) {
+        const er = r + dr * 4, ec = c + dc * 4;
+        if (er < 0 || er >= N || ec < 0 || ec >= N) continue;
+        let cm = 0, co = 0, dead = false;
+        for (let k = 0; k < 5; k++) {
+          const i = (r + dr * k) * N + (c + dc * k);
+          if (blocked[i]) { dead = true; break; } /* 막힌 칸이 낀 창은 아무도 못 채운다 */
+          const t = top[i];
+          if (t === meId) cm++;
+          else if (t === oppId) co++;
+          if (cm && co) break;
+        }
+        if (dead || (cm && co)) continue;
+        if (cm) sm += AI_WINDOW_SCORE[cm];
+        else if (co) so += AI_WINDOW_SCORE[co];
+      }
+    }
+  }
+  return sm - 1.2 * so;
+}
+
 function evalBoardFor(board, me, opp) {
-  const dirs = [[0, 1], [1, 0], [1, 1], [1, -1]];
-  const scoreOf = (color) => {
-    let total = 0;
-    for (const [dr, dc] of dirs) {
-      for (let r = 0; r < N; r++) {
-        for (let c = 0; c < N; c++) {
-          const er = r + dr * 4, ec = c + dc * 4;
-          if (!inBounds(er, ec)) continue;
-          let mine = 0, ok = true;
-          for (let k = 0; k < 5; k++) {
-            const cell = board[r + dr * k][c + dc * k];
-            const t = topStone(cell);
-            if (!t) continue;
-            if (t.color !== color) { ok = false; break; }
-            mine++;
+  return aiEvalInfo(aiLoadInfo(board), me, opp);
+}
+
+/* 크기 조절 후보: 대(L) 확장(상대 돌·위협에 인접/낙하 유도) + 받침돌 소(S) 축소(위 상대 돌 굴러떨어짐) */
+function aiResizeCandidates(board, ai, human, oppWins) {
+  const oppWinKeys = new Set(oppWins.map((w) => w.r * N + w.c));
+  const lCands = [], sCands = [];
+  for (let r = 0; r < N; r++) {
+    for (let c = 0; c < N; c++) {
+      const cell = board[r][c];
+      if (!cell || !cell.length) continue;
+      const clen = cell.length;
+      for (let idx = 0; idx < clen; idx++) {
+        const s = cell[idx];
+        if (s.color !== ai) continue;
+        const isTop = idx === clen - 1;
+        let oppAbove = false;
+        for (let k = idx + 1; k < clen; k++) if (cell[k].color === human) { oppAbove = true; break; }
+        /* 받침돌을 소(S)로 축소 → 위 돌 굴러떨어짐 (v6 토플) */
+        if (s.size !== "S") {
+          let h = 0;
+          if (oppAbove) h += 60 + (clen - 1 - idx) * 10;
+          if (isTop && oppWinKeys.has(r * N + c)) h += 240; /* 상대 즉시 승리 칸을 소 꼭대기로 잠금 */
+          if (h > 0) sCands.push({ r, c, layer: idx, size: "S", h });
+        }
+        /* 대(L) 확장: 꼭대기 내 돌만 · 상대 돌에 인접(밀치기) · 상대 돌을 보드 밖으로 밀어내기 · 상대 승리 칸 막기 */
+        if (s.size !== "L" && isTop) {
+          let h = 0;
+          for (const [dr, dc] of AI_DIRS8) {
+            const rr = r + dr, cc = c + dc;
+            if (rr < 0 || rr >= N || cc < 0 || cc >= N) continue;
+            const t = topStone(board[rr][cc]);
+            if (!t || t.color !== human) continue;
+            h += 12;
+            const nr = rr + dr, nc = cc + dc;
+            if (nr < 0 || nr >= N || nc < 0 || nc >= N) h += 40;
           }
-          if (ok) total += [0, 1, 14, 110, 900, 200000][mine];
+          if (h > 0) {
+            for (const w of oppWins) {
+              if (Math.max(Math.abs(w.r - r), Math.abs(w.c - c)) <= 1) { h += 50; break; }
+            }
+            lCands.push({ r, c, layer: idx, size: "L", h });
+          }
         }
       }
     }
-    return total;
-  };
-  return scoreOf(me) - 1.13 * scoreOf(opp);
+  }
+  lCands.sort((a, b) => b.h - a.h || a.r - b.r || a.c - b.c);
+  sCands.sort((a, b) => b.h - a.h || a.r - b.r || a.c - b.c);
+  return [...lCands.slice(0, AI_RESIZE_L_CAP), ...sCands.slice(0, AI_RESIZE_S_CAP)];
 }
-function shuffle(arr) {
-  for (let i = arr.length - 1; i > 0; i--) {
-    const j = Math.floor(Math.random() * (i + 1));
-    [arr[i], arr[j]] = [arr[j], arr[i]];
-  }
-  return arr;
-}
-function pickAIMove(board, ai, human) {
-  const blocked = blockedMap(board);
-  const legal = [];
-  for (let r = 0; r < N; r++) for (let c = 0; c < N; c++) {
-    if (blocked[r][c]) continue;
-    if (canPlace(board, r, c, ai).ok) legal.push({ r, c });
-  }
-  let best = null;
-  const consider = (cand, score) => { if (!best || score > best.score) best = Object.assign({}, cand, { score }); };
 
-  for (const { r, c } of legal) {
-    const after = applyPlace(board, r, c, ai, PLACE_SIZE);
-    const w = checkWin(after);
-    if (w.winner === ai || w.winner === "D") return { type: "place", r, c };
-    let sc = evalBoardFor(after, ai, human);
-    const base = board[r][c];
-    if (base && base.length) {
-      const top = base[base.length - 1];
-      const hasL = base.some((s) => s.size === "L");
-      const val = top.color !== ai ? 18 : -30; /* 상대 돌 덮기 선호, 내 돌 위 얹기는 웬만하면 피함 */
-      sc += hasL ? val * 0.5 : val;
-    }
-    sc += Math.random() * 6;
-    consider({ type: "place", r, c }, sc);
-  }
-
-  /* 알까기 후보 (가끔) */
-  if (Math.random() < 0.45) {
-    const myStones = [], oppStones = [];
-    for (let r = 0; r < N; r++) for (let c = 0; c < N; c++) {
-      const t = topStone(board[r][c]);
-      if (!t) continue;
-      (t.color === ai ? myStones : oppStones).push({ r, c });
-    }
-    let tries = 0;
-    for (const s of shuffle(myStones.slice()).slice(0, 6)) {
-      for (const t of oppStones) {
-        const dx = t.c - s.c, dy = t.r - s.r;
-        const d = Math.hypot(dx, dy);
-        if (d < 1 || d > 5.5) continue;
-        const ang = Math.atan2(dy, dx);
-        const snapped = Math.round(ang / (Math.PI / 4)) * (Math.PI / 4);
-        if (Math.abs(ang - snapped) > 0.22) continue;
-        const speed = Math.min(MAX_FLICK_SPEED, 8 + d * 1.5);
-        const vx = Math.cos(ang) * speed, vy = Math.sin(ang) * speed;
-        if (tries++ > 14) break;
-        const sim = new FlickSim(board, { r: s.r, c: s.c }, vx, vy);
-        if (sim.error) continue;
-        sim.run();
-        const w = checkWin(sim.resultBoard);
-        if (w.winner === human) continue;
-        if (w.winner === ai) return { type: "flick", r: s.r, c: s.c, vx, vy };
-        let sc = evalBoardFor(sim.resultBoard, ai, human) + 25 + Math.random() * 20;
-        consider({ type: "flick", r: s.r, c: s.c, vx, vy }, sc);
+/* 알까기 후보: 상대 위협 돌(즉시 승리 라인·2+ 런·내 5목 가로막는 돌)을 직접 겨냥한다. */
+function aiFlickCandidates(board, ai, human, oppWins) {
+  const heat = new Map();
+  const addHeat = (r, c, h) => { const k = r * N + c; heat.set(k, (heat.get(k) || 0) + h); };
+  /* (1) 상대 즉시 승리 라인에 참여한 상대 돌 */
+  for (const w of oppWins) {
+    for (const [dr, dc] of AI_DIRS) {
+      const line = [];
+      for (let s = 1; s <= 4; s++) {
+        const rr = w.r + dr * s, cc = w.c + dc * s;
+        if (rr < 0 || rr >= N || cc < 0 || cc >= N || topColor(board, rr, cc) !== human) break;
+        line.push([rr, cc]);
       }
-      if (tries > 14) break;
+      for (let s = 1; s <= 4; s++) {
+        const rr = w.r - dr * s, cc = w.c - dc * s;
+        if (rr < 0 || rr >= N || cc < 0 || cc >= N || topColor(board, rr, cc) !== human) break;
+        line.push([rr, cc]);
+      }
+      if (line.length + 1 >= 5) for (const [rr, cc] of line) addHeat(rr, cc, 500);
     }
+  }
+  /* (2) 내 5목을 가로막는 상대 돌 · (3) 상대 2+ 런의 돌 */
+  for (let r = 0; r < N; r++) {
+    for (let c = 0; c < N; c++) {
+      if (topColor(board, r, c) !== human) continue;
+      let blocker = false;
+      for (let d = 0; d < 4 && !blocker; d++) {
+        const dr = AI_DIRS[d][0], dc = AI_DIRS[d][1];
+        let n = 1;
+        for (let s = 1; s <= 4; s++) {
+          const rr = r + dr * s, cc = c + dc * s;
+          if (rr < 0 || rr >= N || cc < 0 || cc >= N || topColor(board, rr, cc) !== ai) break;
+          n++;
+        }
+        for (let s = 1; s <= 4 && n < 5; s++) {
+          const rr = r - dr * s, cc = c - dc * s;
+          if (rr < 0 || rr >= N || cc < 0 || cc >= N || topColor(board, rr, cc) !== ai) break;
+          n++;
+        }
+        if (n >= 5) blocker = true;
+      }
+      if (blocker) addHeat(r, c, 800);
+      for (let d = 0; d < 4; d++) {
+        const dr = AI_DIRS[d][0], dc = AI_DIRS[d][1];
+        const pr = r - dr, pc = c - dc;
+        if (pr >= 0 && pr < N && pc >= 0 && pc < N && topColor(board, pr, pc) === human) continue; /* 런 시작만 */
+        let k = 1, rr = r + dr, cc = c + dc;
+        while (rr >= 0 && rr < N && cc >= 0 && cc < N && topColor(board, rr, cc) === human) {
+          k++;
+          rr += dr;
+          cc += dc;
+        }
+        if (k >= 2) {
+          const h = k >= 4 ? 90 : k === 3 ? 46 : 20;
+          for (let s = 0; s < k; s++) addHeat(r + dr * s, c + dc * s, h);
+        }
+      }
+    }
+  }
+  if (!heat.size) return [];
+  const sources = [];
+  for (let r = 0; r < N; r++) for (let c = 0; c < N; c++) if (topColor(board, r, c) === ai) sources.push({ r, c });
+  if (!sources.length) return [];
+  const targets = Array.from(heat.entries())
+    .map(([k, h]) => ({ r: Math.floor(k / N), c: k % N, h }))
+    .sort((a, b) => b.h - a.h || a.r - b.r || a.c - b.c);
+  const out = [];
+  const seen = new Set();
+  const cap = oppWins.length ? AI_FLICK_CAP_THREAT : AI_FLICK_CAP;
+  for (const t of targets) {
+    const srcs = sources
+      .map((s) => ({ r: s.r, c: s.c, d: Math.hypot(t.c - s.c, t.r - s.r) }))
+      .filter((s) => s.d >= 1 && s.d <= 6.2)
+      .sort((a, b) => a.d - b.d || a.r - b.r || a.c - b.c);
+    for (const s of srcs.slice(0, AI_FLICK_SRC_PER_TARGET)) {
+      const key = s.r * N + s.c + ":" + (t.r * N + t.c);
+      if (seen.has(key)) continue;
+      seen.add(key);
+      const dx = t.c - s.c, dy = t.r - s.r;
+      const d = Math.hypot(dx, dy);
+      const speed = Math.min(MAX_FLICK_SPEED, 8 + d * 1.5);
+      out.push({ r: s.r, c: s.c, vx: (dx / d) * speed, vy: (dy / d) * speed });
+      if (out.length >= cap) return out;
+    }
+  }
+  return out;
+}
+
+function aiStripMove(c) {
+  if (c.type === "place") return { type: "place", r: c.r, c: c.c };
+  if (c.type === "flick") return { type: "flick", r: c.r, c: c.c, vx: c.vx, vy: c.vy };
+  return { type: "resize", r: c.r, c: c.c, size: c.size, layer: c.layer };
+}
+
+function pickAIMove(board, ai, human) {
+  const info = aiLoadInfo(board);
+  const legal = [];
+  for (let r = 0; r < N; r++) {
+    for (let c = 0; c < N; c++) {
+      const i = r * N + c;
+      if (info.blocked[i] || info.topS[i]) continue;
+      const maxH = info.hasL[i] ? 3 : 2;
+      if (info.len[i] >= maxH) continue;
+      legal.push({ r, c });
+    }
+  }
+  const oppWins = aiWinningCells(info, human);
+
+  const best = { win: null, safe: null, unsafe: null };
+  const evalMove = (nb, mv, bonus) => {
+    const w = checkWin(nb);
+    if (w.winner === human || w.winner === "D") return;
+    if (w.winner === ai) {
+      const sc = AI_WIN + bonus + Math.random() * AI_NOISE;
+      if (!best.win || sc > best.win.score) best.win = Object.assign({}, mv, { score: sc });
+      return;
+    }
+    const ni = aiLoadInfo(nb);
+    const threats = aiWinningCells(ni, human).length;
+    const cand = Object.assign({}, mv, { score: aiEvalInfo(ni, ai, human) + bonus + Math.random() * AI_NOISE });
+    if (threats === 0) {
+      if (!best.safe || cand.score > best.safe.score) best.safe = cand;
+    } else {
+      cand.threats = threats;
+      if (!best.unsafe || threats < best.unsafe.threats || (threats === best.unsafe.threats && cand.score > best.unsafe.score)) best.unsafe = cand;
+    }
+  };
+
+  /* 1) 놓기: 즉시 승리부터 확인, 아니면 전부 평가 (상대 돌 덮기 선호 · 내 돌 위 쌓기 회피) */
+  for (const { r, c } of legal) {
+    const nb = applyPlace(board, r, c, ai, PLACE_SIZE);
+    let bonus = 0;
+    const cell = board[r][c];
+    if (cell && cell.length) {
+      const t = cell[cell.length - 1];
+      bonus = t.color === human ? 14 : -45;
+    }
+    evalMove(nb, { type: "place", r, c }, bonus);
+  }
+  if (best.win) return aiStripMove(best.win);
+
+  /* 2) 크기 조절: 대 확장 · 받침돌 소 축소(토플) */
+  let resSims = 0;
+  for (const rc of aiResizeCandidates(board, ai, human, oppWins)) {
+    if (resSims >= AI_RESIZE_CAP) break;
+    const res = applyResize(board, rc.r, rc.c, ai, rc.size, rc.layer);
+    if (!res.ok) continue;
+    resSims += 1;
+    let bonus = 0;
+    if (rc.size === "L") {
+      for (const ev of res.pushed || []) {
+        if (ev.tr === null) for (const st of ev.stones) bonus += st.color === human ? 34 : -30;
+      }
+    } else {
+      for (const tp of res.toppled || []) bonus += tp.color === human ? 30 : -20;
+      if (res.toppled && res.toppled.length) bonus += 8;
+    }
+    evalMove(res.board, { type: "resize", r: rc.r, c: rc.c, size: rc.size, layer: rc.layer }, bonus);
+    if (best.win) return aiStripMove(best.win);
   }
 
-  /* 크기 조절(대) 후보 (가끔) */
-  if (Math.random() < 0.22) {
-    for (let r = 0; r < N; r++) for (let c = 0; c < N; c++) {
-      const t = topStone(board[r][c]);
-      if (!t || t.color !== ai || t.size === "L") continue;
-      const res = applyResize(board, r, c, ai, "L");
-      if (!res.ok) continue;
-      const w = checkWin(res.board);
-      if (w.winner === human) continue;
-      let sc = evalBoardFor(res.board, ai, human) + res.fellCount * 150 + res.pushed.length * 12 - 8 + Math.random() * 8;
-      consider({ type: "resize", r, c, size: "L" }, sc);
-      break;
-    }
+  /* 3) 알까기: 상대 위협 돌을 겨냥한 소수 시뮬레이션 (가짜 가산점 없음) */
+  let flickSims = 0;
+  const flickCap = oppWins.length ? AI_FLICK_CAP_THREAT : AI_FLICK_CAP;
+  for (const f of aiFlickCandidates(board, ai, human, oppWins)) {
+    if (flickSims >= flickCap) break;
+    const sim = new FlickSim(board, { r: f.r, c: f.c }, f.vx, f.vy);
+    if (sim.error) continue;
+    flickSims += 1;
+    sim.run();
+    const nb = sim.resultBoard;
+    const w = checkWin(nb);
+    if (w.winner === ai) return { type: "flick", r: f.r, c: f.c, vx: f.vx, vy: f.vy };
+    let bonus = 0;
+    for (const fl of sim.falls || []) bonus += fl.color === human ? 22 : -22;
+    evalMove(nb, { type: "flick", r: f.r, c: f.c, vx: f.vx, vy: f.vy }, bonus);
   }
-  return best;
+
+  const chosen = best.win || best.safe || best.unsafe;
+  if (chosen) return aiStripMove(chosen);
+  return legal.length ? { type: "place", r: legal[0].r, c: legal[0].c } : null;
 }
 
 function scheduleAI() {
@@ -1468,12 +1769,15 @@ async function runAIMove(token) {
     G.animating = false;
     finishLocalMove(fin.board, ac, { type: "flick", r: mv.r, c: mv.c, color: ac, vx: fin.vx, vy: fin.vy, eliminated: fin.eliminated });
   } else if (mv.type === "resize") {
-    const res = applyResize(before, mv.r, mv.c, ac, mv.size);
+    const res = applyResize(before, mv.r, mv.c, ac, mv.size, mv.layer);
     if (!res.ok) { G.turn = G.aiHuman; updateUI(); return; }
     clearSelection();
     await animateResize(before, res, mv.r, mv.c, res.from, res.to, res.layer);
-    showToast("AI가 돌을 거대하게 키웠다!", 1600);
-    finishLocalMove(res.board, ac, { type: "resize", r: mv.r, c: mv.c, color: ac, layer: res.layer, from: res.from, to: res.to, pushed: res.pushed, fellCount: res.fellCount });
+    finishLocalMove(res.board, ac, { type: "resize", r: mv.r, c: mv.c, color: ac, layer: res.layer, from: res.from, to: res.to, pushed: res.pushed, toppled: res.toppled, fellCount: res.fellCount });
+    /* 결과 토스트는 finishLocalMove 뒤에 — '네 차례예요!' 토스트에 덮이지 않게 */
+    if (mv.size === "L") showToast("AI가 돌을 거대하게 키웠다!", 1600);
+    if (res.fellCount > 0) showToast(`밀려난 돌 ${res.fellCount}개 낙하!`, 1600);
+    if (res.toppled && res.toppled.length) { showToast("받침돌이 너무 작아져서 위 돌이 떨어졌어!", 1800); Sound.fall(); }
   }
 }
 
@@ -2234,6 +2538,7 @@ window.__omok = {
   applyResize(board, r, c, color, size, layer) { return applyResize(board, r, c, color, size, layer); },
   applyFlick(board, from, vx, vy) { return applyFlick(board, from, vx, vy); },
   pickAIMove(board, ai, human) { return pickAIMove(board, ai, human); },
+  evalBoardFor(board, me, opp) { return evalBoardFor(board, me, opp); },
   aiColor,
   emptyBoard, cloneBoard, applyPlace, SIZES, N, PLACE_SIZE, WORKER_URL,
   maxStackHeight,
