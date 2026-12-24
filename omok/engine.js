@@ -22,6 +22,17 @@ export const DIRS4 = [
   [0, -1],
   [0, 1],
 ];
+/* 주변 8칸(상하좌우 + 대각선 4방향) — 대 돌의 막힌 칸·밀치기 기준 */
+export const DIRS8 = [
+  [-1, -1],
+  [-1, 0],
+  [-1, 1],
+  [0, -1],
+  [0, 1],
+  [1, -1],
+  [1, 0],
+  [1, 1],
+];
 
 export function emptyBoard() {
   const b = new Array(N);
@@ -60,7 +71,7 @@ export function topColor(board, r, c) {
   return t ? t.color : null;
 }
 
-/* 대(L) 돌의 상하좌우 4칸은 '막힌 칸' — 아무도 새 돌을 놓을 수 없다 */
+/* 대(L) 돌의 주변 8칸(상하좌우 + 대각선)은 '막힌 칸' — 아무도 새 돌을 놓을 수 없다 */
 export function blockedMap(board) {
   const m = new Array(N);
   for (let r = 0; r < N; r++) m[r] = new Array(N).fill(false);
@@ -68,7 +79,7 @@ export function blockedMap(board) {
     for (let c = 0; c < N; c++) {
       const t = topStone(board[r][c]);
       if (!t || t.size !== "L") continue;
-      for (const [dr, dc] of DIRS4) {
+      for (const [dr, dc] of DIRS8) {
         const rr = r + dr, cc = c + dc;
         if (inBounds(rr, cc)) m[rr][cc] = true;
       }
@@ -80,7 +91,7 @@ export function blockedMap(board) {
 /* isBlocked 와 같은 규칙(꼭대기 돌 기준)을 아무 보드에나 적용하는 내부 헬퍼 */
 function isBlockedCell(grid, r, c) {
   if (!inBounds(r, c)) return false;
-  for (const [dr, dc] of DIRS4) {
+  for (const [dr, dc] of DIRS8) {
     const rr = r + dr, cc = c + dc;
     if (!inBounds(rr, cc)) continue;
     const t = topStone(grid[rr][cc]);
@@ -93,7 +104,7 @@ export function isBlocked(board, r, c) {
   return isBlockedCell(board, r, c);
 }
 
-/* 막힌 칸(대 돌의 상하좌우)에 돌이 들어가 있는 위반 칸 목록 — 불변식 검증용 */
+/* 막힌 칸(대 돌의 주변 8칸)에 돌이 들어가 있는 위반 칸 목록 — 불변식 검증용 */
 export function blockedViolations(board) {
   const out = [];
   for (let r = 0; r < N; r++) {
@@ -158,8 +169,9 @@ export function applyPlace(board, r, c, color, size) {
   return nb;
 }
 
-/* 크기 조절 (1턴 소모). 대로 커지면 상하좌우 돌을 바깥으로 1칸씩 연쇄 밀치고,
-   보드 밖으로 밀려난 돌은 떨어져 제거된다. 막힌 칸은 별도 계산(blockedMap). */
+/* 크기 조절 (1턴 소모). 대로 커지면 주변 8칸(상하좌우·대각선)의 돌을 바깥으로
+   1칸씩 연쇄 밀치고(대각선은 대각선 방향으로 1칸), 보드 밖으로 밀려난 돌은 떨어져 제거된다.
+   막힌 칸은 별도 계산(blockedMap). */
 export function applyResize(board, r, c, color, newSize) {
   if (!inBounds(r, c)) return { ok: false, code: "out", message: "보드 밖이에요!" };
   const cell = board[r][c];
@@ -175,7 +187,7 @@ export function applyResize(board, r, c, color, newSize) {
   let fellCount = 0;
 
   if (newSize === "L") {
-    for (const [dr, dc] of DIRS4) {
+    for (const [dr, dc] of DIRS8) {
       /* 이 방향으로 (r,c) 바로 옆부터 이어진 돌 줄의 끝 찾기 */
       let end = 0;
       for (let k = 1; ; k++) {
@@ -207,7 +219,7 @@ export function applyResize(board, r, c, color, newSize) {
   return { ok: true, board: nb, pushed, fellCount, from: top.size, to: newSize };
 }
 
-/* ---------- 막힌 칸 불변식: 대 돌의 상하좌우 4칸에는 아무 돌도 없어야 한다 ---------- */
+/* ---------- 막힌 칸 불변식: 대 돌의 주변 8칸(3×3)에는 아무 돌도 없어야 한다 ---------- */
 
 /* 재배치할 돌 한 묶음이 (r,c)에 놓여도 되는지. movedIsL 이면 이 묶음이 새 대 돌이 된다. */
 function canHostRelocated(board, r, c, movedIsL) {
@@ -217,9 +229,9 @@ function canHostRelocated(board, r, c, movedIsL) {
   const len = cell ? cell.length : 0;
   if (movedIsL) {
     if (len > 0) return false; /* 대 돌은 빈 칸에만 */
-    for (const [dr, dc] of DIRS4) {
+    for (const [dr, dc] of DIRS8) {
       const rr = r + dr, cc = c + dc;
-      if (inBounds(rr, cc) && board[rr][cc] && board[rr][cc].length) return false; /* 새 대 돌의 상하좌우도 비어야 */
+      if (inBounds(rr, cc) && board[rr][cc] && board[rr][cc].length) return false; /* 새 대 돌의 주변 8칸도 비어야 */
     }
     return true;
   }
@@ -245,7 +257,7 @@ function relocateBlockedStones(grid, pushed) {
     const stones = grid[vr][vc];
     /* 이 칸을 막고 있는 대 돌(있으면) — 그 반대 방향(바깥쪽)을 우선한다 */
     let br = -1, bc = -1;
-    for (const [dr, dc] of DIRS4) {
+    for (const [dr, dc] of DIRS8) {
       const rr = vr + dr, cc = vc + dc;
       if (!inBounds(rr, cc)) continue;
       const t = topStone(grid[rr][cc]);
@@ -294,17 +306,17 @@ function canSnapBig(grid, r, c) {
   if (!inBounds(r, c)) return false;
   const cell = grid[r][c];
   if (cell && cell.length) return false; /* 대 돌은 빈 칸에만 */
-  for (const [dr, dc] of DIRS4) {
+  if (isBlockedCell(grid, r, c)) return false; /* 다른 대 돌의 주변 8칸 금지 */
+  for (const [dr, dc] of DIRS8) {
     if (!inBounds(r + dr, c + dc)) continue;
-    const t = topStone(grid[r + dr][c + dc]);
-    if (t && t.size === "L") return false; /* 대 돌끼리 상하좌우 인접 금지 */
+    if (grid[r + dr][c + dc] && grid[r + dr][c + dc].length) return false; /* 새 대 돌의 주변 8칸도 비어야 (대끼리 체비쇼프 거리 ≥ 2) */
   }
   return true;
 }
 
 function canSnapSmall(grid, r, c) {
   if (!inBounds(r, c) || !hasRoomAt(grid, r, c)) return false;
-  if (isBlockedCell(grid, r, c)) return false; /* 대 돌의 상하좌우 막힌 칸 금지 */
+  if (isBlockedCell(grid, r, c)) return false; /* 대 돌의 주변 8칸 막힌 칸 금지 */
   const t = topStone(grid[r][c]);
   if (t && t.size === "L") return false; /* 대 돌을 덮어 막힘을 풀지 않도록 */
   return true;
@@ -594,8 +606,9 @@ export class FlickSim {
         toC: c,
       });
     };
-    /* 1) 대 돌을 먼저 자리 잡는다 — 막힌 칸 규칙이 대 돌 기준이므로, 대 돌이 서로 인접하거나
-       다른 돌 위에 얹히지 않게 한 다음, 2) 나머지 돌이 대 돌의 상하좌우(막힌 칸)를 피해 정렬한다. */
+    /* 1) 대 돌을 먼저 자리 잡는다 — 막힌 칸 규칙이 대 돌 기준이므로, 대 돌이 서로 주변 8칸 안에
+       들어오거나(체비쇼프 거리 < 2) 다른 돌 위에 얹히지 않게 한 다음, 2) 나머지 돌이 대 돌의
+       주변 8칸(막힌 칸)을 피해 정렬한다. */
     const bigs = list.filter((it) => it.b.size === "L");
     const others = list.filter((it) => it.b.size !== "L");
     for (const it of bigs) {
