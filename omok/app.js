@@ -760,10 +760,21 @@ function drawFlickFrame(now) {
     drawFallAnims(fa, now);
   } else if (fa.phase === "snap") {
     const t = easeOutCubic(Math.min(1, (now - fa.snapStart) / fa.snapDur));
+    /* 같은 목적지 칸에 여러 돌이 남으면(안 건드린 스택 유지) 층 오프셋을 적용해 스택으로 그린다 */
+    const groups = new Map();
     for (const s of fa.sim.snaps) {
-      const gx = s.fromX + (s.toC - s.fromX) * t;
-      const gy = s.fromY + (s.toR - s.fromY) * t;
-      drawStone(px(gx), py(gy), s.size, s.color);
+      const key = s.toR + "," + s.toC;
+      if (!groups.has(key)) groups.set(key, []);
+      groups.get(key).push(s);
+    }
+    for (const arr of groups.values()) {
+      const offs = stackOffsets(arr.length);
+      for (let i = 0; i < arr.length; i++) {
+        const s = arr[i];
+        const gx = s.fromX + (s.toC - s.fromX) * t;
+        const gy = s.fromY + (s.toR - s.fromY) * t;
+        drawStone(px(gx) + offs[i][0] * layout.scale, py(gy) + offs[i][1] * layout.scale, s.size, s.color);
+      }
     }
     drawFallAnims(fa, now);
   }
@@ -822,6 +833,7 @@ function animateResize(before, res, r, c, fromSize, toSize, layerIdx) {
     const start = performance.now();
     const dur = 340;
     const pushed = res.pushed || [];
+    const toppled = res.toppled || [];
     const hidden = new Set();
     hidden.add(`${r},${c}`);
     for (const ev of pushed) hidden.add(`${ev.fr},${ev.fc}`);
@@ -856,11 +868,31 @@ function animateResize(before, res, r, c, fromSize, toSize, layerIdx) {
         const r0 = SIZES[fromSize].radius * layout.scale;
         const r1 = SIZES[toSize].radius * layout.scale;
         const rad = r0 + (r1 - r0) * e;
-        /* 층 순서대로 그린다: 바꿔지는 층은 크기 보간, 나머지는 그대로 (위층이 덮는다) */
+        /* 층 순서대로 그린다: 바꿔지는 층은 크기 보간, 나머지는 그대로 (위층이 덮는다).
+           소(S)로 작아져 굴러떨어진 위층 돌들은 여기서 그리지 않고 아래에서 이동 애니메이션으로 그린다. */
+        const hasToppledAbove = toppled.length > 0 && idx < n - 1;
         for (let i = 0; i < n; i++) {
+          if (hasToppledAbove && i > idx) continue;
           const sx = cx + offs[i][0] * layout.scale, sy = cy + offs[i][1] * layout.scale;
           if (i === idx) drawStoneRad(sx, sy, rad, cell[i].color);
           else drawStone(sx, sy, cell[i].size, cell[i].color);
+        }
+        /* 받침돌이 소로 작아져 굴러떨어지는 위층 돌들 */
+        for (const tp of toppled) {
+          if (!tp.to) {
+            /* 빈 칸이 없어 보드 밖으로 떨어지는 경우: 가장 가까운 가장자리 쪽으로 */
+            const dl = c, dr = 14 - c, dt = r, db = 14 - r;
+            const m = Math.min(dl, dr, dt, db);
+            let dx = 0, dy = 0;
+            if (m === dl) dx = -1; else if (m === dr) dx = 1; else if (m === dt) dy = -1; else dy = 1;
+            const ex = c + dx * e * 2.2, ey = r + dy * e * 2.2;
+            drawStone(px(ex), py(ey), tp.size, tp.color, Math.max(0, 1 - e * 0.95), 1 - 0.55 * e);
+          } else {
+            const [tr, tc] = tp.to;
+            const gx = c + (tc - c) * e;
+            const gy = r + (tr - r) * e - Math.sin(e * Math.PI) * 0.28;
+            drawStone(px(gx), py(gy), tp.size, tp.color);
+          }
         }
         /* 밀려나는 돌들 */
         for (const ev of pushed) {
@@ -925,8 +957,8 @@ function toastTurnBlocked() {
 
 const MODE_INFO = {
   place: "<b>빈 교차점</b>, 또는 <b>1층 돌 위(내 돌·상대 돌 모두)</b>에 얹기(돌돌 O). <b>소(S)</b> 위엔 얹기 불가 · <b>중(M)</b> 최대 2층 · <b>대(L)</b> 포함 칸 최대 3층! 대돌 주변 8칸(대각선 포함, 빗금)은 못 놓아요.",
-  flick: "내 돌을 <b>뒤로 당겼다 놓으면 알까기</b>! 1턴을 쓰고, 부딪힌 돌은 날아가요. 멈추면 ‘이유는 모르겠지만’ 빈 교차점으로 자동 정렬(빈 칸으로만, 2층 안 생김)!",
-  resize: "내 돌을 탭해 고르고 <b>소/중/대</b> 선택(1턴). 깔려 있는 내 돌도 층을 골라 크기 변경 가능! 대는 엄청 무겁고 주변 8칸(대각선 포함) 돌을 1칸씩 연쇄로 밀쳐내요. 소는 가볍고 멀리 날아가요.",
+  flick: "내 돌을 <b>뒤로 당겼다 놓으면 알까기</b>! 1턴을 쓰고, 부딪힌 돌은 날아가요. 멈추면 ‘이유는 모르겠지만’ 움직인 돌만 빈 칸(1층)으로 자동 정렬 (안 건드린 스택 유지)!",
+  resize: "내 돌을 탭해 고르고 <b>소/중/대</b> 선택(1턴). 깔려 있는 내 돌도 층을 골라 크기 변경 가능! 대는 엄청 무겁고 주변 8칸(대각선 포함) 돌을 1칸씩 연쇄로 밀쳐내요. 소는 가볍고 멀리 날아가요. 받침돌을 소로 줄이면 위 돌이 굴러떨어져요!",
 };
 const MODE_WARN = {
   place: "대돌 주변 8칸(대각선 포함, 빗금)은 주인도 못 놓아요! 소 돌 위에는 못 얹어요!",
@@ -1242,7 +1274,8 @@ async function performResize(r, c, size, layer) {
   await animateResize(before, res, r, c, res.from, res.to, res.layer);
   if (size === "L") showToast(pick(GROW_TOASTS), 1700);
   if (res.fellCount > 0) showToast(`밀려난 돌 ${res.fellCount}개 낙하!`, 1600);
-  finishLocalMove(res.board, color, { type: "resize", r, c, color, layer: res.layer, from: res.from, to: res.to, pushed: res.pushed, fellCount: res.fellCount });
+  if (res.toppled && res.toppled.length) { showToast("받침돌이 너무 작아져서 위 돌이 떨어졌어!", 1800); Sound.fall(); }
+  finishLocalMove(res.board, color, { type: "resize", r, c, color, layer: res.layer, from: res.from, to: res.to, pushed: res.pushed, toppled: res.toppled, fellCount: res.fellCount });
 }
 
 async function performFlick(r, c, vx, vy) {
@@ -1832,10 +1865,11 @@ async function applyServerState(state, animate) {
       await animatePlace(prevBoard, lm.r, lm.c, !!lm.stack, lm.color);
       if (lm.stack) showToast(stackToastForLayer(lm.layer || layerAfter), 1300);
     } else if (lm.type === "resize") {
-      const res = { ok: true, board: state.board, pushed: lm.pushed || [], fellCount: lm.fellCount || 0, from: lm.from, to: lm.to };
+      const res = { ok: true, board: state.board, pushed: lm.pushed || [], toppled: lm.toppled || [], fellCount: lm.fellCount || 0, from: lm.from, to: lm.to };
       await animateResize(prevBoard, res, lm.r, lm.c, lm.from, lm.to, lm.layer);
       if (lm.to === "L") showToast(pick(GROW_TOASTS), 1700);
       if ((lm.fellCount || 0) > 0) showToast(`밀려난 돌 ${lm.fellCount}개 낙하!`, 1600);
+      if (lm.toppled && lm.toppled.length) { showToast("받침돌이 너무 작아져서 위 돌이 떨어졌어!", 1800); Sound.fall(); }
     } else if (lm.type === "flick") {
       Sound.whoosh();
       await animateFlick(prevBoard, { r: lm.r, c: lm.c }, lm.vx, lm.vy, state.board);
