@@ -1,0 +1,2051 @@
+/* =====================================================================
+   병맛오목게임 — 클라이언트 앱
+   모드: 온라인 1:1(방 코드 / 자동매치) · 같은 폰 2인 · AI 대전
+   ===================================================================== */
+import {
+  N, SIZES, R0, PLACE_SIZE,
+  emptyBoard, cloneBoard, inBounds, topStone, blockedMap,
+  checkWin, canPlace, applyPlace, applyResize, FlickSim, applyFlick,
+  validateFlickSource, MAX_FLICK_SPEED,
+} from "./engine.js";
+
+const qs = new URLSearchParams(location.search);
+const WORKER_URL = (qs.get("worker") || window.OMOK_WORKER || "https://gkc-omok-room.youngja1479.workers.dev").replace(/\/+$/, "");
+
+const $ = (id) => document.getElementById(id);
+const sleep = (ms) => new Promise((r) => setTimeout(r, ms));
+const clamp = (v, a, b) => Math.max(a, Math.min(b, v));
+const MAX_DRAG = 3.0; /* 최대 당기기 (칸 단위) */
+const STACK_OFF = 0.12; /* 2층 스택 아래 돌이 삐져나오는 정도 (칸 단위) */
+const MATCH_WAIT_MS = 10000;
+
+/* ------------------------------ 사운드 ------------------------------ */
+const Sound = (() => {
+  let ctx = null;
+  let muted = false;
+  try { muted = localStorage.getItem("omok_muted") === "1"; } catch (_) {}
+  function ensure() {
+    try {
+      if (!ctx) {
+        const AC = window.AudioContext || window.webkitAudioContext;
+        if (AC) ctx = new AC();
+      }
+      if (ctx && ctx.state === "suspended") ctx.resume().catch(() => {});
+    } catch (_) {}
+    return ctx;
+  }
+  function tone(freq, dur, opts = {}) {
+    const c = ensure();
+    if (!c || muted) return;
+    try {
+      const t0 = c.currentTime + (opts.delay || 0);
+      const o = c.createOscillator();
+      const g = c.createGain();
+      o.type = opts.type || "sine";
+      o.frequency.setValueAtTime(freq, t0);
+      if (opts.to) o.frequency.exponentialRampToValueAtTime(Math.max(20, opts.to), t0 + dur);
+      g.gain.setValueAtTime(0.0001, t0);
+      g.gain.exponentialRampToValueAtTime(opts.vol || 0.18, t0 + 0.012);
+      g.gain.exponentialRampToValueAtTime(0.0001, t0 + dur);
+      o.connect(g).connect(c.destination);
+      o.start(t0);
+      o.stop(t0 + dur + 0.04);
+    } catch (_) {}
+  }
+  function noise(dur, opts = {}) {
+    const c = ensure();
+    if (!c || muted) return;
+    try {
+      const t0 = c.currentTime + (opts.delay || 0);
+      const len = Math.max(1, Math.floor(c.sampleRate * dur));
+      const buf = c.createBuffer(1, len, c.sampleRate);
+      const d = buf.getChannelData(0);
+      for (let i = 0; i < len; i++) d[i] = Math.random() * 2 - 1;
+      const src = c.createBufferSource();
+      src.buffer = buf;
+      const f = c.createBiquadFilter();
+      f.type = opts.filter || "bandpass";
+      f.frequency.setValueAtTime(opts.freq || 1200, t0);
+      if (opts.toFreq) f.frequency.exponentialRampToValueAtTime(opts.toFreq, t0 + dur);
+      const g = c.createGain();
+      g.gain.setValueAtTime(opts.vol || 0.25, t0);
+      g.gain.exponentialRampToValueAtTime(0.0001, t0 + dur);
+      src.connect(f).connect(g).connect(c.destination);
+      src.start(t0);
+      src.stop(t0 + dur + 0.02);
+    } catch (_) {}
+  }
+  return {
+    ensure,
+    get muted() { return muted; },
+    toggle() {
+      muted = !muted;
+      try { localStorage.setItem("omok_muted", muted ? "1" : "0"); } catch (_) {}
+      if (!muted) { ensure(); tone(660, 0.08, { type: "triangle", vol: 0.14 }); }
+      return muted;
+    },
+    place() { noise(0.035, { freq: 1800, filter: "bandpass", vol: 0.4 }); tone(230, 0.06, { type: "triangle", vol: 0.2, to: 160 }); },
+    stack() { noise(0.06, { freq: 650, vol: 0.5 }); tone(130, 0.12, { type: "sine", vol: 0.34, to: 65 }); },
+    invalid() { tone(170, 0.08, { type: "square", vol: 0.07 }); tone(125, 0.12, { type: "square", vol: 0.07, delay: 0.09 }); },
+    whoosh() { noise(0.17, { freq: 450, toFreq: 2600, filter: "bandpass", vol: 0.3 }); },
+    clack(i = 0) { noise(0.028, { freq: 1150 + (i % 4) * 110, filter: "bandpass", vol: 0.34 }); },
+    fall() { tone(560, 0.34, { type: "sine", vol: 0.17, to: 85 }); noise(0.2, { freq: 280, vol: 0.15 }); },
+    snap() { tone(480, 0.085, { type: "sine", vol: 0.13, to: 1250 }); },
+    grow() { noise(0.1, { freq: 240, vol: 0.5 }); tone(95, 0.26, { type: "sine", vol: 0.4, to: 48 }); },
+    win() { [523, 659, 784, 1046, 1318].forEach((f, i) => tone(f, 0.2, { type: "triangle", vol: 0.16, delay: i * 0.11 })); },
+    draw() { [440, 392, 330].forEach((f, i) => tone(f, 0.22, { type: "triangle", vol: 0.15, delay: i * 0.16 })); },
+    reaction() { tone(880, 0.06, { type: "sine", vol: 0.1 }); tone(1150, 0.08, { type: "sine", vol: 0.1, delay: 0.06 }); },
+  };
+})();
+
+/* ------------------------------ 상태 ------------------------------ */
+const G = {
+  screen: "home",
+  mode: "local", /* online | local | ai */
+  board: emptyBoard(),
+  turn: "B",
+  status: "playing", /* playing | finished | waiting */
+  winner: null,
+  winLines: [],
+  lastMove: null,
+  uiMode: "place", /* place | flick | resize */
+  selected: null, /* {r,c} 크기 조절 대상 */
+  animating: false,
+  history: [],
+  online: null, /* {code, token, color, seq, lastReactionAt, lastPoll, timer} */
+  rematchVotes: { B: false, W: false },
+  players: { B: true, W: true },
+  names: { B: "", W: "" },
+  round: 1,
+};
+let aiTimer = null;
+let aiToken = 0;
+
+/* ------------------------------ 닉네임 ------------------------------ */
+function getNickStored() {
+  let v = "";
+  try { v = localStorage.getItem("omok_name") || ""; } catch (_) {}
+  return String(v).replace(/\s+/g, " ").trim().slice(0, 12);
+}
+function saveNick(v) {
+  const clean = String(v || "").replace(/\s+/g, " ").trim().slice(0, 12);
+  try { localStorage.setItem("omok_name", clean); } catch (_) {}
+  return clean;
+}
+/* 지금 입력된 닉네임 (없으면 "") */
+function nick() {
+  const el = $("input-name");
+  const v = el ? String(el.value || "") : getNickStored();
+  return v.replace(/\s+/g, " ").trim().slice(0, 12);
+}
+/* 화면에 보여 줄 흑/백 이름 (비어 있으면 기본값) */
+function displayNames() {
+  const myNick = nick();
+  if (G.mode === "ai") return { B: myNick || "나", W: "AI" };
+  if (G.mode === "online") {
+    const nm = G.names || {};
+    const myCol = G.online ? G.online.color : null;
+    let b = nm.B || "";
+    let w = nm.W || "";
+    if (!b) b = myCol === "B" ? myNick || "흑돌" : "흑돌";
+    if (!w) w = myCol === "W" ? myNick || "백돌" : "백돌";
+    return { B: b, W: w };
+  }
+  return { B: myNick || "흑돌", W: "친구" };
+}
+
+/* 자동매치 상태 */
+const match = { active: false, ticket: null, deadline: 0, timer: null, pollBusy: false, lastPoll: 0, clientId: null };
+
+/* ------------------------------ 토스트 ------------------------------ */
+const SNAP_TOASTS = [
+  "이유는 모르겠지만 돌들이 정렬됩니다...",
+  "물리 법칙 무시하고 정렬 완료",
+  "일단 줄은 맞춰야지",
+  "뭐... 모르겠고 정렬합니다",
+];
+const GROW_TOASTS = ["돌이 너무 커져버렸다...", "이게 돌이야 바위야", "주변 정리 완료 (물리력)"];
+const FALL_TOASTS = ["어이! 보드 밖으로...", "잘 가...", "증발 완료"];
+const STACK_TOASTS = ["얹었다! 2층 완성", "돌돌 성공! 돌돌돌은 안 돼요", "위에 올라탔다! 얹기 성공"];
+let toastTimer = null;
+function pick(arr) { return arr[Math.floor(Math.random() * arr.length)]; }
+function showToast(text, ms = 1700, warn = false) {
+  const el = $("toast");
+  el.textContent = text;
+  el.classList.toggle("warn", !!warn);
+  el.classList.add("show");
+  clearTimeout(toastTimer);
+  toastTimer = setTimeout(() => el.classList.remove("show"), ms);
+}
+
+/* =====================================================================
+   캔버스 렌더링
+   ===================================================================== */
+const PAD = 0.85;
+const boardCanvas = $("board");
+const ctx = boardCanvas.getContext("2d");
+const layout = { cssW: 0, cssH: 0, dpr: 1, scale: 0, wood: null };
+let hover = null;
+let rafPending = false;
+let flickAnim = null;
+let tween = null;
+
+const px = (c) => (c + PAD) * layout.scale;
+const py = (r) => (r + PAD) * layout.scale;
+function easeOutCubic(t) { return 1 - Math.pow(1 - t, 3); }
+
+function roundRectPath(c, x, y, w, h, r) {
+  const rr = Math.min(r, w / 2, h / 2);
+  c.beginPath();
+  c.moveTo(x + rr, y);
+  c.arcTo(x + w, y, x + w, y + h, rr);
+  c.arcTo(x + w, y + h, x, y + h, rr);
+  c.arcTo(x, y + h, x, y, rr);
+  c.arcTo(x, y, x + w, y, rr);
+  c.closePath();
+}
+
+function buildWood(cssSize, dpr) {
+  const S = Math.max(64, Math.round(cssSize * dpr));
+  const c = document.createElement("canvas");
+  c.width = S;
+  c.height = S;
+  const x = c.getContext("2d");
+  const g = x.createLinearGradient(0, 0, S, S);
+  g.addColorStop(0, "#e9c289");
+  g.addColorStop(0.45, "#dba968");
+  g.addColorStop(1, "#c68f4e");
+  x.fillStyle = g;
+  x.fillRect(0, 0, S, S);
+  let seed = 20261225;
+  const rnd = () => { seed = (seed * 1664525 + 1013904223) >>> 0; return seed / 4294967296; };
+  for (let i = 0; i < 70; i++) {
+    const y0 = rnd() * S;
+    const amp = (0.006 + rnd() * 0.018) * S;
+    x.beginPath();
+    x.moveTo(-10, y0);
+    for (let k = 1; k <= 4; k++) {
+      x.bezierCurveTo(
+        (S * (k - 0.7)) / 4, y0 + (rnd() - 0.5) * amp * 2,
+        (S * (k - 0.35)) / 4, y0 + (rnd() - 0.5) * amp * 2,
+        (S * k) / 4, y0 + (rnd() - 0.5) * amp
+      );
+    }
+    x.strokeStyle = rnd() > 0.5 ? "rgba(105,58,20,0.07)" : "rgba(255,232,196,0.09)";
+    x.lineWidth = (0.6 + rnd() * 2.4) * dpr;
+    x.stroke();
+  }
+  for (let i = 0; i < 3; i++) {
+    const kx = rnd() * S, ky = rnd() * S;
+    for (let k = 0; k < 4; k++) {
+      x.beginPath();
+      x.ellipse(kx, ky, (8 + k * 8) * dpr, (3 + k * 3.2) * dpr, 0.3, 0, Math.PI * 2);
+      x.strokeStyle = "rgba(105,58,20,0.055)";
+      x.lineWidth = 1.3 * dpr;
+      x.stroke();
+    }
+  }
+  const v = x.createRadialGradient(S / 2, S / 2, S * 0.22, S / 2, S / 2, S * 0.78);
+  v.addColorStop(0, "rgba(0,0,0,0)");
+  v.addColorStop(1, "rgba(70,35,8,0.24)");
+  x.fillStyle = v;
+  x.fillRect(0, 0, S, S);
+  return c;
+}
+
+function resizeCanvas() {
+  const wrap = boardCanvas.parentElement;
+  const rect = wrap.getBoundingClientRect();
+  const w = Math.floor(rect.width);
+  const h = Math.floor(rect.height);
+  const cssSize = Math.min(w, h);
+  if (cssSize < 120) return;
+  const dpr = Math.min(window.devicePixelRatio || 1, 2.5);
+  boardCanvas.width = Math.round(cssSize * dpr);
+  boardCanvas.height = Math.round(cssSize * dpr);
+  boardCanvas.style.width = cssSize + "px";
+  boardCanvas.style.height = cssSize + "px";
+  boardCanvas.style.margin = "0 auto";
+  layout.cssW = cssSize;
+  layout.cssH = cssSize;
+  layout.dpr = dpr;
+  layout.scale = cssSize / (N - 1 + 2 * PAD);
+  layout.wood = buildWood(cssSize, dpr);
+  requestDraw();
+}
+
+function requestDraw() {
+  if (rafPending) return;
+  rafPending = true;
+  requestAnimationFrame(frame);
+}
+function frame(now) {
+  rafPending = false;
+  if (flickAnim) stepFlickAnim(now);
+  if (tween) stepTween(now);
+  draw(now);
+  if (flickAnim || tween) requestDraw();
+}
+function stepTween(now) {
+  if (!tween) return;
+  const t = Math.min(1, (now - tween.start) / tween.dur);
+  if (tween.step) tween.step(now, t);
+}
+
+/* ------------------------------ 돌 그리기 ------------------------------ */
+function drawStoneRad(x, y, rad, color, alpha = 1) {
+  ctx.save();
+  ctx.globalAlpha = alpha;
+  ctx.beginPath();
+  ctx.ellipse(x + rad * 0.1, y + rad * 0.18, rad, rad * 0.92, 0, 0, Math.PI * 2);
+  ctx.fillStyle = "rgba(40,20,5,0.3)";
+  ctx.fill();
+  const g = ctx.createRadialGradient(x - rad * 0.35, y - rad * 0.4, rad * 0.08, x, y, rad * 1.05);
+  if (color === "B") {
+    g.addColorStop(0, "#828282");
+    g.addColorStop(0.35, "#343434");
+    g.addColorStop(1, "#080808");
+  } else {
+    g.addColorStop(0, "#ffffff");
+    g.addColorStop(0.55, "#f4ecdc");
+    g.addColorStop(1, "#c9b99e");
+  }
+  ctx.beginPath();
+  ctx.arc(x, y, rad, 0, Math.PI * 2);
+  ctx.fillStyle = g;
+  ctx.fill();
+  ctx.lineWidth = Math.max(1, rad * 0.08);
+  ctx.strokeStyle = color === "B" ? "rgba(0,0,0,0.78)" : "rgba(112,90,62,0.82)";
+  ctx.stroke();
+  ctx.beginPath();
+  ctx.ellipse(x - rad * 0.32, y - rad * 0.38, rad * 0.28, rad * 0.17, -0.6, 0, Math.PI * 2);
+  ctx.fillStyle = color === "B" ? "rgba(255,255,255,0.26)" : "rgba(255,255,255,0.9)";
+  ctx.fill();
+  ctx.restore();
+}
+function drawStone(x, y, size, color, alpha = 1, scaleMul = 1) {
+  drawStoneRad(x, y, SIZES[size].radius * layout.scale * scaleMul, color, alpha);
+}
+function drawPip(x, y, alpha = 1) {
+  const rad = Math.max(8, layout.scale * 0.17);
+  ctx.save();
+  ctx.globalAlpha = alpha;
+  ctx.beginPath();
+  ctx.arc(x, y, rad, 0, Math.PI * 2);
+  ctx.fillStyle = "#ffd54a";
+  ctx.fill();
+  ctx.lineWidth = 1.6;
+  ctx.strokeStyle = "#5a3a00";
+  ctx.stroke();
+  ctx.fillStyle = "#3a2400";
+  ctx.font = `800 ${Math.round(rad * 1.35)}px system-ui, sans-serif`;
+  ctx.textAlign = "center";
+  ctx.textBaseline = "middle";
+  ctx.fillText("2", x, y + rad * 0.06);
+  ctx.restore();
+}
+
+/* 셀 좌표(r,c)에 스택(1~2개)을 그린다 */
+function drawCellAt(cell, r, c, alpha = 1) {
+  if (!cell || !cell.length) return;
+  const cx = px(c), cy = py(r);
+  if (cell.length === 1) {
+    drawStone(cx, cy, cell[0].size, cell[0].color, alpha);
+    return;
+  }
+  const bottom = cell[0], top = cell[1];
+  const off = STACK_OFF * layout.scale;
+  drawStone(cx + off, cy + off, bottom.size, bottom.color, alpha);
+  drawStone(cx - off * 0.28, cy - off * 0.28, top.size, top.color, alpha);
+  drawPip(cx - off * 0.28 + SIZES[top.size].radius * layout.scale * 0.74, cy - off * 0.28 - SIZES[top.size].radius * layout.scale * 0.74, alpha);
+}
+
+function drawBoardScene(board, opts = {}) {
+  const hidden = opts.hidden || null;
+  for (let r = 0; r < N; r++) {
+    for (let c = 0; c < N; c++) {
+      const cell = board[r][c];
+      if (!cell || !cell.length) continue;
+      if (hidden && hidden.has(`${r},${c}`)) continue;
+      drawCellAt(cell, r, c, 1);
+    }
+  }
+}
+
+function drawBlockedOverlay(board) {
+  const bm = blockedMap(board);
+  for (let r = 0; r < N; r++) {
+    for (let c = 0; c < N; c++) {
+      if (!bm[r][c]) continue;
+      const cell = board[r][c];
+      if (cell && cell.length) continue; /* 돌이 있으면 굳이 안 그려도 됨 */
+      const s = layout.scale;
+      const x0 = px(c - 0.46), y0 = py(r - 0.46), w = s * 0.92;
+      roundRectPath(ctx, x0, y0, w, w, s * 0.18);
+      ctx.fillStyle = "rgba(214, 40, 40, 0.16)";
+      ctx.fill();
+      ctx.save();
+      ctx.clip();
+      ctx.strokeStyle = "rgba(196, 28, 28, 0.42)";
+      ctx.lineWidth = Math.max(1, s * 0.05);
+      for (let k = -w; k < w * 2; k += s * 0.17) {
+        ctx.beginPath();
+        ctx.moveTo(x0 + k, y0);
+        ctx.lineTo(x0 + k - w, y0 + w);
+        ctx.stroke();
+      }
+      ctx.restore();
+      ctx.setLineDash([s * 0.11, s * 0.08]);
+      ctx.lineWidth = Math.max(2, s * 0.06);
+      ctx.strokeStyle = "rgba(186, 22, 22, 0.88)";
+      roundRectPath(ctx, x0, y0, w, w, s * 0.18);
+      ctx.stroke();
+      ctx.setLineDash([]);
+    }
+  }
+}
+
+function drawWinLines(lines) {
+  if (!lines || !lines.length) return;
+  for (const ln of lines) {
+    const a = ln.cells[0], b = ln.cells[ln.cells.length - 1];
+    const x0 = px(a.c), y0 = py(a.r), x1 = px(b.c), y1 = py(b.r);
+    ctx.save();
+    ctx.lineCap = "round";
+    ctx.strokeStyle = "rgba(80, 42, 0, 0.6)";
+    ctx.lineWidth = layout.scale * 0.27;
+    ctx.beginPath();
+    ctx.moveTo(x0, y0);
+    ctx.lineTo(x1, y1);
+    ctx.stroke();
+    ctx.strokeStyle = "#ffd54a";
+    ctx.lineWidth = layout.scale * 0.15;
+    ctx.shadowColor = "rgba(255, 213, 74, 0.95)";
+    ctx.shadowBlur = 14;
+    ctx.beginPath();
+    ctx.moveTo(x0, y0);
+    ctx.lineTo(x1, y1);
+    ctx.stroke();
+    ctx.restore();
+  }
+}
+
+function drawMarker(r, c, color) {
+  const cell = G.board[r][c];
+  const t = topStone(cell);
+  if (!t) return;
+  const rad = SIZES[t.size].radius * layout.scale;
+  const x = px(c) - rad * 0.62, y = py(r) - rad * 0.62;
+  ctx.save();
+  ctx.beginPath();
+  ctx.arc(x, y, Math.max(4, layout.scale * 0.11), 0, Math.PI * 2);
+  ctx.fillStyle = color === "B" ? "#ffd54a" : "#e0452f";
+  ctx.fill();
+  ctx.lineWidth = 1.5;
+  ctx.strokeStyle = "rgba(50, 25, 5, 0.85)";
+  ctx.stroke();
+  ctx.restore();
+}
+
+function drawBackground() {
+  const W = layout.cssW;
+  ctx.setTransform(layout.dpr, 0, 0, layout.dpr, 0, 0);
+  ctx.clearRect(0, 0, W, W);
+  if (layout.wood) ctx.drawImage(layout.wood, 0, 0, W, W);
+  ctx.strokeStyle = "rgba(58, 34, 14, 0.72)";
+  ctx.lineWidth = Math.max(1, layout.scale * 0.035);
+  ctx.beginPath();
+  for (let i = 0; i < N; i++) {
+    ctx.moveTo(px(i), py(0));
+    ctx.lineTo(px(i), py(N - 1));
+    ctx.moveTo(px(0), py(i));
+    ctx.lineTo(px(N - 1), py(i));
+  }
+  ctx.stroke();
+  ctx.strokeStyle = "rgba(58, 34, 14, 0.9)";
+  ctx.lineWidth = Math.max(1.6, layout.scale * 0.06);
+  roundRectPath(ctx, px(-0.5), py(-0.5), layout.scale * N, layout.scale * N, layout.scale * 0.15);
+  ctx.stroke();
+  ctx.fillStyle = "rgba(48, 26, 8, 0.9)";
+  for (const [r, c] of [[3, 3], [3, 11], [7, 7], [11, 3], [11, 11]]) {
+    ctx.beginPath();
+    ctx.arc(px(c), py(r), Math.max(2, layout.scale * 0.075), 0, Math.PI * 2);
+    ctx.fill();
+  }
+}
+
+function draw(now) {
+  if (!layout.cssW) return;
+  drawBackground();
+  if (flickAnim) { drawFlickFrame(now); return; }
+  if (tween && tween.drawScene) { tween.drawScene(now); return; }
+
+  drawBoardScene(G.board, {});
+  drawBlockedOverlay(G.board);
+  drawWinLines(G.winLines);
+
+  /* 마지막 수 표시 */
+  if (G.lastMove && (G.lastMove.type === "place" || G.lastMove.type === "resize") && G.status !== "finished") {
+    drawMarker(G.lastMove.r, G.lastMove.c, G.lastMove.color);
+  }
+  /* 크기 조절 선택 링 */
+  if (G.uiMode === "resize" && G.selected) {
+    const { r, c } = G.selected;
+    const t = topStone(G.board[r][c]);
+    if (t) {
+      const rad = SIZES[t.size].radius * layout.scale + layout.scale * 0.14;
+      ctx.save();
+      ctx.setLineDash([layout.scale * 0.16, layout.scale * 0.1]);
+      ctx.lineWidth = Math.max(2.5, layout.scale * 0.08);
+      ctx.strokeStyle = "#ffd54a";
+      ctx.shadowColor = "rgba(0,0,0,0.45)";
+      ctx.shadowBlur = 4;
+      ctx.beginPath();
+      ctx.arc(px(c), py(r), rad, 0, Math.PI * 2);
+      ctx.stroke();
+      ctx.restore();
+    }
+  }
+  /* 알까기 조준 */
+  if (ptr.flick && ptr.aim) drawAim();
+
+  /* 마우스 호버 고스트 (돌 놓기) */
+  if (hover && G.uiMode === "place" && canAct() && inBounds(hover.r, hover.c) && !ptr.down) {
+    const chk = canPlace(G.board, hover.r, hover.c, myColor());
+    if (chk.ok) {
+      drawStone(px(hover.c), py(hover.r), PLACE_SIZE, myColor(), 0.42);
+      if (chk.stack) {
+        const off = STACK_OFF * layout.scale;
+        ctx.save();
+        ctx.globalAlpha = 0.55;
+        drawPip(px(hover.c) + off + R0 * layout.scale * 0.72, py(hover.r) - off * 0.3 - R0 * layout.scale * 0.72, 0.7);
+        ctx.restore();
+      }
+    } else {
+      const s = layout.scale;
+      ctx.save();
+      ctx.strokeStyle = "rgba(190, 30, 25, 0.55)";
+      ctx.lineWidth = Math.max(2, s * 0.06);
+      const cx = px(hover.c), cy = py(hover.r), rr = s * 0.3;
+      ctx.beginPath();
+      ctx.moveTo(cx - rr, cy - rr); ctx.lineTo(cx + rr, cy + rr);
+      ctx.moveTo(cx + rr, cy - rr); ctx.lineTo(cx - rr, cy + rr);
+      ctx.stroke();
+      ctx.restore();
+    }
+  }
+}
+
+function drawAim() {
+  const { r, c } = ptr.flick;
+  const t = topStone(G.board[r][c]);
+  if (!t) return;
+  const sx = px(c), sy = py(r);
+  const aim = ptr.aim;
+  const nx = px(ptr.curGx), ny = py(ptr.curGy);
+  ctx.save();
+  /* 당기는 선 */
+  ctx.setLineDash([5, 5]);
+  ctx.strokeStyle = "rgba(60, 40, 20, 0.5)";
+  ctx.lineWidth = 2;
+  ctx.beginPath();
+  ctx.moveTo(sx, sy);
+  ctx.lineTo(nx, ny);
+  ctx.stroke();
+  ctx.setLineDash([]);
+
+  if (aim && aim.len > 0.06) {
+    const dirx = aim.dx / aim.len, diry = aim.dy / aim.len;
+    const reach = layout.scale * (0.9 + aim.power * 3.8);
+    for (let k = 1; k <= 7; k++) {
+      const tt = k / 7;
+      ctx.beginPath();
+      ctx.arc(sx + dirx * reach * tt, sy + diry * reach * tt, Math.max(2, layout.scale * 0.075 * (0.55 + tt * 0.65)), 0, Math.PI * 2);
+      ctx.fillStyle = `rgba(176, 108, 50, ${0.32 + 0.55 * tt})`;
+      ctx.fill();
+    }
+    const ex = sx + dirx * reach, ey = sy + diry * reach;
+    ctx.fillStyle = aim.power > 0.85 ? "#c0392b" : "#8a4a1c";
+    ctx.beginPath();
+    ctx.moveTo(ex + dirx * 13, ey + diry * 13);
+    ctx.lineTo(ex - diry * 8 - dirx * 4, ey + dirx * 8 - diry * 4);
+    ctx.lineTo(ex + diry * 8 - dirx * 4, ey - dirx * 8 - diry * 4);
+    ctx.closePath();
+    ctx.fill();
+  }
+  /* 파워 링 */
+  const rad = SIZES[t.size].radius * layout.scale + layout.scale * 0.2;
+  ctx.lineWidth = Math.max(3, layout.scale * 0.11);
+  ctx.strokeStyle = "rgba(255,255,255,0.5)";
+  ctx.beginPath();
+  ctx.arc(sx, sy, rad, 0, Math.PI * 2);
+  ctx.stroke();
+  if (aim && aim.power > 0) {
+    ctx.strokeStyle = aim.power > 0.85 ? "#e0452f" : "#ffd54a";
+    ctx.beginPath();
+    ctx.arc(sx, sy, rad, -Math.PI / 2, -Math.PI / 2 + Math.PI * 2 * aim.power);
+    ctx.stroke();
+  }
+  ctx.restore();
+}
+
+/* ------------------------------ 알까기 애니메이션 ------------------------------ */
+function animateFlick(prevBoard, from, vx, vy, finalBoard) {
+  return new Promise((resolve) => {
+    const sim = new FlickSim(prevBoard, from, vx, vy);
+    if (sim.error) { resolve(false); return; }
+    G.animating = true;
+    flickAnim = {
+      sim,
+      acc: 0,
+      last: performance.now(),
+      phase: "sim",
+      snapStart: 0,
+      snapDur: 340,
+      fallAnims: [],
+      finalBoard,
+      resolve,
+      clackCount: 0,
+      snapSoundDone: false,
+    };
+    requestDraw();
+  });
+}
+function stepFlickAnim(now) {
+  const fa = flickAnim;
+  if (!fa) return;
+  if (fa.phase === "sim") {
+    const dt = Math.min(80, Math.max(0, now - fa.last));
+    fa.last = now;
+    fa.acc += dt;
+    const stepMs = 1000 / 60;
+    let steps = 0;
+    while (fa.acc >= stepMs && !fa.sim.done && steps < 14) {
+      fa.sim.step();
+      fa.acc -= stepMs;
+      steps++;
+      if (fa.sim.lastCollisions > 0) {
+        Sound.clack(fa.clackCount % 4);
+        fa.clackCount += 1;
+      }
+      while (fa.fallAnims.length < fa.sim.falls.length) {
+        const f = fa.sim.falls[fa.fallAnims.length];
+        fa.fallAnims.push({ x: f.x, y: f.y, color: f.color, size: f.size, start: now });
+        Sound.fall();
+        if (fa.sim.falls.length > 0) showToast(pick(FALL_TOASTS), 1100);
+      }
+    }
+    if (fa.sim.done) {
+      fa.phase = "snap";
+      fa.snapStart = now;
+      while (fa.fallAnims.length < fa.sim.falls.length) {
+        const f = fa.sim.falls[fa.fallAnims.length];
+        fa.fallAnims.push({ x: f.x, y: f.y, color: f.color, size: f.size, start: now });
+        Sound.fall();
+      }
+      Sound.snap();
+      showToast(pick(SNAP_TOASTS), 1700);
+    }
+  } else if (fa.phase === "snap") {
+    const t = Math.min(1, (now - fa.snapStart) / fa.snapDur);
+    if (t >= 1) {
+      flickAnim = null;
+      fa.resolve(true);
+      requestDraw();
+    }
+  }
+}
+function drawFallAnims(fa, now) {
+  for (let i = fa.fallAnims.length - 1; i >= 0; i--) {
+    const f = fa.fallAnims[i];
+    const t = (now - f.start) / 700;
+    if (t >= 1) { fa.fallAnims.splice(i, 1); continue; }
+    const gx = f.x + (f.x < 7 ? -0.35 : 0.35) * t;
+    const gy = f.y + (f.y < 7 ? -0.2 : 0.2) * t + 0.9 * t * t;
+    drawStone(px(gx), py(gy), f.size, f.color, Math.max(0, 1 - t * 1.05), 1 - 0.8 * t);
+  }
+}
+function drawFlickFrame(now) {
+  const fa = flickAnim;
+  if (!fa) return;
+  if (fa.phase === "sim") {
+    for (const b of fa.sim.bodies) {
+      if (b.fallen) continue;
+      let ox = 0, oy = 0;
+      if (b.covered) { ox = STACK_OFF * layout.scale; oy = STACK_OFF * layout.scale; }
+      else if (b.stacked) { ox = -STACK_OFF * 0.28 * layout.scale; oy = -STACK_OFF * 0.28 * layout.scale; }
+      drawStone(px(b.x) + ox, py(b.y) + oy, b.size, b.color);
+      if (b.covered && b.cover && !b.cover.fallen) {
+        const tt = b.cover;
+        drawPip(px(tt.x) + ox * 0.3 + SIZES[tt.size].radius * layout.scale * 0.74, py(tt.y) + oy * 0.3 - SIZES[tt.size].radius * layout.scale * 0.74);
+      }
+    }
+    drawFallAnims(fa, now);
+  } else if (fa.phase === "snap") {
+    const t = easeOutCubic(Math.min(1, (now - fa.snapStart) / fa.snapDur));
+    for (const s of fa.sim.snaps) {
+      const gx = s.fromX + (s.toC - s.fromX) * t;
+      const gy = s.fromY + (s.toR - s.fromY) * t;
+      drawStone(px(gx), py(gy), s.size, s.color);
+    }
+    drawFallAnims(fa, now);
+  }
+}
+
+/* ------------------------------ 돌 놓기 애니메이션 ------------------------------ */
+function animatePlace(before, r, c, stack, color) {
+  return new Promise((resolve) => {
+    const start = performance.now();
+    const dur = 160;
+    let landed = false;
+    G.animating = true;
+    tween = {
+      start,
+      dur,
+      step(now) {
+        const t = Math.min(1, (now - start) / dur);
+        if (t > 0.75 && !landed) {
+          landed = true;
+          if (stack) Sound.stack(); else Sound.place();
+        }
+        if (t >= 1) {
+          tween = null;
+          G.animating = false;
+          resolve();
+        }
+      },
+      drawScene(now) {
+        const t = Math.min(1, (now - start) / dur);
+        const e = t * t;
+        drawBoardScene(before, {});
+        const cx = px(c), cyT = py(r);
+        const off = STACK_OFF * layout.scale;
+        let tx = cx, ty = cyT;
+        if (stack) {
+          const bottom = before[r][c][0];
+          drawStone(cx + off, cyT + off, bottom.size, bottom.color);
+          tx = cx - off * 0.28;
+          ty = cyT - off * 0.28;
+        }
+        const startY = ty - layout.scale * 1.9;
+        drawStone(tx, startY + (ty - startY) * e, PLACE_SIZE, color);
+      },
+    };
+    requestDraw();
+  });
+}
+
+/* ------------------------------ 크기 조절 애니메이션 ------------------------------ */
+function drawPushedStack(x, y, stones) {
+  if (!stones || !stones.length) return;
+  const off = STACK_OFF * layout.scale;
+  if (stones.length === 1) {
+    drawStone(x, y, stones[0].size, stones[0].color);
+  } else {
+    drawStone(x + off, y + off, stones[0].size, stones[0].color);
+    drawStone(x - off * 0.28, y - off * 0.28, stones[1].size, stones[1].color);
+  }
+}
+function animateResize(before, res, r, c, fromSize, toSize) {
+  return new Promise((resolve) => {
+    const start = performance.now();
+    const dur = 340;
+    const pushed = res.pushed || [];
+    const hidden = new Set();
+    hidden.add(`${r},${c}`);
+    for (const ev of pushed) hidden.add(`${ev.fr},${ev.fc}`);
+    let started = false;
+    let growToastShown = false;
+    G.animating = true;
+    tween = {
+      start,
+      dur,
+      step(now) {
+        const t = Math.min(1, (now - start) / dur);
+        if (!started) {
+          started = true;
+          if (toSize === "L") Sound.grow(); else Sound.place();
+        }
+        if (t >= 1) {
+          tween = null;
+          G.animating = false;
+          resolve();
+        }
+      },
+      drawScene(now) {
+        const t = Math.min(1, (now - start) / dur);
+        const e = easeOutCubic(t);
+        drawBoardScene(before, { hidden });
+        /* 크기가 바뀌는 돌 */
+        const cell = before[r][c];
+        const hasBottom = cell.length === 2;
+        const bottom = hasBottom ? cell[0] : null;
+        const top = cell[cell.length - 1];
+        const cx = px(c), cy = py(r);
+        const off = STACK_OFF * layout.scale;
+        if (bottom) drawStone(cx + off, cy + off, bottom.size, bottom.color);
+        const r0 = SIZES[fromSize].radius * layout.scale;
+        const r1 = SIZES[toSize].radius * layout.scale;
+        const rad = r0 + (r1 - r0) * e;
+        const tx = hasBottom ? cx - off * 0.28 : cx;
+        const ty = hasBottom ? cy - off * 0.28 : cy;
+        drawStoneRad(tx, ty, rad, top.color);
+        /* 밀려나는 돌들 */
+        for (const ev of pushed) {
+          if (ev.tr === null) {
+            const dr = ev.fr - r, dc = ev.fc - c;
+            const len = Math.hypot(dr, dc) || 1;
+            const extra = 0.2 + e * 0.9;
+            const gx = ev.fc + (dc / len) * extra;
+            const gy = ev.fr + (dr / len) * extra;
+            for (const st of ev.stones) {
+              drawStone(px(gx), py(gy), st.size, st.color, Math.max(0, 1 - e * 0.95), 1 - 0.55 * e);
+            }
+          } else {
+            const fx = px(ev.fc), fy = py(ev.fr);
+            const txp = px(ev.tc), typ = py(ev.tr);
+            drawPushedStack(fx + (txp - fx) * e, fy + (typ - fy) * e, ev.stones);
+          }
+        }
+      },
+    };
+    requestDraw();
+  });
+}
+
+/* =====================================================================
+   UI / 화면
+   ===================================================================== */
+function showScreen(name) {
+  G.screen = name;
+  $("screen-home").classList.toggle("active", name === "home");
+  $("screen-game").classList.toggle("active", name === "game");
+  if (name === "game") setTimeout(resizeCanvas, 0);
+}
+
+function myColor() {
+  if (G.mode === "online") return G.online ? G.online.color : null;
+  if (G.mode === "ai") return "B";
+  return G.turn; /* 같은 폰 2인: 지금 차례인 사람 */
+}
+
+function canAct() {
+  if (G.animating) return false;
+  if (G.status !== "playing") return false;
+  if (G.mode === "online") return !!G.online && G.online.color === G.turn;
+  if (G.mode === "ai") return G.turn === "B";
+  return true;
+}
+
+function toastTurnBlocked() {
+  if (G.animating) return;
+  if (G.status === "waiting") { showToast("아직 상대가 입장하지 않았어요!", 1400); return; }
+  if (G.status === "finished") return;
+  if (G.mode === "online") showToast("상대 차례예요. 잠시만!", 1100);
+  else if (G.mode === "ai" && G.turn === "W") showToast("AI가 생각 중... 🤖", 900);
+}
+
+const MODE_INFO = {
+  place: "<b>빈 교차점</b>, 또는 <b>상대 1층 돌 위</b>에 얹어 2층으로! (돌돌 O / 돌돌돌 X) 대돌 옆 빗금 칸은 못 놓아요.",
+  flick: "내 돌을 <b>뒤로 당겼다 놓으면 알까기</b>! 1턴을 쓰고, 부딪힌 돌은 날아가요. 멈추면 ‘이유는 모르겠지만’ 자동 정렬!",
+  resize: "내 돌을 탭해 고르고 <b>소/중/대</b> 선택(1턴). 대는 엄청 무겁고 주변 돌을 1칸씩 연쇄로 밀쳐내요. 소는 가볍고 멀리 날아가요.",
+};
+const MODE_WARN = {
+  place: "대돌 상하좌우 4칸(빗금)은 주인도 못 놓아요!",
+  flick: "돌을 너무 세게 튕기면 보드 밖으로 떨어져 증발해요!",
+  resize: "대로 키우면 주변 돌이 밀려나고, 내 돌도 그 옆 4칸이 막혀요!",
+};
+
+function updateUI() {
+  if (G.screen !== "game") { $("btn-mute").textContent = Sound.muted ? "🔇" : "🔊"; return; }
+  /* 배너 */
+  const names = displayNames();
+  $("chip-B-name").textContent = names.B;
+  $("chip-W-name").textContent = names.W;
+  const banner = $("banner");
+  if (G.status === "waiting") banner.textContent = "상대 기다리는 중...";
+  else if (G.status === "finished") banner.textContent = G.winner === "D" ? "동시 오목! 무승부!" : `${names[G.winner]} 승리!`;
+  else {
+    let extra = "";
+    if (G.mode === "online" && G.online) extra = G.turn === G.online.color ? " · 내 차례!" : " · 상대 차례";
+    else if (G.mode === "ai") extra = G.turn === "B" ? " · 내 차례!" : " · 생각 중...";
+    banner.textContent = `${names[G.turn]} 차례${extra}`;
+  }
+
+  /* 플레이어 칩 */
+  $("chip-B").classList.toggle("active", G.status === "playing" && G.turn === "B");
+  $("chip-W").classList.toggle("active", G.status === "playing" && G.turn === "W");
+  let tagB = "", tagW = "";
+  if (G.mode === "ai") { tagB = "나"; tagW = "CPU"; }
+  else if (G.mode === "online" && G.online) {
+    tagB = G.online.color === "B" ? "나" : G.players && G.players.B ? "상대" : "대기";
+    tagW = G.online.color === "W" ? "나" : G.players && G.players.W ? "상대" : "대기";
+  }
+  $("chip-B-tag").textContent = tagB ? `(${tagB})` : "";
+  $("chip-W-tag").textContent = tagW ? `(${tagW})` : "";
+
+  /* 모드 버튼 */
+  document.querySelectorAll(".mode-btn").forEach((b) => {
+    b.classList.toggle("active", b.dataset.mode === G.uiMode);
+    b.disabled = G.status !== "playing";
+  });
+
+  /* 크기 버튼 */
+  const selStone = G.selected ? topStone(G.board[G.selected.r][G.selected.c]) : null;
+  const canResize = G.uiMode === "resize" && canAct() && !!selStone;
+  document.querySelectorAll(".size-btn").forEach((b) => {
+    b.disabled = !canResize;
+    b.classList.toggle("current", !!selStone && selStone.size === b.dataset.size);
+  });
+  let hint = "";
+  if (G.uiMode === "place") hint = "빈 칸 또는 상대 1층 돌 위를 탭!";
+  else if (G.uiMode === "flick") hint = "내 돌을 뒤로 당겼다 놓으면 알까기!";
+  else if (!selStone) hint = "크기를 바꿀 내 돌을 탭하세요 (1턴)";
+  else hint = `${selStone.color === "B" ? "흑" : "백"} 돌(${SIZES[selStone.size].label}) → 새 크기를 고르세요`;
+  $("size-hint").textContent = hint;
+
+  /* 모드 설명 */
+  $("mode-info").innerHTML = MODE_INFO[G.uiMode] || "";
+  const warn = MODE_WARN[G.uiMode] || "";
+  $("mode-warning").textContent = warn;
+  $("mode-warning").classList.toggle("hidden", !warn);
+
+  /* 상태 줄 */
+  let statusLine = "";
+  if (G.mode === "online") {
+    if (G.status === "waiting") statusLine = "친구가 입장하면 자동으로 시작돼요";
+    else statusLine = `방 코드 ${G.online ? G.online.code : ""} · ${G.round}라운드`;
+  } else if (G.mode === "local") statusLine = "같은 폰에서 번갈아 둬요 · 무르기는 사이드 버튼";
+  else statusLine = "당신은 흑! AI는 백으로 두며 얹기·알까기·크기 조절도 해요";
+  $("status-line").textContent = statusLine;
+
+  /* 온라인 박스 */
+  $("online-box").classList.toggle("hidden", G.mode !== "online");
+  if (G.mode === "online" && G.online) $("room-code").textContent = G.online.code;
+
+  /* 무르기 */
+  $("btn-undo").classList.toggle("hidden", G.mode === "online" || !G.history.length || G.animating);
+
+  /* 다시 대전 */
+  const rm = $("btn-rematch");
+  rm.classList.toggle("hidden", G.status !== "finished");
+  rm.textContent = G.mode === "online" ? "다시 대전!" : "한 판 더!";
+
+  /* 다시 대전 메모 */
+  const note = $("rematch-note");
+  if (G.mode === "online" && G.online && G.status === "finished") {
+    const mine = !!(G.rematchVotes && G.rematchVotes[G.online.color]);
+    const other = !!(G.rematchVotes && G.rematchVotes[G.online.color === "B" ? "W" : "B"]);
+    if (mine && !other) { note.textContent = "상대 응답을 기다리는 중..."; note.classList.remove("hidden"); }
+    else if (!mine && other) { note.textContent = "상대가 다시 대전을 원해요! 버튼을 눌러 주세요"; note.classList.remove("hidden"); }
+    else note.classList.add("hidden");
+  } else note.classList.add("hidden");
+
+  /* 결과 모달 버튼 라벨 */
+  const rbtn = $("btn-result-rematch");
+  if (G.mode === "online" && G.online) {
+    const mine = !!(G.rematchVotes && G.rematchVotes[G.online.color]);
+    rbtn.textContent = mine ? "상대 응답 기다리는 중..." : "다시 대전!";
+    rbtn.disabled = mine;
+  } else {
+    rbtn.textContent = "한 판 더!";
+    rbtn.disabled = false;
+  }
+
+  /* 대기 오버레이 */
+  const wo = $("waiting-overlay");
+  const waiting = G.mode === "online" && G.status === "waiting";
+  wo.classList.toggle("hidden", !waiting);
+  if (waiting && G.online) {
+    $("wait-code").textContent = G.online.code;
+    $("wait-link").textContent = shareLink();
+  }
+
+  $("btn-mute").textContent = Sound.muted ? "🔇" : "🔊";
+  requestDraw();
+}
+
+function shareLink() {
+  if (!G.online) return "";
+  return `${location.origin}${location.pathname}?room=${G.online.code}`;
+}
+
+/* ------------------------------ 결과 모달 ------------------------------ */
+let resultShownFor = null;
+function showResultModal(winner) {
+  const names = displayNames();
+  const title = winner === "D" ? "동시 오목! 무승부!" : `${names[winner]} 승리!`;
+  let sub = "";
+  if (G.mode === "ai") {
+    sub = winner === "D" ? "AI랑 비겼다! 한 판 더?" : winner === "B" ? "AI를 이겼다! 🎉" : "AI 승리... 한 판 더 하자!";
+  } else if (G.mode === "online" && G.online) {
+    sub = winner === "D" ? "둘 다 5목! 진짜 무승부!" : winner === G.online.color ? "내가 이겼다! 🎉" : `${names[winner]} 승리... 다음 판 가자!`;
+  } else {
+    sub = winner === "D" ? "둘 다 5목! 무승부!" : `${names[winner]} 승리!`;
+  }
+  $("result-title").textContent = (winner === "D" ? "🤝 " : "🏆 ") + title;
+  $("result-sub").textContent = sub;
+  $("result-modal").classList.remove("hidden");
+  resultShownFor = "shown";
+}
+function hideResultModal() {
+  $("result-modal").classList.add("hidden");
+  resultShownFor = null;
+}
+function onGameFinished(winner) {
+  if (resultShownFor === "shown") return;
+  if (winner === "D") Sound.draw(); else Sound.win();
+  showResultModal(winner);
+  updateUI();
+}
+
+/* ------------------------------ 홈/온라인 패널 ------------------------------ */
+function setOnlineMsg(t) { $("online-msg").textContent = t || ""; }
+function openOnlinePanel() {
+  $("menu-card").classList.add("hidden");
+  $("online-panel").classList.remove("hidden");
+  setOnlineMsg("");
+  try { $("online-panel").scrollIntoView({ behavior: "smooth", block: "start" }); } catch (_) {}
+}
+function closeOnlinePanel() {
+  if (match.active) cancelMatch();
+  $("match-wait").classList.add("hidden");
+  $("online-panel").classList.add("hidden");
+  $("menu-card").classList.remove("hidden");
+  setOnlineMsg("");
+}
+
+/* =====================================================================
+   로컬 / AI 수 실행
+   ===================================================================== */
+function pushHistory() {
+  G.history.push({
+    board: cloneBoard(G.board),
+    turn: G.turn,
+    status: G.status,
+    winner: G.winner,
+    winLines: G.winLines.map((l) => ({ color: l.color, cells: l.cells.map((p) => ({ r: p.r, c: p.c })) })),
+    lastMove: G.lastMove,
+  });
+  if (G.history.length > 60) G.history.shift();
+}
+
+function clearSelection() {
+  G.selected = null;
+}
+
+function finishLocalMove(board, mover, lastMove) {
+  const w = checkWin(board);
+  G.board = board;
+  G.lastMove = lastMove;
+  G.winner = w.winner;
+  G.winLines = w.lines;
+  G.selected = null;
+  G.animating = false;
+  if (w.winner) {
+    G.status = "finished";
+    updateUI();
+    requestDraw();
+    onGameFinished(w.winner);
+  } else {
+    G.turn = mover === "B" ? "W" : "B";
+    updateUI();
+    requestDraw();
+    if (G.mode === "ai" && G.turn === "W") scheduleAI();
+    else if (G.mode === "ai" && G.turn === "B") showToast("네 차례예요!", 800);
+  }
+}
+
+async function handleTapPlace(r, c) {
+  if (!canAct()) { toastTurnBlocked(); return; }
+  const color = myColor();
+  const chk = canPlace(G.board, r, c, color);
+  if (!chk.ok) {
+    showToast(chk.message, 1500, true);
+    Sound.invalid();
+    return;
+  }
+  if (G.mode === "online") {
+    clearSelection();
+    await onlineSendMove({ type: "place", r, c });
+    return;
+  }
+  const stack = !!chk.stack;
+  pushHistory();
+  const before = G.board;
+  const after = applyPlace(before, r, c, color, PLACE_SIZE);
+  clearSelection();
+  await animatePlace(before, r, c, stack, color);
+  if (stack) showToast(pick(STACK_TOASTS), 1300);
+  finishLocalMove(after, color, { type: "place", r, c, color, stack });
+}
+
+async function handleTapResize(r, c) {
+  if (!canAct()) { toastTurnBlocked(); return; }
+  const t = topStone(G.board[r][c]);
+  if (!t) { showToast("그 자리에 돌이 없어요. 내 돌을 탭하세요!", 1300, true); return; }
+  if (t.color !== myColor()) { showToast("내 돌만 크기를 바꿀 수 있어요!", 1300, true); Sound.invalid(); return; }
+  if (G.selected && G.selected.r === r && G.selected.c === c) G.selected = null;
+  else G.selected = { r, c };
+  Sound.place();
+  updateUI();
+  requestDraw();
+}
+
+async function performResize(r, c, size) {
+  if (!canAct()) { toastTurnBlocked(); return; }
+  const color = myColor();
+  const res = applyResize(G.board, r, c, color, size);
+  if (!res.ok) {
+    showToast(res.message, 1400, true);
+    Sound.invalid();
+    return;
+  }
+  if (G.mode === "online") {
+    clearSelection();
+    await onlineSendMove({ type: "resize", r, c, size });
+    return;
+  }
+  pushHistory();
+  const before = G.board;
+  clearSelection();
+  await animateResize(before, res, r, c, res.from, res.to);
+  if (size === "L") showToast(pick(GROW_TOASTS), 1700);
+  if (res.fellCount > 0) showToast(`밀려난 돌 ${res.fellCount}개 낙하!`, 1600);
+  finishLocalMove(res.board, color, { type: "resize", r, c, color, from: res.from, to: res.to, pushed: res.pushed, fellCount: res.fellCount });
+}
+
+async function performFlick(r, c, vx, vy) {
+  if (!canAct()) { toastTurnBlocked(); return; }
+  const color = myColor();
+  const src = validateFlickSource(G.board, r, c, color);
+  if (!src.ok) { showToast(src.message, 1400, true); Sound.invalid(); return; }
+  if (G.mode === "online") {
+    clearSelection();
+    await onlineSendMove({ type: "flick", r, c, vx: Math.round(vx * 1000) / 1000, vy: Math.round(vy * 1000) / 1000 });
+    return;
+  }
+  clearSelection();
+  Sound.whoosh();
+  pushHistory();
+  const before = G.board;
+  const fin = applyFlick(before, { r, c }, vx, vy);
+  await animateFlick(before, { r, c }, fin.vx, fin.vy, fin.board);
+  G.animating = false;
+  finishLocalMove(fin.board, color, { type: "flick", r, c, color, vx: fin.vx, vy: fin.vy, eliminated: fin.eliminated });
+}
+
+function undoMove() {
+  if (G.mode === "online" || G.animating) return;
+  if (!G.history.length) return;
+  let restored = null;
+  for (let i = 0; i < 3 && G.history.length; i++) {
+    restored = G.history.pop();
+    if (G.mode !== "ai") break;
+    if (restored.turn === "B" && restored.status === "playing") break;
+  }
+  if (!restored) return;
+  aiToken++;
+  clearTimeout(aiTimer);
+  G.board = cloneBoard(restored.board);
+  G.turn = restored.turn;
+  G.status = restored.status;
+  G.winner = restored.winner;
+  G.winLines = restored.winLines || [];
+  G.lastMove = restored.lastMove;
+  G.animating = false;
+  clearSelection();
+  hideResultModal();
+  updateUI();
+  requestDraw();
+  showToast("한 수 되돌렸어요 ↩", 1100);
+  if (G.mode === "ai" && G.turn === "W" && G.status === "playing") scheduleAI();
+}
+
+/* ------------------------------ AI ------------------------------ */
+function evalBoardFor(board, me, opp) {
+  const dirs = [[0, 1], [1, 0], [1, 1], [1, -1]];
+  const scoreOf = (color) => {
+    let total = 0;
+    for (const [dr, dc] of dirs) {
+      for (let r = 0; r < N; r++) {
+        for (let c = 0; c < N; c++) {
+          const er = r + dr * 4, ec = c + dc * 4;
+          if (!inBounds(er, ec)) continue;
+          let mine = 0, ok = true;
+          for (let k = 0; k < 5; k++) {
+            const cell = board[r + dr * k][c + dc * k];
+            const t = topStone(cell);
+            if (!t) continue;
+            if (t.color !== color) { ok = false; break; }
+            mine++;
+          }
+          if (ok) total += [0, 1, 14, 110, 900, 200000][mine];
+        }
+      }
+    }
+    return total;
+  };
+  return scoreOf(me) - 1.13 * scoreOf(opp);
+}
+function shuffle(arr) {
+  for (let i = arr.length - 1; i > 0; i--) {
+    const j = Math.floor(Math.random() * (i + 1));
+    [arr[i], arr[j]] = [arr[j], arr[i]];
+  }
+  return arr;
+}
+function pickAIMove(board, ai, human) {
+  const blocked = blockedMap(board);
+  const legal = [];
+  for (let r = 0; r < N; r++) for (let c = 0; c < N; c++) {
+    if (blocked[r][c]) continue;
+    if (canPlace(board, r, c, ai).ok) legal.push({ r, c });
+  }
+  let best = null;
+  const consider = (cand, score) => { if (!best || score > best.score) best = Object.assign({}, cand, { score }); };
+
+  for (const { r, c } of legal) {
+    const after = applyPlace(board, r, c, ai, PLACE_SIZE);
+    const w = checkWin(after);
+    if (w.winner === ai || w.winner === "D") return { type: "place", r, c };
+    let sc = evalBoardFor(after, ai, human);
+    if (board[r][c] && board[r][c].length === 1) sc += 18;
+    sc += Math.random() * 6;
+    consider({ type: "place", r, c }, sc);
+  }
+
+  /* 알까기 후보 (가끔) */
+  if (Math.random() < 0.45) {
+    const myStones = [], oppStones = [];
+    for (let r = 0; r < N; r++) for (let c = 0; c < N; c++) {
+      const t = topStone(board[r][c]);
+      if (!t) continue;
+      (t.color === ai ? myStones : oppStones).push({ r, c });
+    }
+    let tries = 0;
+    for (const s of shuffle(myStones.slice()).slice(0, 6)) {
+      for (const t of oppStones) {
+        const dx = t.c - s.c, dy = t.r - s.r;
+        const d = Math.hypot(dx, dy);
+        if (d < 1 || d > 5.5) continue;
+        const ang = Math.atan2(dy, dx);
+        const snapped = Math.round(ang / (Math.PI / 4)) * (Math.PI / 4);
+        if (Math.abs(ang - snapped) > 0.22) continue;
+        const speed = Math.min(MAX_FLICK_SPEED, 8 + d * 1.5);
+        const vx = Math.cos(ang) * speed, vy = Math.sin(ang) * speed;
+        if (tries++ > 14) break;
+        const sim = new FlickSim(board, { r: s.r, c: s.c }, vx, vy);
+        if (sim.error) continue;
+        sim.run();
+        const w = checkWin(sim.resultBoard);
+        if (w.winner === human) continue;
+        if (w.winner === ai) return { type: "flick", r: s.r, c: s.c, vx, vy };
+        let sc = evalBoardFor(sim.resultBoard, ai, human) + 25 + Math.random() * 20;
+        consider({ type: "flick", r: s.r, c: s.c, vx, vy }, sc);
+      }
+      if (tries > 14) break;
+    }
+  }
+
+  /* 크기 조절(대) 후보 (가끔) */
+  if (Math.random() < 0.22) {
+    for (let r = 0; r < N; r++) for (let c = 0; c < N; c++) {
+      const t = topStone(board[r][c]);
+      if (!t || t.color !== ai || t.size === "L") continue;
+      const res = applyResize(board, r, c, ai, "L");
+      if (!res.ok) continue;
+      const w = checkWin(res.board);
+      if (w.winner === human) continue;
+      let sc = evalBoardFor(res.board, ai, human) + res.fellCount * 150 + res.pushed.length * 12 - 8 + Math.random() * 8;
+      consider({ type: "resize", r, c, size: "L" }, sc);
+      break;
+    }
+  }
+  return best;
+}
+
+function scheduleAI() {
+  clearTimeout(aiTimer);
+  if (G.mode !== "ai" || G.turn !== "W" || G.status !== "playing") return;
+  const token = ++aiToken;
+  aiTimer = setTimeout(() => runAIMove(token), 620);
+}
+async function runAIMove(token) {
+  if (token !== aiToken) return;
+  if (G.mode !== "ai" || G.turn !== "W" || G.status !== "playing" || G.animating) return;
+  const mv = pickAIMove(G.board, "W", "B");
+  if (!mv) {
+    G.turn = "B";
+    updateUI();
+    return;
+  }
+  pushHistory();
+  const before = G.board;
+  if (mv.type === "place") {
+    const stack = !!(before[mv.r][mv.c] && before[mv.r][mv.c].length === 1);
+    clearSelection();
+    await animatePlace(before, mv.r, mv.c, stack, "W");
+    const after = applyPlace(before, mv.r, mv.c, "W", PLACE_SIZE);
+    finishLocalMove(after, "W", { type: "place", r: mv.r, c: mv.c, color: "W", stack });
+  } else if (mv.type === "flick") {
+    clearSelection();
+    Sound.whoosh();
+    const fin = applyFlick(before, { r: mv.r, c: mv.c }, mv.vx, mv.vy);
+    await animateFlick(before, { r: mv.r, c: mv.c }, fin.vx, fin.vy, fin.board);
+    G.animating = false;
+    finishLocalMove(fin.board, "W", { type: "flick", r: mv.r, c: mv.c, color: "W", vx: fin.vx, vy: fin.vy, eliminated: fin.eliminated });
+  } else if (mv.type === "resize") {
+    const res = applyResize(before, mv.r, mv.c, "W", mv.size);
+    if (!res.ok) { G.turn = "B"; updateUI(); return; }
+    clearSelection();
+    await animateResize(before, res, mv.r, mv.c, res.from, res.to);
+    showToast("AI가 돌을 거대하게 키웠다!", 1600);
+    finishLocalMove(res.board, "W", { type: "resize", r: mv.r, c: mv.c, color: "W", from: res.from, to: res.to, pushed: res.pushed, fellCount: res.fellCount });
+  }
+}
+
+/* =====================================================================
+   온라인
+   ===================================================================== */
+async function fetchJson(url, opts = {}) {
+  const res = await fetch(url, opts);
+  let data = null;
+  try { data = await res.json(); } catch (_) {}
+  if (!data || typeof data !== "object") data = { ok: false, error: "bad_response", message: "서버 응답이 이상해요." };
+  data._status = res.status;
+  return data;
+}
+function apiCall(path, body, method = "POST") {
+  const headers = { "Content-Type": "application/json" };
+  if (G.online && G.online.token) headers["Authorization"] = "Bearer " + G.online.token;
+  return fetchJson(WORKER_URL + path, {
+    method,
+    headers,
+    body: method === "GET" ? undefined : JSON.stringify(body === undefined ? {} : body),
+  });
+}
+
+function enterGame(mode, state) {
+  aiToken++;
+  clearTimeout(aiTimer);
+  G.mode = mode;
+  G.history = [];
+  G.animating = false;
+  tween = null;
+  flickAnim = null;
+  G.uiMode = "place";
+  G.selected = null;
+  ptr.flick = null;
+  ptr.aim = null;
+  ptr.down = false;
+  hideResultModal();
+  if (mode === "online" && state) {
+    G.board = state.board;
+    G.turn = state.turn;
+    G.status = state.status;
+    G.winner = state.winner;
+    G.winLines = state.winLines || [];
+    G.lastMove = state.lastMove;
+    G.rematchVotes = state.rematchVotes || { B: false, W: false };
+    G.players = state.players || { B: true, W: true };
+    G.names = state.names || { B: "", W: "" };
+    G.round = state.round || 1;
+    if (state.you && G.online) G.online.color = state.you;
+  } else {
+    G.board = emptyBoard();
+    G.turn = "B";
+    G.status = "playing";
+    G.winner = null;
+    G.winLines = [];
+    G.lastMove = null;
+    G.rematchVotes = { B: false, W: false };
+    G.players = { B: true, W: true };
+    G.names = { B: "", W: "" };
+    G.round = 1;
+  }
+  showScreen("game");
+  updateUI();
+  requestDraw();
+  if (mode === "online") {
+    startPolling();
+    if (G.status === "waiting") showToast("초대 코드를 친구에게 알려주세요!", 2200);
+    else if (G.status === "finished") { showResultModal(G.winner); resultShownFor = "shown"; }
+  } else if (mode === "ai") {
+    showToast("당신은 흑! AI와 한 판 시작!", 1500);
+  } else {
+    showToast("흑부터 시작! 같은 폰 2인 대전", 1500);
+  }
+}
+
+function startLocalGame() { G.online = null; enterGame("local"); }
+function startAIGame(toastMsg) {
+  G.online = null;
+  enterGame("ai");
+  if (toastMsg) showToast(toastMsg, 2600);
+}
+
+function goHome() {
+  aiToken++;
+  clearTimeout(aiTimer);
+  stopPolling();
+  if (match.active) cancelMatch();
+  G.online = null;
+  G.animating = false;
+  tween = null;
+  flickAnim = null;
+  hideResultModal();
+  try { history.replaceState(null, "", location.pathname); } catch (_) {}
+  showScreen("home");
+  $("online-panel").classList.add("hidden");
+  $("menu-card").classList.remove("hidden");
+  setOnlineMsg("");
+}
+
+/* ------------------------------ 방 만들기 / 참여 ------------------------------ */
+async function createRoom() {
+  if (match.active) { setOnlineMsg("자동매치 대기 중이에요. 먼저 취소해 주세요!"); return; }
+  setOnlineMsg("방 만드는 중...");
+  try {
+    const res = await fetchJson(WORKER_URL + "/api/rooms", { method: "POST", headers: { "Content-Type": "application/json" }, body: JSON.stringify({ name: nick() }) });
+    if (!res.ok) { setOnlineMsg(res.message || "방을 만들지 못했어요. 잠시 후 다시 시도해 주세요."); return; }
+    sessionStorage.setItem("omok_tok_" + res.code, res.token);
+    G.online = { code: res.code, token: res.token, color: res.color, seq: res.state.seq, lastReactionAt: 0, lastPoll: 0, timer: null };
+    try { history.replaceState(null, "", location.pathname + "?room=" + res.code); } catch (_) {}
+    setOnlineMsg("");
+    enterGame("online", res.state);
+  } catch (err) {
+    setOnlineMsg("서버에 연결하지 못했어요. 인터넷 연결을 확인해 주세요.");
+  }
+}
+
+async function joinRoom(rawCode) {
+  if (match.active) { setOnlineMsg("자동매치 대기 중이에요. 먼저 취소해 주세요!"); return false; }
+  const code = String(rawCode || "").trim().toUpperCase().replace(/[^A-Z0-9]/g, "");
+  if (code.length !== 5) { setOnlineMsg("방 코드 5자리를 입력해 주세요. (예: K7M2P)"); return false; }
+  setOnlineMsg("방 찾는 중...");
+  let saved = "";
+  try { saved = sessionStorage.getItem("omok_tok_" + code) || ""; } catch (_) {}
+  try {
+    const res = await fetchJson(WORKER_URL + `/api/rooms/${code}/join`, {
+      method: "POST",
+      headers: { "Content-Type": "application/json" },
+      body: JSON.stringify(Object.assign({ name: nick() }, saved ? { token: saved } : {})),
+    });
+    if (!res.ok) {
+      let m = res.message || "들어가지 못했어요.";
+      if (res.error === "full") m = "이미 두 명이 들어찼어요! (2명 정원)";
+      if (res.error === "not_found") m = "그런 방이 없어요. 코드를 확인해 주세요.";
+      setOnlineMsg(m);
+      return false;
+    }
+    try { sessionStorage.setItem("omok_tok_" + code, res.token); } catch (_) {}
+    G.online = { code, token: res.token, color: res.color, seq: res.state.seq, lastReactionAt: 0, lastPoll: 0, timer: null };
+    try { history.replaceState(null, "", location.pathname + "?room=" + code); } catch (_) {}
+    setOnlineMsg("");
+    enterGame("online", res.state);
+    return true;
+  } catch (err) {
+    setOnlineMsg("서버에 연결하지 못했어요. 인터넷 연결을 확인해 주세요.");
+    return false;
+  }
+}
+
+/* ------------------------------ 자동매치 ------------------------------ */
+function getClientId() {
+  if (match.clientId) return match.clientId;
+  let id = "";
+  try { id = localStorage.getItem("omok_client_id") || ""; } catch (_) {}
+  if (!id) {
+    const buf = new Uint8Array(8);
+    try { crypto.getRandomValues(buf); } catch (_) { for (let i = 0; i < 8; i++) buf[i] = Math.floor(Math.random() * 256); }
+    id = Array.from(buf, (b) => b.toString(16).padStart(2, "0")).join("");
+    try { localStorage.setItem("omok_client_id", id); } catch (_) {}
+  }
+  match.clientId = id;
+  return id;
+}
+function endMatchUI() {
+  $("match-wait").classList.add("hidden");
+  $("match-count").textContent = String(MATCH_WAIT_MS / 1000);
+}
+async function cancelTicket(ticket) {
+  try {
+    return await fetchJson(WORKER_URL + "/api/match/" + encodeURIComponent(ticket), { method: "DELETE" });
+  } catch (_) {
+    return null;
+  }
+}
+async function enterMatched(res) {
+  match.active = false;
+  clearInterval(match.timer);
+  match.timer = null;
+  endMatchUI();
+  if (!res || !res.code || !res.token || !res.state) {
+    setOnlineMsg("매칭 결과를 받지 못했어요. 다시 시도해 주세요.");
+    return;
+  }
+  try { sessionStorage.setItem("omok_tok_" + res.code, res.token); } catch (_) {}
+  G.online = { code: res.code, token: res.token, color: res.color, seq: res.state.seq, lastReactionAt: 0, lastPoll: 0, timer: null };
+  try { history.replaceState(null, "", location.pathname + "?room=" + res.code); } catch (_) {}
+  setOnlineMsg("");
+  enterGame("online", res.state);
+  showToast("⚡ 자동매치 성공! 바로 시작합니다!", 2200);
+}
+
+async function startMatch() {
+  if (match.active) return;
+  setOnlineMsg("");
+  match.active = true;
+  match.ticket = null;
+  match.deadline = 0;
+  match.pollBusy = false;
+  match.lastPoll = 0;
+  $("match-wait").classList.remove("hidden");
+  $("match-count").textContent = String(MATCH_WAIT_MS / 1000);
+  let res = null;
+  try {
+    res = await fetchJson(WORKER_URL + "/api/match", {
+      method: "POST",
+      headers: { "Content-Type": "application/json" },
+      body: JSON.stringify({ clientId: getClientId(), name: nick() }),
+    });
+  } catch (err) {
+    res = null;
+  }
+  if (!match.active) {
+    /* 응답 오기 전에 취소됨 */
+    if (res && res.ok && res.ticket) cancelTicket(res.ticket);
+    return;
+  }
+  if (!res || !res.ok) {
+    match.active = false;
+    endMatchUI();
+    setOnlineMsg((res && res.message) || "자동매치를 시작하지 못했어요. 다시 시도해 주세요.");
+    return;
+  }
+  if (res.status === "matched") { await enterMatched(res); return; }
+  match.ticket = res.ticket;
+  match.deadline = Date.now() + MATCH_WAIT_MS;
+  match.timer = setInterval(matchTick, 250);
+}
+
+async function matchTick() {
+  if (!match.active || !match.ticket) return;
+  const remain = match.deadline - Date.now();
+  $("match-count").textContent = String(Math.max(0, Math.ceil(remain / 1000)));
+  if (remain <= 0) { await matchFallbackAI(); return; }
+  if (match.pollBusy) return;
+  const now = Date.now();
+  if (now - match.lastPoll < 750) return;
+  match.lastPoll = now;
+  match.pollBusy = true;
+  let res = null;
+  try { res = await fetchJson(WORKER_URL + "/api/match/" + encodeURIComponent(match.ticket), { method: "GET" }); } catch (_) {}
+  match.pollBusy = false;
+  if (!match.active) return;
+  if (res && res.ok && res.status === "matched") { await enterMatched(res); return; }
+  if (res && res.ok && res.status === "expired") { await matchFallbackAI(true); return; }
+}
+
+async function cancelMatch() {
+  if (!match.active) return;
+  const ticket = match.ticket;
+  match.active = false;
+  clearInterval(match.timer);
+  match.timer = null;
+  endMatchUI();
+  setOnlineMsg("자동매치를 취소했어요.");
+  if (ticket) {
+    const res = await cancelTicket(ticket);
+    if (res && res.ok && res.cancelled === false && res.status === "matched") {
+      const poll = await fetchJson(WORKER_URL + "/api/match/" + encodeURIComponent(ticket), { method: "GET" }).catch(() => null);
+      if (poll && poll.ok && poll.status === "matched") { await enterMatched(poll); return; }
+    }
+  }
+}
+
+async function matchGoAI() {
+  if (!match.active) { startAIGame("AI 대전 시작! 🤖"); return; }
+  const ticket = match.ticket;
+  match.active = false;
+  clearInterval(match.timer);
+  match.timer = null;
+  endMatchUI();
+  if (ticket) {
+    const res = await cancelTicket(ticket);
+    if (res && res.ok && res.cancelled === false && res.status === "matched") {
+      const poll = await fetchJson(WORKER_URL + "/api/match/" + encodeURIComponent(ticket), { method: "GET" }).catch(() => null);
+      if (poll && poll.ok && poll.status === "matched") { await enterMatched(poll); return; }
+    }
+  }
+  startAIGame("AI 대전 시작! 🤖");
+}
+
+async function matchFallbackAI(serverExpired) {
+  if (!match.active) return;
+  const ticket = match.ticket;
+  match.active = false;
+  clearInterval(match.timer);
+  match.timer = null;
+  match.pollBusy = false;
+  endMatchUI();
+  if (ticket && !serverExpired) {
+    /* 막 매칭된 순간일 수 있으니 취소 결과를 확인 */
+    const res = await cancelTicket(ticket);
+    if (res && res.ok && res.cancelled === false && res.status === "matched") {
+      const poll = await fetchJson(WORKER_URL + "/api/match/" + encodeURIComponent(ticket), { method: "GET" }).catch(() => null);
+      if (poll && poll.ok && poll.status === "matched") { await enterMatched(poll); return; }
+    }
+  } else if (ticket && serverExpired) {
+    cancelTicket(ticket).catch(() => {});
+  }
+  startAIGame("사람이 없어서 AI가 대신 나왔습니다! 🤖");
+}
+
+/* ------------------------------ 상태 동기화 / 폴링 ------------------------------ */
+function startPolling() {
+  stopPolling();
+  if (!G.online) return;
+  G.online.timer = setInterval(pollTick, 250);
+}
+function stopPolling() {
+  if (G.online && G.online.timer) clearInterval(G.online.timer);
+  if (G.online) G.online.timer = null;
+}
+async function pollTick() {
+  if (!G.online || !G.online.timer) return;
+  if (document.hidden || G.animating || G.polling) return;
+  if (G.screen !== "game") return;
+  const now = Date.now();
+  const myTurn = G.status === "playing" && G.turn === G.online.color;
+  const interval = myTurn ? 2500 : 650;
+  if (now - (G.online.lastPoll || 0) < interval) return;
+  G.online.lastPoll = now;
+  G.polling = true;
+  let res = null;
+  try {
+    res = await apiCall(`/api/rooms/${G.online.code}/state`, undefined, "GET");
+  } catch (_) {}
+  G.polling = false;
+  if (!res || !G.online) return;
+  if (res.ok && res.state) {
+    const st = res.state;
+    if (st.reaction && st.reaction.at !== G.online.lastReactionAt) {
+      G.online.lastReactionAt = st.reaction.at;
+      showReaction(st.reaction);
+    }
+    const namesChanged = !!(st.names && (st.names.B !== G.names.B || st.names.W !== G.names.W));
+    if (st.seq !== G.online.seq || st.you !== G.online.color || namesChanged || (st.status === "finished" && resultShownFor !== "shown")) {
+      if (!G.animating) await applyServerState(st, st.seq > G.online.seq);
+    } else {
+      G.rematchVotes = st.rematchVotes || G.rematchVotes;
+      G.players = st.players || G.players;
+      G.names = st.names || G.names;
+      updateUI();
+    }
+  } else if (res.error === "not_found") {
+    stopPolling();
+    showToast("방이 만료되었어요.", 2500, true);
+  }
+}
+
+async function onlineSendMove(move) {
+  if (G.animating || !G.online) return;
+  G.animating = true;
+  try {
+    const res = await apiCall(`/api/rooms/${G.online.code}/move`, { seq: G.online.seq, move });
+    if (!res || !res.ok) {
+      if (res && res.state) await applyServerState(res.state, false);
+      showToast((res && res.message) || "움직임을 보내지 못했어요", 1700, true);
+      Sound.invalid();
+      G.animating = false;
+      updateUI();
+      requestDraw();
+      return;
+    }
+    await applyServerState(res.state, true);
+  } catch (err) {
+    showToast("서버에 연결하지 못했어요. 잠시 후 다시!", 1700, true);
+    Sound.invalid();
+  }
+  G.animating = false;
+  updateUI();
+  requestDraw();
+}
+
+async function applyServerState(state, animate) {
+  if (!state || !G.online) return;
+  const prevSeq = G.online.seq;
+  const prevBoard = G.board;
+  const lm = state.lastMove;
+  const newSeq = state.seq;
+  const shouldAnimate = !!animate && !!lm && lm.seq === newSeq && newSeq > prevSeq;
+
+  if (shouldAnimate) {
+    G.animating = true;
+    if (lm.type === "place") {
+      G.board = prevBoard;
+      await animatePlace(prevBoard, lm.r, lm.c, !!lm.stack, lm.color);
+      if (lm.stack) showToast(pick(STACK_TOASTS), 1300);
+    } else if (lm.type === "resize") {
+      const res = { ok: true, board: state.board, pushed: lm.pushed || [], fellCount: lm.fellCount || 0, from: lm.from, to: lm.to };
+      await animateResize(prevBoard, res, lm.r, lm.c, lm.from, lm.to);
+      if (lm.to === "L") showToast(pick(GROW_TOASTS), 1700);
+      if ((lm.fellCount || 0) > 0) showToast(`밀려난 돌 ${lm.fellCount}개 낙하!`, 1600);
+    } else if (lm.type === "flick") {
+      Sound.whoosh();
+      await animateFlick(prevBoard, { r: lm.r, c: lm.c }, lm.vx, lm.vy, state.board);
+    } else if (lm.type === "rematch") {
+      showToast(`새 판 시작! ${state.round}라운드 — 색이 바뀌어요!`, 2400);
+    }
+    G.board = state.board;
+  } else {
+    G.board = state.board;
+  }
+
+  G.online.seq = newSeq;
+  if (state.you) G.online.color = state.you;
+  G.turn = state.turn;
+  G.status = state.status;
+  G.winner = state.winner;
+  G.winLines = state.winLines || [];
+  G.lastMove = lm;
+  G.round = state.round || G.round;
+  G.rematchVotes = state.rematchVotes || { B: false, W: false };
+  G.players = state.players || G.players;
+  G.names = state.names || G.names || { B: "", W: "" };
+  clearSelection();
+  G.animating = false;
+
+  if (shouldAnimate && lm.type === "rematch") hideResultModal();
+  updateUI();
+  requestDraw();
+
+  if (shouldAnimate && G.status === "finished") onGameFinished(G.winner);
+  else if (G.status === "finished" && resultShownFor !== "shown") {
+    showResultModal(G.winner);
+    resultShownFor = "shown";
+  }
+}
+
+/* ------------------------------ 반응 ------------------------------ */
+function showReaction(rx) {
+  if (!rx) return;
+  const el = $("reaction-bubble");
+  const mine = G.online && rx.color === G.online.color;
+  const nm = displayNames();
+  const who = (nm[rx.color] || (rx.color === "B" ? "흑" : "백")) + (mine ? "(나)" : "(상대)");
+  el.textContent = `${who}: ${rx.text}`;
+  el.classList.remove("hidden");
+  el.classList.remove("pop");
+  void el.offsetWidth;
+  el.classList.add("pop");
+  clearTimeout(showReaction._t);
+  showReaction._t = setTimeout(() => el.classList.add("hidden"), 2400);
+  Sound.reaction();
+}
+async function sendReact(text) {
+  if (G.mode !== "online" || !G.online) return;
+  try {
+    const res = await apiCall(`/api/rooms/${G.online.code}/react`, { text });
+    if (res.ok && res.reaction) {
+      G.online.lastReactionAt = res.reaction.at;
+      showReaction(res.reaction);
+    }
+  } catch (_) {}
+}
+
+async function copyShareLink() {
+  const link = G.online ? shareLink() : "";
+  if (!link) return;
+  let ok = false;
+  try {
+    if (navigator.clipboard && navigator.clipboard.writeText) { await navigator.clipboard.writeText(link); ok = true; }
+  } catch (_) {}
+  if (!ok) {
+    try {
+      const ta = document.createElement("textarea");
+      ta.value = link;
+      ta.style.position = "fixed";
+      ta.style.opacity = "0";
+      document.body.appendChild(ta);
+      ta.select();
+      ok = document.execCommand("copy");
+      document.body.removeChild(ta);
+    } catch (_) {}
+  }
+  showToast(ok ? "초대 링크를 복사했어요! 🔗" : "복사에 실패했어요. 링크를 길게 눌러 복사해 주세요.", 1600);
+}
+
+async function requestRematch() {
+  if (G.mode !== "online") {
+    hideResultModal();
+    enterGame(G.mode);
+    return;
+  }
+  if (!G.online || G.status !== "finished") return;
+  try {
+    const res = await apiCall(`/api/rooms/${G.online.code}/rematch`, {});
+    if (!res.ok) { showToast(res.message || "다시 대전을 시작하지 못했어요", 1500, true); return; }
+    await applyServerState(res.state, res.started === true);
+    if (!res.started) showToast("상대도 동의하면 새 판이 시작돼요!", 1700);
+  } catch (_) {
+    showToast("서버에 연결하지 못했어요", 1500, true);
+  }
+}
+
+/* =====================================================================
+   입력 (캔버스 포인터)
+   ===================================================================== */
+const ptr = { down: false, id: null, startX: 0, startY: 0, startGx: 0, startGy: 0, curGx: 0, curGy: 0, flick: null, aim: null };
+
+function boardPoint(e) {
+  const rect = boardCanvas.getBoundingClientRect();
+  const x = e.clientX - rect.left;
+  const y = e.clientY - rect.top;
+  return { x, y, gx: x / layout.scale - PAD, gy: y / layout.scale - PAD };
+}
+function nearestStoneAt(gx, gy) {
+  let best = null;
+  for (let r = 0; r < N; r++) {
+    for (let c = 0; c < N; c++) {
+      const t = topStone(G.board[r][c]);
+      if (!t) continue;
+      const rad = SIZES[t.size].radius + 0.06;
+      const d = Math.hypot(gx - c, gy - r);
+      if (d <= rad && (!best || d < best.d)) best = { r, c, d };
+    }
+  }
+  return best;
+}
+function cellToClient(r, c) {
+  const rect = boardCanvas.getBoundingClientRect();
+  return { x: rect.left + px(c), y: rect.top + py(r) };
+}
+
+function updateAim() {
+  if (!ptr.flick) { ptr.aim = null; return; }
+  const dx = ptr.startGx - ptr.curGx;
+  const dy = ptr.startGy - ptr.curGy;
+  const len = Math.hypot(dx, dy);
+  ptr.aim = { dx, dy, len, power: Math.min(1, len / MAX_DRAG) };
+}
+
+function onPointerDown(e) {
+  Sound.ensure();
+  if (e.pointerType === "mouse" && e.button !== 0) return;
+  if (e.cancelable) e.preventDefault();
+  const p = boardPoint(e);
+  ptr.down = true;
+  ptr.id = e.pointerId;
+  ptr.startX = e.clientX;
+  ptr.startY = e.clientY;
+  ptr.startGx = p.gx;
+  ptr.startGy = p.gy;
+  ptr.curGx = p.gx;
+  ptr.curGy = p.gy;
+  ptr.flick = null;
+  ptr.aim = null;
+  try { boardCanvas.setPointerCapture(e.pointerId); } catch (_) {}
+  if (G.uiMode === "flick") {
+    if (!canAct()) { toastTurnBlocked(); return; }
+    const cell = nearestStoneAt(p.gx, p.gy);
+    if (!cell) return;
+    const t = topStone(G.board[cell.r][cell.c]);
+    if (t.color !== myColor()) {
+      showToast("내 돌만 알까기 할 수 있어요!", 1300, true);
+      Sound.invalid();
+      return;
+    }
+    ptr.flick = { r: cell.r, c: cell.c };
+    updateAim();
+    requestDraw();
+  }
+}
+
+function onPointerMove(e) {
+  const p = boardPoint(e);
+  if (ptr.down && e.pointerId === ptr.id) {
+    ptr.curGx = p.gx;
+    ptr.curGy = p.gy;
+    if (ptr.flick) { updateAim(); requestDraw(); }
+    return;
+  }
+  if (e.pointerType === "mouse" && G.screen === "game") {
+    const r = Math.round(p.gy), c = Math.round(p.gx);
+    if (!hover || hover.r !== r || hover.c !== c) { hover = { r, c }; requestDraw(); }
+  }
+}
+
+function onPointerUp(e) {
+  if (!ptr.down || e.pointerId !== ptr.id) return;
+  ptr.down = false;
+  try { boardCanvas.releasePointerCapture(e.pointerId); } catch (_) {}
+  const p = boardPoint(e);
+  ptr.curGx = p.gx;
+  ptr.curGy = p.gy;
+  const moved = Math.hypot(e.clientX - ptr.startX, e.clientY - ptr.startY);
+  const flick = ptr.flick;
+  ptr.flick = null;
+  ptr.aim = null;
+
+  if (G.uiMode === "flick" && flick) {
+    updateAimFromVals();
+    const dx = ptr.startGx - ptr.curGx;
+    const dy = ptr.startGy - ptr.curGy;
+    const len = Math.hypot(dx, dy);
+    const power = Math.min(1, len / MAX_DRAG);
+    const speed = power * MAX_FLICK_SPEED;
+    requestDraw();
+    if (speed < 2.2) {
+      showToast("더 세게 당겼다 놓아야 날아가요!", 1300, true);
+      return;
+    }
+    performFlick(flick.r, flick.c, (dx / len) * speed, (dy / len) * speed);
+    return;
+  }
+  requestDraw();
+  if (moved > 16) return;
+  const r = Math.round(p.gy), c = Math.round(p.gx);
+  if (!inBounds(r, c)) return;
+  if (G.uiMode === "place") handleTapPlace(r, c);
+  else if (G.uiMode === "resize") handleTapResize(r, c);
+}
+function updateAimFromVals() {
+  const dx = ptr.startGx - ptr.curGx;
+  const dy = ptr.startGy - ptr.curGy;
+  const len = Math.hypot(dx, dy);
+  ptr.aim = { dx, dy, len, power: Math.min(1, len / MAX_DRAG) };
+}
+function onPointerCancel(e) {
+  if (e.pointerId !== ptr.id) return;
+  ptr.down = false;
+  ptr.flick = null;
+  ptr.aim = null;
+  requestDraw();
+}
+function onPointerLeave(e) {
+  if (e.pointerType === "mouse") { hover = null; requestDraw(); }
+}
+
+/* =====================================================================
+   이벤트 연결 / 초기화
+   ===================================================================== */
+function setUiMode(mode) {
+  if (G.status !== "playing") return;
+  G.uiMode = mode;
+  G.selected = null;
+  ptr.flick = null;
+  ptr.aim = null;
+  updateUI();
+  requestDraw();
+}
+
+function onSizeButton(size) {
+  if (!G.selected || !canAct()) return;
+  const { r, c } = G.selected;
+  performResize(r, c, size);
+}
+
+function wireEvents() {
+  $("btn-online").addEventListener("click", openOnlinePanel);
+  $("btn-online-back").addEventListener("click", closeOnlinePanel);
+  $("btn-create").addEventListener("click", createRoom);
+  $("btn-join").addEventListener("click", () => joinRoom($("input-code").value));
+  $("input-code").addEventListener("input", (e) => {
+    e.target.value = e.target.value.toUpperCase().replace(/[^A-Z0-9]/g, "").slice(0, 5);
+  });
+  $("input-code").addEventListener("keydown", (e) => { if (e.key === "Enter") joinRoom($("input-code").value); });
+  const nameInput = $("input-name");
+  nameInput.value = getNickStored();
+  nameInput.addEventListener("input", () => {
+    let v = nameInput.value.replace(/[\r\n]/g, " ");
+    if (v.length > 12) v = v.slice(0, 12);
+    if (v !== nameInput.value) nameInput.value = v;
+    saveNick(v);
+  });
+  nameInput.addEventListener("blur", () => { nameInput.value = saveNick(nameInput.value); });
+  $("btn-match").addEventListener("click", startMatch);
+  $("btn-match-cancel").addEventListener("click", cancelMatch);
+  $("btn-match-ai").addEventListener("click", matchGoAI);
+  $("btn-local").addEventListener("click", startLocalGame);
+  $("btn-ai").addEventListener("click", () => startAIGame("당신은 흑! AI와 한 판 시작!"));
+  $("btn-home").addEventListener("click", goHome);
+  $("btn-mute").addEventListener("click", () => { Sound.toggle(); updateUI(); });
+
+  document.querySelectorAll(".mode-btn").forEach((b) => b.addEventListener("click", () => setUiMode(b.dataset.mode)));
+  document.querySelectorAll(".size-btn").forEach((b) => b.addEventListener("click", () => onSizeButton(b.dataset.size)));
+  document.querySelectorAll("#react-row button").forEach((b) => b.addEventListener("click", () => sendReact(b.dataset.react)));
+
+  $("btn-undo").addEventListener("click", undoMove);
+  $("btn-rematch").addEventListener("click", requestRematch);
+  $("btn-copy-link").addEventListener("click", copyShareLink);
+  $("btn-wait-copy").addEventListener("click", copyShareLink);
+  $("btn-rules-modal").addEventListener("click", () => $("rules-modal").classList.remove("hidden"));
+  $("btn-rules-close").addEventListener("click", () => $("rules-modal").classList.add("hidden"));
+  $("rules-modal").addEventListener("click", (e) => { if (e.target === $("rules-modal")) $("rules-modal").classList.add("hidden"); });
+
+  $("btn-result-rematch").addEventListener("click", requestRematch);
+  $("btn-result-close").addEventListener("click", hideResultModal);
+  $("btn-result-home").addEventListener("click", goHome);
+
+  boardCanvas.addEventListener("pointerdown", onPointerDown);
+  boardCanvas.addEventListener("pointermove", onPointerMove);
+  boardCanvas.addEventListener("pointerup", onPointerUp);
+  boardCanvas.addEventListener("pointercancel", onPointerCancel);
+  boardCanvas.addEventListener("pointerleave", onPointerLeave);
+  boardCanvas.addEventListener("contextmenu", (e) => e.preventDefault());
+
+  document.addEventListener("pointerdown", () => Sound.ensure(), { capture: true, passive: true });
+  document.addEventListener("visibilitychange", () => {
+    if (!document.hidden && G.online && G.screen === "game") { G.online.lastPoll = 0; }
+  });
+  window.addEventListener("resize", () => resizeCanvas());
+}
+
+function init() {
+  wireEvents();
+  const wrap = boardCanvas.parentElement;
+  if (window.ResizeObserver) new ResizeObserver(() => resizeCanvas()).observe(wrap);
+  updateUI();
+
+  /* PWA 서비스 워커 */
+  if ("serviceWorker" in navigator) {
+    window.addEventListener("load", () => {
+      navigator.serviceWorker.register("./sw.js").catch(() => {});
+    });
+  }
+
+  /* ?room=CODE 초대 링크로 들어온 경우 자동 참여 시도 */
+  const roomParam = (qs.get("room") || "").trim().toUpperCase().replace(/[^A-Z0-9]/g, "");
+  if (roomParam) {
+    $("menu-card").classList.add("hidden");
+    $("online-panel").classList.remove("hidden");
+    $("input-code").value = roomParam.slice(0, 5);
+    joinRoom(roomParam.slice(0, 5));
+  }
+}
+
+/* 테스트/디버그용 훅 (읽기 전용 상태 + 좌표 변환) */
+window.__omok = {
+  get G() { return G; },
+  get match() { return match; },
+  get animatingNow() { return !!G.animating || !!tween || !!flickAnim; },
+  get tweenActive() { return !!tween; },
+  get flickActive() { return !!flickAnim; },
+  async animationIdle() { for (let i = 0; i < 200; i++) { if (!G.animating && !tween && !flickAnim) return true; await sleep(50); } return false; },
+  cellClient(r, c) { return cellToClient(r, c); },
+  get layoutInfo() { return { cssW: layout.cssW, scale: layout.scale }; },
+  blockedMap() { return blockedMap(G.board); },
+  topStone(r, c) { return topStone(G.board[r][c]); },
+  canPlace(r, c, color) { return canPlace(G.board, r, c, color); },
+  checkWin(board) { return checkWin(board || G.board); },
+  applyResize(board, r, c, color, size) { return applyResize(board, r, c, color, size); },
+  applyFlick(board, from, vx, vy) { return applyFlick(board, from, vx, vy); },
+  emptyBoard, cloneBoard, applyPlace, SIZES, N, PLACE_SIZE, WORKER_URL,
+  showToast,
+  setUiMode,
+};
+
+init();

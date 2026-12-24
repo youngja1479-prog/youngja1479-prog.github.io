@@ -1,0 +1,207 @@
+<!doctype html>
+<html lang="ko">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover">
+<meta name="theme-color" content="#8a5628">
+<meta name="description" content="병맛오목게임 — 돌을 얹고, 알까기로 튕기고, 돌을 거대하게 키우는 15×15 병맛 오목. 온라인 1:1 · 같은 폰 2인 · AI 대전.">
+<title>병맛오목게임</title>
+<link rel="manifest" href="./manifest.json">
+<link rel="icon" type="image/png" href="./icons/icon-192.png">
+<link rel="apple-touch-icon" href="./icons/apple-touch-icon.png">
+<link rel="stylesheet" href="./style.css">
+</head>
+<body>
+<div id="app">
+
+  <!-- ============================== 홈 ============================== -->
+  <section id="screen-home" class="screen active">
+    <div class="home-inner">
+      <header class="hero">
+        <div class="hero-kicker">15×15 · 5목 · 규칙은 병맛</div>
+        <h1 class="hero-title">병맛오목게임</h1>
+        <p class="hero-sub">돌을 얹고, 튕겨 날리고, 거대하게 키우는 오목</p>
+      </header>
+
+      <div class="nick-card">
+        <label for="input-name" class="nick-label">닉네임</label>
+        <input id="input-name" class="nick-input" maxlength="12" placeholder="닉네임 입력 (선택)" autocomplete="off" autocapitalize="off" spellcheck="false">
+      </div>
+
+      <div class="home-card" id="menu-card">
+        <h2>누구랑 둘까?</h2>
+        <button id="btn-online" class="big-btn primary" type="button">
+          <span class="big-ico">📡</span>
+          <span class="big-main">온라인 1:1 대전</span>
+          <span class="big-sub">방 코드 하나로 친구와 바로 연결</span>
+        </button>
+        <button id="btn-local" class="big-btn" type="button">
+          <span class="big-ico">👥</span>
+          <span class="big-main">같은 폰 2인 대전</span>
+          <span class="big-sub">한 기기에서 번갈아 두기 · 무르기 가능</span>
+        </button>
+        <button id="btn-ai" class="big-btn" type="button">
+          <span class="big-ico">🤖</span>
+          <span class="big-main">AI 대전</span>
+          <span class="big-sub">연습용 · AI도 얹고 튕기고 키워요</span>
+        </button>
+      </div>
+
+      <div class="home-card hidden" id="online-panel">
+        <h2>온라인 1:1</h2>
+        <button id="btn-create" class="big-btn primary" type="button">
+          <span class="big-ico">🏠</span>
+          <span class="big-main">방 만들기</span>
+          <span class="big-sub">방 코드와 초대 링크를 받아요</span>
+        </button>
+        <button id="btn-match" class="big-btn match-btn" type="button">
+          <span class="big-ico">⚡</span>
+          <span class="big-main">자동매치</span>
+          <span class="big-sub">대기 중인 상대와 바로 연결 · 10초 안에 없으면 AI 입장</span>
+        </button>
+        <div id="match-wait" class="match-wait hidden" role="status" aria-live="polite">
+          <div class="match-spinner" aria-hidden="true"></div>
+          <div class="match-title">상대 찾는 중...</div>
+          <div class="match-sub"><span id="match-count">10</span>초 후 AI 입장</div>
+          <div class="match-btns">
+            <button id="btn-match-ai" class="small-btn primary" type="button">바로 AI랑</button>
+            <button id="btn-match-cancel" class="small-btn" type="button">취소</button>
+          </div>
+        </div>
+        <div class="join-row">
+          <input id="input-code" class="code-input" maxlength="5" placeholder="방 코드 5자리" autocapitalize="characters" autocomplete="off" autocorrect="off" spellcheck="false" aria-label="방 코드">
+          <button id="btn-join" class="big-btn join-btn" type="button">참여</button>
+        </div>
+        <p id="online-msg" class="msg" role="status"></p>
+        <button id="btn-online-back" class="link-btn" type="button">← 돌아가기</button>
+      </div>
+
+      <details class="rules-card" id="home-rules">
+        <summary>병맛 규칙 한눈에 보기</summary>
+        <ul class="rules-list">
+          <li><b>기본</b> 15×15, <b>꼭대기 돌 색</b> 기준으로 가로·세로·대각선 5개 이상 이으면 승리. 동시에 5목이면 무승부. 새로 놓는 돌은 항상 <b>중간 크기</b>.</li>
+          <li><b>① 덮어 얹기</b> 빈 칸 또는 <b>상대의 1층 돌 위</b>에 얹기(돌돌 O). 2층 위엔 못 얹음(돌돌돌 X), 내 돌 위에도 못 얹음.</li>
+          <li><b>② 알까기</b> 내 돌을 당겼다 놓으면 1턴! 부딪힌 돌은 날아가고, 보드 밖으로 넘어가면 낙하. 멈추면 <i>“이유는 모르겠지만”</i> 가장 가까운 교차점으로 자동 정렬(최대 2층).</li>
+          <li><b>③ 크기 조절</b> 내 돌을 골라 <b>소/중/대</b>로 변경(1턴). <b>소</b>는 작고 가벼워 멀리 날아가고, <b>대</b>는 엄청 크고 무거워요.</li>
+          <li><b>대 돌</b>로 커지면 상하좌우 돌을 1칸씩 연쇄로 밀쳐냄(밖으로 밀리면 낙하). 대 돌의 <b>상하좌우 4칸은 빗금으로 막혀</b> 아무도 새 돌을 못 놓아요(주인 포함!). 줄이거나 밀려나면 풀림.</li>
+          <li>돌이 아무리 커도 5목 판정은 <b>1칸 = 1돌</b>.</li>
+        </ul>
+      </details>
+
+      <footer class="home-foot">PWA 지원 · 홈 화면에 추가해서 앱처럼 설치할 수 있어요</footer>
+    </div>
+  </section>
+
+  <!-- ============================== 게임 ============================== -->
+  <section id="screen-game" class="screen">
+    <header class="topbar">
+      <button id="btn-home" class="icon-btn" type="button" aria-label="홈으로">←</button>
+      <div class="topbar-title">병맛오목게임</div>
+      <button id="btn-mute" class="icon-btn" type="button" aria-label="소리 켜기/끄기">🔊</button>
+    </header>
+
+    <div class="game-layout">
+      <div class="board-col">
+        <div class="players-row">
+          <div id="chip-B" class="player-chip"><span class="stone-dot black"></span><span id="chip-B-name" class="chip-name">흑돌</span><span id="chip-B-tag" class="chip-tag"></span></div>
+          <div id="banner" class="turn-banner">흑 차례</div>
+          <div id="chip-W" class="player-chip"><span class="stone-dot white"></span><span id="chip-W-name" class="chip-name">백돌</span><span id="chip-W-tag" class="chip-tag"></span></div>
+        </div>
+
+        <div class="mode-row" role="tablist" aria-label="행동 모드">
+          <button class="mode-btn active" data-mode="place" type="button" role="tab">돌 놓기</button>
+          <button class="mode-btn" data-mode="flick" type="button" role="tab">알까기</button>
+          <button class="mode-btn" data-mode="resize" type="button" role="tab">크기 조절</button>
+        </div>
+
+        <div class="board-wrap">
+          <canvas id="board" aria-label="오목판"></canvas>
+          <div id="toast" class="toast" role="status" aria-live="polite"></div>
+          <div id="reaction-bubble" class="reaction-bubble hidden"></div>
+
+          <div id="waiting-overlay" class="board-overlay hidden">
+            <div class="overlay-card">
+              <div class="overlay-kicker">친구를 기다리는 중...</div>
+              <div class="wait-label">방 코드</div>
+              <div id="wait-code" class="wait-code">-----</div>
+              <div class="wait-link-wrap"><code id="wait-link" class="wait-link"></code></div>
+              <button id="btn-wait-copy" class="small-btn primary" type="button">초대 링크 복사</button>
+              <p class="overlay-note">친구가 코드를 입력하거나 링크를 열면 자동으로 시작돼요!</p>
+            </div>
+          </div>
+        </div>
+
+        <div class="size-row" id="size-row">
+          <span class="size-hint" id="size-hint">빈 칸이나 상대 1층 돌 위를 탭!</span>
+          <div class="size-btns">
+            <button class="size-btn" data-size="S" type="button" disabled>소</button>
+            <button class="size-btn" data-size="M" type="button" disabled>중</button>
+            <button class="size-btn" data-size="L" type="button" disabled>대</button>
+          </div>
+        </div>
+        <div id="status-line" class="status-line"></div>
+      </div>
+
+      <aside class="side-col">
+        <div id="online-box" class="panel online-box hidden">
+          <div class="room-row"><span class="room-label">방 코드</span><strong id="room-code" class="room-code">-----</strong></div>
+          <button id="btn-copy-link" class="small-btn" type="button">🔗 초대 링크 복사</button>
+          <div class="react-label">빠른 반응</div>
+          <div class="react-row" id="react-row">
+            <button data-react="ㅋㅋㅋ" type="button">ㅋㅋㅋ</button>
+            <button data-react="억까네" type="button">억까네</button>
+            <button data-react="정렬 개이득" type="button">정렬 개이득</button>
+            <button data-react="한 번만 더" type="button">한 번만 더</button>
+            <button data-react="미쳤다" type="button">미쳤다</button>
+          </div>
+        </div>
+
+        <div class="panel tips-box">
+          <div class="tips-title">이 모드에서 할 수 있는 것</div>
+          <p id="mode-info" class="mode-info"></p>
+          <p id="mode-warning" class="mode-warning hidden"></p>
+        </div>
+
+        <div class="panel actions-box">
+          <button id="btn-undo" class="big-btn hidden" type="button">↩ 한 수 되돌리기</button>
+          <button id="btn-rematch" class="big-btn primary hidden" type="button">다시 대전!</button>
+          <p id="rematch-note" class="msg hidden"></p>
+          <button id="btn-rules-modal" class="link-btn" type="button">병맛 규칙 다시 보기</button>
+        </div>
+      </aside>
+    </div>
+  </section>
+
+  <!-- 결과 모달 -->
+  <div id="result-modal" class="modal hidden" role="dialog" aria-modal="true" aria-labelledby="result-title">
+    <div class="modal-card result-card">
+      <div id="result-title" class="result-title">흑 승리!</div>
+      <div id="result-sub" class="result-sub"></div>
+      <div class="result-actions">
+        <button id="btn-result-rematch" class="big-btn primary" type="button">다시 대전</button>
+        <button id="btn-result-close" class="big-btn" type="button">판 보기</button>
+        <button id="btn-result-home" class="link-btn" type="button">홈으로</button>
+      </div>
+    </div>
+  </div>
+
+  <!-- 규칙 모달 -->
+  <div id="rules-modal" class="modal hidden" role="dialog" aria-modal="true" aria-labelledby="rules-title">
+    <div class="modal-card rules-modal-card">
+      <h2 id="rules-title">병맛 규칙 다시 보기</h2>
+      <ul class="rules-list">
+        <li><b>기본</b> 15×15, <b>꼭대기 돌 색</b> 기준 5개 이상 이으면 승리. 동시에 5목이면 무승부. 새 돌은 항상 중간 크기.</li>
+        <li><b>① 덮어 얹기</b> 빈 칸 또는 상대 1층 돌 위에 얹기(돌돌 O). 2층 위에 못 얹음(돌돌돌 X), 내 돌 위에도 못 얹음.</li>
+        <li><b>② 알까기</b> 내 돌을 당겼다 놓으면 1턴. 부딪힌 돌은 날아가고 보드 밖으로 나가면 낙하. 멈추면 가장 가까운 교차점으로 자동 정렬(최대 2층).</li>
+        <li><b>③ 크기 조절</b> 내 돌을 골라 소/중/대로 변경(1턴). 소는 작고 가볍게 멀리, 대는 엄청 크고 무겁게.</li>
+        <li><b>대 돌</b>은 상하좌우 돌을 1칸씩 연쇄로 밀쳐냄(밖으로 밀리면 낙하). 대 돌의 상하좌우 4칸은 빗금으로 막혀 아무도 새 돌을 못 놓음(주인 포함). 줄이거나 밀려나면 풀림.</li>
+        <li>돌 크기와 상관없이 5목 판정은 1칸 = 1돌.</li>
+      </ul>
+      <button id="btn-rules-close" class="big-btn primary" type="button">닫기</button>
+    </div>
+  </div>
+
+</div>
+<script type="module" src="./app.js"></script>
+</body>
+</html>
