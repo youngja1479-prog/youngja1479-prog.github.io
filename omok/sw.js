@@ -2,7 +2,7 @@
  * - 범위는 /omok/ 안쪽만. 다른 앱(/study/, /games/, /chat/)과 Worker API(다른 도메인)는 건드리지 않습니다.
  * - 네트워크 우선: 항상 최신 파일을 받고, 받은 걸 캐시에 저장. 오프라인이면 캐시로 동작.
  */
-const VERSION = "2";
+const VERSION = "3";
 const CACHE = "gkc-omok-v" + VERSION;
 const SCOPE = new URL("./", self.location.href).pathname;
 const SHELL = [
