@@ -325,8 +325,8 @@ button:disabled { cursor: default; }
 /* 모드 토글 — 보드 바로 위 */
 .mode-row {
   display: grid;
-  grid-template-columns: repeat(3, 1fr);
-  gap: 6px;
+  grid-template-columns: repeat(4, 1fr);
+  gap: 5px;
   background: rgba(214, 180, 128, 0.35);
   padding: 5px;
   border-radius: 16px;
@@ -337,10 +337,11 @@ button:disabled { cursor: default; }
   border: 1.5px solid transparent;
   border-radius: 12px;
   background: rgba(255, 250, 240, 0.55);
-  font-size: 14.5px;
+  font-size: 13.5px;
   font-weight: 800;
   color: var(--ink-soft);
-  padding: 4px 6px;
+  padding: 4px 2px;
+  white-space: nowrap;
   transition: all 0.12s ease;
 }
 .mode-btn.active {
