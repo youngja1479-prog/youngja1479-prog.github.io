@@ -8,7 +8,13 @@
      - 중(M)만 있는 칸: 최대 2층 (돌돌 O, 돌돌돌 X)
      - 대(L)가 들어 있는 칸: 최대 3층 (돌돌돌 O, 돌돌돌돌 X)
      - 알까기 자동 정렬: 손대지 않은(안 움직인) 기존 스택은 그 자리 그대로 유지,
-       움직인 돌만 빈 칸(1층)으로 정렬 → 정렬로 새 2층이 생기지 않음
+       움직인 돌은 가장 가까운 빈 칸(1층) 또는 1층 돌 위(2층)로 정렬 (소(S)·체스 기물 위 금지,
+       중 2층 · 대 3층 한도와 대 돌 막힌 칸은 그대로)
+   - 체스 변신(v8): 내 일반 꼭대기 돌 → 체스 기물 6종(K/Q/R/B/N/P) 중 랜덤 1개 (1턴)
+     내 체스 기물 → 일반 돌(M)로 되돌리기 (1턴) · 몇 번이든 반복 가능
+     체스 기물: 알까기 발사 불가(맞아서 튕겨 나가긴 함) · 크기 조절 불가 · 위에 얹기 불가
+     이동은 1턴, 상대 돌 칸으로 가면 그 칸 스택을 통째로 제거하고 기물이 그 칸에 자리한다.
+   돌 객체: {color:'B'|'W', size:'S'|'M'|'L'} + 체스 기물이면 chess:'K'|'Q'|'R'|'B'|'N'|'P'
    ===================================================================== */
 
 export const N = 15;
@@ -39,6 +45,37 @@ export const DIRS8 = [
   [1, 1],
 ];
 
+/* ---------------------------- 체스 기물 상수 ---------------------------- */
+export const CHESS_PIECES = ["K", "Q", "R", "B", "N", "P"];
+export const CHESS_NAMES = { K: "킹", Q: "퀸", R: "룩", B: "비숍", N: "나이트", P: "폰" };
+const CHESS_ORTHO = [[-1, 0], [1, 0], [0, -1], [0, 1]];
+const CHESS_DIAG = [[-1, -1], [-1, 1], [1, -1], [1, 1]];
+const CHESS_KNIGHT = [[-2, -1], [-2, 1], [-1, -2], [-1, 2], [1, -2], [1, 2], [2, -1], [2, 1]];
+
+export function isChess(stone) {
+  return !!(stone && stone.chess);
+}
+export function chessName(piece) {
+  return CHESS_NAMES[piece] || "";
+}
+/* 6종 중 하나를 균등(1/6) 확률로 뽑는다. 서버(Worker)에서는 crypto 로 서버 판정. */
+export function randomChessPiece() {
+  const n = CHESS_PIECES.length;
+  const c = typeof globalThis !== "undefined" ? globalThis.crypto : null;
+  if (c && typeof c.getRandomValues === "function") {
+    const buf = new Uint32Array(1);
+    const limit = Math.floor(4294967296 / n) * n;
+    do { c.getRandomValues(buf); } while (buf[0] >= limit);
+    return CHESS_PIECES[buf[0] % n];
+  }
+  return CHESS_PIECES[Math.floor(Math.random() * n)];
+}
+function copyStone(s) {
+  const o = { color: s.color, size: s.size };
+  if (s.chess) o.chess = s.chess;
+  return o;
+}
+
 export function emptyBoard() {
   const b = new Array(N);
   for (let r = 0; r < N; r++) {
@@ -55,7 +92,7 @@ export function cloneBoard(b) {
     const row = new Array(N);
     for (let c = 0; c < N; c++) {
       const cell = b[r][c];
-      row[c] = cell && cell.length ? cell.map((s) => ({ color: s.color, size: s.size })) : null;
+      row[c] = cell && cell.length ? cell.map(copyStone) : null;
     }
     out[r] = row;
   }
@@ -176,6 +213,7 @@ export function canPlace(board, r, c, color) {
   const cell = board[r][c];
   if (!cell || cell.length === 0) return { ok: true };
   const top = cell[cell.length - 1];
+  if (top.chess) return { ok: false, code: "chess_top", message: "체스 기물 위에는 못 얹어요!" };
   if (top.size === "S") return { ok: false, code: "small_top", message: "너무 작아서 위에 못 올려요!" };
   const hasL = cell.some((s) => s.size === "L");
   const maxH = hasL ? 3 : 2;
@@ -212,6 +250,7 @@ export function applyResize(board, r, c, color, newSize, layerIdx) {
   }
   const target = cell[idx];
   if (target.color !== color) return { ok: false, code: "notyours", message: "내 돌만 크기를 바꿀 수 있어요!" };
+  if (target.chess) return { ok: false, code: "chess_noresize", message: "체스 기물은 크기 조절 못 해!" };
   if (!SIZES[newSize]) return { ok: false, code: "badsize", message: "알 수 없는 크기예요." };
   if (target.size === newSize) return { ok: false, code: "same", message: "이미 그 크기예요!" };
 
@@ -230,11 +269,11 @@ export function applyResize(board, r, c, color, newSize, layerIdx) {
       const st = upper[k];
       const dest = nearestToppleCell(nb, r, c, st.size === "L");
       if (dest) {
-        nb[dest.r][dest.c] = [{ color: st.color, size: st.size }];
-        toppled.push({ color: st.color, size: st.size, from: [r, c], to: [dest.r, dest.c] });
+        nb[dest.r][dest.c] = [copyStone(st)];
+        toppled.push(Object.assign(copyStone(st), { from: [r, c], to: [dest.r, dest.c] }));
       } else {
         fellCount += 1;
-        toppled.push({ color: st.color, size: st.size, from: [r, c], to: null });
+        toppled.push(Object.assign(copyStone(st), { from: [r, c], to: null }));
       }
     }
   }
@@ -256,7 +295,7 @@ export function applyResize(board, r, c, color, newSize, layerIdx) {
         const mr = r + dr * (k + 1), mc = c + dc * (k + 1);
         const stones = nb[fr][fc];
         nb[fr][fc] = null;
-        const copy = stones.map((s) => ({ color: s.color, size: s.size }));
+        const copy = stones.map(copyStone);
         if (inBounds(mr, mc)) {
           nb[mr][mc] = stones;
           pushed.push({ fr, fc, tr: mr, tc: mc, stones: copy });
@@ -294,6 +333,7 @@ function canHostRelocated(board, r, c, moved, noStack) {
   if (len === 0) return true;
   if (noStack) return false;
   const top = cell[len - 1];
+  if (top.chess) return false; /* 체스 기물 위엔 못 얹음 */
   if (top.size === "S") return false; /* 소 돌 위엔 못 얹음 */
   const hostHasL = cell.some((s) => s.size === "L");
   const maxH = hostHasL ? 3 : 2;
@@ -354,7 +394,7 @@ function relocateBlockedStones(grid, pushed, opts) {
       ev.tc = best.c;
       byTarget.set(best.r + "," + best.c, ev);
     } else {
-      const ev2 = { fr: vr, fc: vc, tr: best.r, tc: best.c, stones: stones.map((s) => ({ color: s.color, size: s.size })) };
+      const ev2 = { fr: vr, fc: vc, tr: best.r, tc: best.c, stones: stones.map(copyStone) };
       if (pushed) pushed.push(ev2);
       byTarget.set(best.r + "," + best.c, ev2);
     }
@@ -374,12 +414,32 @@ function canSnapBig(grid, r, c) {
   return true;
 }
 
-/* 자동 정렬은 빈 칸(1층)으로만 — 돌이 이미 있는 칸에 겹쳐 2층을 만들지 않는다 */
-function canSnapSmall(grid, r, c) {
+/* 자동 정렬 빈 칸 전용 — 받침돌 소(S) 토플·비상용 (기존 v6 규칙: 빈 칸 1층으로만) */
+function canSnapEmpty(grid, r, c) {
   if (!inBounds(r, c)) return false;
   const cell = grid[r][c];
-  if (cell && cell.length) return false; /* 빈 칸으로만 (2층 안 생김) */
+  if (cell && cell.length) return false;
   if (isBlockedCell(grid, r, c)) return false; /* 대 돌의 주변 8칸 막힌 칸 금지 */
+  return true;
+}
+
+/* v8 자동 정렬 목적지: 빈 칸(1층) 또는 1층 돌 위(2층) — 움직인 돌만 대상.
+   - 막힌 칸(대 돌 주변 8칸) 금지
+   - 꼭대기가 소(S)인 칸 금지 (small_top)
+   - 꼭대기가 체스 기물인 칸 금지 (no stacking on chess)
+   - 층수 한도: 중(M)만 있는 칸 2층까지 · 대(L) 포함 칸 3층까지 (넘으면 금지)
+   - 대(L) 돌은 빈 칸에만 (canSnapBig) */
+function canSnapMoved(grid, r, c, stone) {
+  if (!inBounds(r, c)) return false;
+  if (isBlockedCell(grid, r, c)) return false;
+  const cell = grid[r][c];
+  if (!cell || !cell.length) return true;
+  if (stone && stone.size === "L") return false;
+  const top = cell[cell.length - 1];
+  if (top.size === "S") return false;
+  if (top.chess) return false;
+  const maxH = cell.some((s) => s.size === "L") ? 3 : 2;
+  if (cell.length >= maxH) return false;
   return true;
 }
 
@@ -387,7 +447,7 @@ function canSnapSmall(grid, r, c) {
    8칸 이웃(체비쇼프 거리 1)부터 바깥 링으로 넓혀 가며 가장 가까운 빈·안 막힌 칸을 찾는다.
    대(L) 돌은 주변 8칸까지 비어 있어야 한다(canSnapBig). 같은 링 안에서는 유클리드 거리 → 행·열 오름차순. */
 function nearestToppleCell(grid, r0, c0, isBig) {
-  const ok = isBig ? canSnapBig : canSnapSmall;
+  const ok = isBig ? canSnapBig : canSnapEmpty;
   for (let ring = 1; ring < N; ring++) {
     let best = null;
     for (let rr = r0 - ring; rr <= r0 + ring; rr++) {
@@ -447,6 +507,7 @@ function hasRoomAt(grid, r, c) {
   const cell = grid[r][c];
   if (!cell || !cell.length) return true;
   const top = cell[cell.length - 1];
+  if (top.chess) return false;
   if (top.size === "S") return false;
   return cell.length < maxStackHeight(cell);
 }
@@ -456,6 +517,7 @@ export function validateFlickSource(board, r, c, color) {
   const t = topStone(board[r][c]);
   if (!t) return { ok: false, code: "empty", message: "그 자리에 돌이 없어요!" };
   if (t.color !== color) return { ok: false, code: "notyours", message: "내 돌만 알까기 할 수 있어요!" };
+  if (t.chess) return { ok: false, code: "chess_noflick", message: "넘어져서 알까기 못 해!" };
   return { ok: true };
 }
 
@@ -554,6 +616,7 @@ export class FlickSim {
       stacked: false,
       fallen: false,
       moved: false, /* 실제로 움직였거나 부딪힌 돌 = true. false 면 원래 칸·스택 그대로 보존 */
+      chess: s.chess || null, /* 체스 기물도 일반 돌처럼 물리 충돌·낙하·정렬된다 (보존 시 기물 유지) */
       r0: y,
       c0: x,
     };
@@ -594,7 +657,7 @@ export class FlickSim {
         b.fallen = true;
         b.vx = 0;
         b.vy = 0;
-        this.falls.push({ x: b.x, y: b.y, color: b.color, size: b.size });
+        this.falls.push({ x: b.x, y: b.y, color: b.color, size: b.size, chess: b.chess || null });
       }
     }
 
@@ -700,11 +763,12 @@ export class FlickSim {
     const snaps = [];
     const pushSnap = (b, r, c) => {
       if (!grid[r][c]) grid[r][c] = [];
-      grid[r][c].push({ color: b.color, size: b.size });
+      grid[r][c].push(copyStone(b));
       snaps.push({
         id: b.id,
         color: b.color,
         size: b.size,
+        chess: b.chess || null,
         fromX: b.x,
         fromY: b.y,
         toR: r,
@@ -724,7 +788,8 @@ export class FlickSim {
     stationary.sort((p, q) => p.r0 - q.r0 || p.c0 - q.c0 || p.stackLayer - q.stackLayer);
     for (const b of stationary) pushSnap(b, b.r0, b.c0);
 
-    /* 2) 움직인 돌만 자동 정렬 — 항상 빈 칸(1층)으로. 보존된 스택·다른 돌 위에 새로 얹지 않는다. */
+    /* 2) 움직인 돌만 자동 정렬 — 가장 가까운 빈 칸(1층) 또는 1층 돌 위(2층).
+       소(S)·체스 기물 위, 막힌 칸, 층수 한도(중 2층 · 대 3층)를 넘으면 그 칸은 못 쓴다. */
     const list = [];
     for (const b of movers) {
       const nx = clampInt(Math.round(b.x), 0, N - 1);
@@ -738,7 +803,7 @@ export class FlickSim {
     /* 대 돌을 먼저 자리 잡는다 — 막힌 칸 규칙이 대 돌 기준이므로, 대 돌이 서로 주변 8칸 안에
        들어오거나(체비쇼프 거리 < 2) 다른 돌 위에 얹히지 않게 한 다음, 나머지 돌이 대 돌의
        주변 8칸(막힌 칸)을 피해 정렬한다.
-       ★ 움직인 돌의 자동 정렬은 빈 칸(1층)으로만 — 새 2층을 만들지 않는다. */
+       ★ v8: 움직인 돌의 자동 정렬은 빈 칸(1층) 또는 1층 돌 위(2층)까지 허용 — 3층은 기존 한도(대 포함 칸) 안에서만. */
     const bigs = list.filter((it) => it.b.size === "L");
     const others = list.filter((it) => it.b.size !== "L");
     for (const it of bigs) {
@@ -750,7 +815,7 @@ export class FlickSim {
           c = best.c;
         } else {
           /* 이론상 예외: 빈·안 막힌 칸이라도 */
-          const alt = nearestSnapCell(it.b.x, it.b.y, (rr, cc) => canSnapSmall(grid, rr, cc));
+          const alt = nearestSnapCell(it.b.x, it.b.y, (rr, cc) => canSnapEmpty(grid, rr, cc));
           if (alt) {
             r = alt.r;
             c = alt.c;
@@ -767,18 +832,14 @@ export class FlickSim {
     }
     for (const it of others) {
       let r = it.ny, c = it.nx;
-      if (!canSnapSmall(grid, r, c)) {
-        const best = nearestSnapCell(it.b.x, it.b.y, (rr, cc) => canSnapSmall(grid, rr, cc));
+      if (!canSnapMoved(grid, r, c, it.b)) {
+        const best = nearestSnapCell(it.b.x, it.b.y, (rr, cc) => canSnapMoved(grid, rr, cc, it.b));
         if (best) {
           r = best.r;
           c = best.c;
         } else {
           /* 이론상 예외: 빈·안 막힌 칸이 하나도 없을 때 — 빈 칸이라도 찾아 안전망 재배치에 맡긴다 */
-          const anyEmpty = nearestSnapCell(it.b.x, it.b.y, (rr, cc) => {
-            if (!inBounds(rr, cc)) return false;
-            const cl = grid[rr][cc];
-            return !cl || !cl.length;
-          });
+          const anyEmpty = nearestSnapCell(it.b.x, it.b.y, (rr, cc) => canSnapEmpty(grid, rr, cc));
           if (anyEmpty) {
             r = anyEmpty.r;
             c = anyEmpty.c;
@@ -827,5 +888,164 @@ export function applyFlick(board, from, vx, vy) {
     eliminated: sim.falls.length,
     vx: v.vx,
     vy: v.vy,
+  };
+}
+
+/* =====================================================================
+   체스 변신 (v8)
+   - 변신: 내 일반 꼭대기 돌 → 체스 기물 6종 중 랜덤 1개 (1턴)
+   - 되돌리기: 내 체스 기물 → 일반 돌(M) (1턴) · 몇 번이든 반복 가능 (잠금 없음)
+   - 이미 체스 기물이면 다시 변신하는 게 아니라 되돌리기가 된다.
+   ===================================================================== */
+export function validateTransform(board, r, c, color) {
+  if (!inBounds(r, c)) return { ok: false, code: "out", message: "보드 밖이에요!" };
+  const t = topStone(board[r][c]);
+  if (!t) return { ok: false, code: "empty", message: "그 자리에 돌이 없어요!" };
+  if (t.color !== color) return { ok: false, code: "notyours", message: "내 돌만 변신할 수 있어요!" };
+  return { ok: true, action: t.chess ? "revert" : "transform", prevPiece: t.chess || null };
+}
+
+/* piece 를 생략/null 로 부르면 6종 중 랜덤(1/6). Worker 서버 판정은 이 경로를 쓴다. */
+export function applyTransform(board, r, c, color, piece) {
+  const v = validateTransform(board, r, c, color);
+  if (!v.ok) return v;
+  const nb = cloneBoard(board);
+  const cell = nb[r][c];
+  const top = cell[cell.length - 1];
+  const layer = cell.length;
+  if (top.chess) {
+    const prevPiece = top.chess;
+    cell[cell.length - 1] = { color: top.color, size: "M" };
+    return { ok: true, action: "revert", board: nb, piece: null, prevPiece, color, r, c, layer };
+  }
+  const p = CHESS_PIECES.includes(piece) ? piece : randomChessPiece();
+  cell[cell.length - 1] = { color: top.color, size: "M", chess: p };
+  return { ok: true, action: "transform", board: nb, piece: p, prevPiece: null, color, r, c, layer };
+}
+
+/* =====================================================================
+   체스 기물 이동 (1턴)
+   - K: 8방향 1칸 · Q: 8방향 레이 · R: 상하좌우 레이 · B: 대각선 레이
+   - N: (±2,±1)/(±1,±2) L자 — 돌을 뛰어넘음
+   - P: 상하좌우 4방향 1칸 빈 칸으로 이동, 대각선 4방향 1칸의 상대 꼭대기 돌만 잡기 (색 구분 없음)
+   - 목적지: 빈 칸(막힌 칸이면 불가) 또는 상대 꼭대기 돌이 있는 칸(잡기 — 막힌 칸이라도 가능)
+   - 잡으면 그 칸 스택을 통째로 제거하고 기물이 그 칸에 단독으로 자리한다.
+   - 기물이 깔린 돌 위에 있었으면 기물만 떠나고 아래 돌(들)은 남는다.
+   ===================================================================== */
+export function validateChessMove(board, r, c, tr, tc, color) {
+  if (!inBounds(r, c) || !inBounds(tr, tc)) return { ok: false, code: "out", message: "보드 밖이에요!" };
+  const t = topStone(board[r][c]);
+  if (!t || !t.chess) return { ok: false, code: "notchess", message: "움직일 체스 기물이 없어요!" };
+  if (t.color !== color) return { ok: false, code: "notyours", message: "내 체스 기물만 움직일 수 있어요!" };
+  if (tr === r && tc === c) return { ok: false, code: "same", message: "같은 칸이에요!" };
+  const piece = t.chess;
+  const dr = tr - r, dc = tc - c;
+  const adr = Math.abs(dr), adc = Math.abs(dc);
+
+  if (piece === "K") {
+    if (Math.max(adr, adc) !== 1) return { ok: false, code: "bad_move", message: "킹은 주변 8칸 1칸만 갈 수 있어요!" };
+  } else if (piece === "Q") {
+    if (!(dr === 0 || dc === 0 || adr === adc)) return { ok: false, code: "bad_move", message: "퀸은 가로·세로·대각선으로만 가요!" };
+  } else if (piece === "R") {
+    if (!(dr === 0 || dc === 0)) return { ok: false, code: "bad_move", message: "룩은 가로·세로로만 가요!" };
+  } else if (piece === "B") {
+    if (!(adr === adc)) return { ok: false, code: "bad_move", message: "비숍은 대각선으로만 가요!" };
+  } else if (piece === "N") {
+    if (!((adr === 1 && adc === 2) || (adr === 2 && adc === 1))) return { ok: false, code: "bad_move", message: "나이트는 L자(2·1칸)로만 뛰어요!" };
+  } else if (piece === "P") {
+    /* 폰: 상하좌우 4방향 1칸 빈 칸 이동 · 대각선 4방향 1칸 상대 돌 잡기 (색 구분 없음) */
+    if (adr + adc === 1) {
+      if (topStone(board[tr][tc])) return { ok: false, code: "bad_move", message: "폰은 상하좌우 빈 칸으로만 1칸 이동해요!" };
+    } else if (adr === 1 && adc === 1) {
+      const tt = topStone(board[tr][tc]);
+      if (!tt || tt.color === color) return { ok: false, code: "bad_move", message: "폰은 대각선 1칸의 상대 돌만 잡아요!" };
+    } else {
+      return { ok: false, code: "bad_move", message: "폰은 상하좌우 1칸 이동·대각선 1칸 잡기만 해요!" };
+    }
+  } else {
+    return { ok: false, code: "bad_move", message: "알 수 없는 기물이에요!" };
+  }
+
+  /* 레이 기물 경로: 목적지 전까지의 칸은 비어 있어야 (첫 점유 칸에서 멈춤) */
+  if (piece === "Q" || piece === "R" || piece === "B") {
+    const sr = Math.sign(dr), sc = Math.sign(dc);
+    let rr = r + sr, cc = c + sc;
+    while (rr !== tr || cc !== tc) {
+      if (topStone(board[rr][cc])) return { ok: false, code: "blocked_path", message: "가로막는 돌이 있어서 못 지나가요!" };
+      rr += sr;
+      cc += sc;
+    }
+  }
+
+  const tCell = board[tr][tc];
+  const tTop = topStone(tCell);
+  if (tTop) {
+    if (tTop.color === color) return { ok: false, code: "own", message: "내 돌이 있는 칸으로는 못 가요!" };
+    /* 잡기: 막힌 칸이라도 상대 돌이 있는 자기 칸이면 가능 — 잡힌 칸 스택은 통째로 사라진다 */
+    return { ok: true, piece, capture: true, wholeStack: tCell.length >= 2, stackSize: tCell.length, color, fromR: r, fromC: c, toR: tr, toC: tc };
+  }
+  if (isBlocked(board, tr, tc)) return { ok: false, code: "blocked", message: "막힌 칸으로는 못 가요!" };
+  return { ok: true, piece, capture: false, wholeStack: false, stackSize: 0, color, fromR: r, fromC: c, toR: tr, toC: tc };
+}
+
+/* 기물의 합법 이동 목록: [{r, c, capture, wholeStack}] (UI 하이라이트 · AI 공용) */
+export function chessLegalMoves(board, r, c, color) {
+  if (!inBounds(r, c)) return [];
+  const t = topStone(board[r][c]);
+  if (!t || !t.chess || t.color !== color) return [];
+  const piece = t.chess;
+  const cand = [];
+  const add = (rr, cc) => { if (inBounds(rr, cc)) cand.push([rr, cc]); };
+  if (piece === "K") {
+    for (const [a, b] of DIRS8) add(r + a, c + b);
+  } else if (piece === "N") {
+    for (const [a, b] of CHESS_KNIGHT) add(r + a, c + b);
+  } else if (piece === "P") {
+    for (const [a, b] of CHESS_ORTHO) add(r + a, c + b); /* 이동 4방향 */
+    for (const [a, b] of CHESS_DIAG) add(r + a, c + b); /* 잡기 4방향 */
+  } else {
+    const dirs = piece === "R" ? CHESS_ORTHO : piece === "B" ? CHESS_DIAG : DIRS8;
+    for (const [a, b] of dirs) {
+      for (let k = 1; ; k++) {
+        const rr = r + a * k, cc = c + b * k;
+        if (!inBounds(rr, cc)) break;
+        cand.push([rr, cc]);
+        if (topStone(board[rr][cc])) break; /* 첫 점유 칸에서 멈춤 (그 칸이 잡기 후보) */
+      }
+    }
+  }
+  const out = [];
+  for (const [rr, cc] of cand) {
+    const v = validateChessMove(board, r, c, rr, cc, color);
+    if (v.ok) out.push({ r: rr, c: cc, capture: v.capture, wholeStack: v.wholeStack });
+  }
+  return out;
+}
+
+export function applyChessMove(board, r, c, tr, tc, color) {
+  const v = validateChessMove(board, r, c, tr, tc, color);
+  if (!v.ok) return v;
+  const nb = cloneBoard(board);
+  const srcCell = nb[r][c];
+  const stone = srcCell.pop(); /* 꼭대기 기물만 떠난다 — 아래 돌(들)은 남는다 */
+  const leftBehind = srcCell.length;
+  if (!srcCell.length) nb[r][c] = null;
+  const dstCell = nb[tr][tc];
+  const captured = dstCell && dstCell.length ? dstCell.map(copyStone) : [];
+  nb[tr][tc] = [stone]; /* 상대 스택은 통째로 제거, 기물이 그 칸에 단독으로 */
+  return {
+    ok: true,
+    board: nb,
+    piece: stone.chess,
+    color,
+    fromR: r,
+    fromC: c,
+    toR: tr,
+    toC: tc,
+    capture: captured.length > 0,
+    captured,
+    capturedCount: captured.length,
+    wholeStack: captured.length >= 2,
+    leftBehind,
   };
 }

@@ -7,6 +7,8 @@ import {
   emptyBoard, cloneBoard, inBounds, topStone, topColor, blockedMap,
   checkWin, canPlace, applyPlace, applyResize, FlickSim, applyFlick,
   validateFlickSource, MAX_FLICK_SPEED, blockedViolations, maxStackHeight,
+  CHESS_PIECES, chessName, randomChessPiece, validateTransform, applyTransform,
+  validateChessMove, applyChessMove, chessLegalMoves,
 } from "./engine.js";
 
 const qs = new URLSearchParams(location.search);
@@ -108,8 +110,9 @@ const G = {
   winner: null,
   winLines: [],
   lastMove: null,
-  uiMode: "place", /* place | flick | resize */
-  selected: null, /* {r,c} 크기 조절 대상 */
+  uiMode: "place", /* place | flick | resize | transform */
+  selected: null, /* {r,c,layer?} 크기 조절 대상 */
+  chessSel: null, /* {r,c} 이동할 내 체스 기물 선택 */
   animating: false,
   history: [],
   online: null, /* {code, token, color, seq, lastReactionAt, lastPoll, timer} */
@@ -318,7 +321,33 @@ function stepTween(now) {
 }
 
 /* ------------------------------ 돌 그리기 ------------------------------ */
-function drawStoneRad(x, y, rad, color, alpha = 1) {
+const CHESS_GLYPHS = { K: "♚", Q: "♛", R: "♜", B: "♝", N: "♞", P: "♟" };
+/* 체스 기물 글리프: 흑 돌 위엔 밝은 기호 + 어두운 테두리, 백 돌 위엔 어두운 기호 + 밝은 테두리 */
+function drawChessGlyph(x, y, rad, color, chess) {
+  const g = CHESS_GLYPHS[chess];
+  if (!g) return;
+  ctx.save();
+  ctx.font = `900 ${Math.round(rad * 1.48)}px "Segoe UI Symbol", "Noto Sans Symbols 2", "DejaVu Sans", "Arial Unicode MS", system-ui, sans-serif`;
+  ctx.textAlign = "center";
+  ctx.textBaseline = "middle";
+  const gy = y + rad * 0.05;
+  ctx.lineJoin = "round";
+  if (color === "B") {
+    ctx.lineWidth = Math.max(1.2, rad * 0.1);
+    ctx.strokeStyle = "rgba(0, 0, 0, 0.9)";
+    ctx.strokeText(g, x, gy);
+    ctx.fillStyle = "#fff6df";
+    ctx.fillText(g, x, gy);
+  } else {
+    ctx.lineWidth = Math.max(1.2, rad * 0.1);
+    ctx.strokeStyle = "rgba(255, 252, 244, 0.95)";
+    ctx.strokeText(g, x, gy);
+    ctx.fillStyle = "#231407";
+    ctx.fillText(g, x, gy);
+  }
+  ctx.restore();
+}
+function drawStoneRad(x, y, rad, color, alpha = 1, chess = null) {
   ctx.save();
   ctx.globalAlpha = alpha;
   ctx.beginPath();
@@ -346,10 +375,19 @@ function drawStoneRad(x, y, rad, color, alpha = 1) {
   ctx.ellipse(x - rad * 0.32, y - rad * 0.38, rad * 0.28, rad * 0.17, -0.6, 0, Math.PI * 2);
   ctx.fillStyle = color === "B" ? "rgba(255,255,255,0.26)" : "rgba(255,255,255,0.9)";
   ctx.fill();
+  if (chess) {
+    /* 체스 기물 표시: 금빛 얇은 테두리 + 기물 글리프 */
+    ctx.beginPath();
+    ctx.arc(x, y, rad * 0.99, 0, Math.PI * 2);
+    ctx.lineWidth = Math.max(1.4, rad * 0.075);
+    ctx.strokeStyle = color === "B" ? "rgba(255, 213, 74, 0.95)" : "rgba(170, 105, 20, 0.95)";
+    ctx.stroke();
+    drawChessGlyph(x, y, rad, color, chess);
+  }
   ctx.restore();
 }
-function drawStone(x, y, size, color, alpha = 1, scaleMul = 1) {
-  drawStoneRad(x, y, SIZES[size].radius * layout.scale * scaleMul, color, alpha);
+function drawStone(x, y, size, color, alpha = 1, scaleMul = 1, chess = null) {
+  drawStoneRad(x, y, SIZES[size].radius * layout.scale * scaleMul, color, alpha, chess);
 }
 function drawPip(x, y, alpha = 1, label = "2", sizeMul = 1) {
   const rad = Math.max(8, layout.scale * 0.17) * sizeMul;
@@ -392,7 +430,7 @@ function drawCellAt(cell, r, c, alpha = 1) {
   const cx = px(c), cy = py(r);
   const n = cell.length;
   if (n === 1) {
-    drawStone(cx, cy, cell[0].size, cell[0].color, alpha);
+    drawStone(cx, cy, cell[0].size, cell[0].color, alpha, 1, cell[0].chess || null);
     return;
   }
   const offs = stackOffsets(n);
@@ -410,7 +448,7 @@ function drawCellAt(cell, r, c, alpha = 1) {
       ctx.stroke();
       ctx.restore();
     }
-    drawStone(sx, sy, cell[i].size, cell[i].color, alpha);
+    drawStone(sx, sy, cell[i].size, cell[i].color, alpha, 1, cell[i].chess || null);
   }
   const top = cell[n - 1];
   const tp = offs[n - 1];
@@ -510,6 +548,63 @@ function drawMarker(r, c, color) {
   ctx.restore();
 }
 
+function drawChessSelection() {
+  if (!G.chessSel) return;
+  const { r, c } = G.chessSel;
+  const t = topStone(G.board[r] && G.board[r][c]);
+  if (!t || !t.chess) return;
+  const s = layout.scale;
+  /* 선택된 기물 링 */
+  const rad = SIZES[t.size].radius * s + s * 0.14;
+  ctx.save();
+  ctx.setLineDash([s * 0.16, s * 0.1]);
+  ctx.lineWidth = Math.max(2.5, s * 0.08);
+  ctx.strokeStyle = "#ffd54a";
+  ctx.shadowColor = "rgba(0,0,0,0.45)";
+  ctx.shadowBlur = 4;
+  ctx.beginPath();
+  ctx.arc(px(c), py(r), rad, 0, Math.PI * 2);
+  ctx.stroke();
+  ctx.restore();
+  /* 합법 이동 칸: 빈 칸 = 초록 점 · 잡기 = 빨간 링 */
+  const moves = chessSelectionMoves();
+  for (const m of moves) {
+    const mx = px(m.c), my = py(m.r);
+    if (m.capture) {
+      const tt = topStone(G.board[m.r][m.c]);
+      const rr = SIZES[tt ? tt.size : "M"].radius * s + s * 0.1;
+      ctx.save();
+      ctx.lineWidth = Math.max(2.6, s * 0.085);
+      ctx.strokeStyle = "#e03a25";
+      ctx.shadowColor = "rgba(0,0,0,0.35)";
+      ctx.shadowBlur = 3;
+      ctx.beginPath();
+      ctx.arc(mx, my, rr, 0, Math.PI * 2);
+      ctx.stroke();
+      ctx.restore();
+    } else {
+      ctx.save();
+      ctx.beginPath();
+      ctx.arc(mx, my, Math.max(4.5, s * 0.17), 0, Math.PI * 2);
+      ctx.fillStyle = "rgba(46, 170, 76, 0.88)";
+      ctx.fill();
+      ctx.lineWidth = Math.max(1.2, s * 0.035);
+      ctx.strokeStyle = "rgba(255,255,255,0.9)";
+      ctx.stroke();
+      ctx.restore();
+    }
+  }
+}
+
+function chessSelectionMoves() {
+  if (!G.chessSel) return [];
+  if (G.uiMode !== "place" || !canAct()) return [];
+  const sel = G.chessSel;
+  const t = topStone(G.board[sel.r] && G.board[sel.r][sel.c]);
+  if (!t || !t.chess || t.color !== myColor()) return [];
+  return chessLegalMoves(G.board, sel.r, sel.c, myColor());
+}
+
 function drawBackground() {
   const W = layout.cssW;
   ctx.setTransform(layout.dpr, 0, 0, layout.dpr, 0, 0);
@@ -548,9 +643,12 @@ function draw(now) {
   drawWinLines(G.winLines);
 
   /* 마지막 수 표시 */
-  if (G.lastMove && (G.lastMove.type === "place" || G.lastMove.type === "resize") && G.status !== "finished") {
-    drawMarker(G.lastMove.r, G.lastMove.c, G.lastMove.color);
+  if (G.lastMove && G.status !== "finished") {
+    if (G.lastMove.type === "place" || G.lastMove.type === "resize") drawMarker(G.lastMove.r, G.lastMove.c, G.lastMove.color);
+    else if (G.lastMove.type === "chess_move") drawMarker(G.lastMove.toR, G.lastMove.toC, G.lastMove.color);
   }
+  /* 체스 기물 이동 선택 + 합법 이동 칸 하이라이트 */
+  if (G.uiMode === "place" && G.chessSel) drawChessSelection();
   /* 크기 조절 선택 링 (고른 층의 돌 위치에 그린다) */
   if (G.uiMode === "resize" && G.selected) {
     const { r, c } = G.selected;
@@ -576,7 +674,7 @@ function draw(now) {
   if (ptr.flick && ptr.aim) drawAim();
 
   /* 마우스 호버 고스트 (돌 놓기) */
-  if (hover && G.uiMode === "place" && canAct() && inBounds(hover.r, hover.c) && !ptr.down) {
+  if (hover && G.uiMode === "place" && canAct() && !G.chessSel && inBounds(hover.r, hover.c) && !ptr.down) {
     const chk = canPlace(G.board, hover.r, hover.c, myColor());
     if (chk.ok) {
       drawStone(px(hover.c), py(hover.r), PLACE_SIZE, myColor(), 0.42);
@@ -728,7 +826,7 @@ function drawFallAnims(fa, now) {
     if (t >= 1) { fa.fallAnims.splice(i, 1); continue; }
     const gx = f.x + (f.x < 7 ? -0.35 : 0.35) * t;
     const gy = f.y + (f.y < 7 ? -0.2 : 0.2) * t + 0.9 * t * t;
-    drawStone(px(gx), py(gy), f.size, f.color, Math.max(0, 1 - t * 1.05), 1 - 0.8 * t);
+    drawStone(px(gx), py(gy), f.size, f.color, Math.max(0, 1 - t * 1.05), 1 - 0.8 * t, f.chess || null);
   }
 }
 function drawFlickFrame(now) {
@@ -742,7 +840,7 @@ function drawFlickFrame(now) {
         const [dx, dy] = stackOffsetPx(b.stackSize, (b.stackLayer || 1) - 1);
         ox = dx; oy = dy;
       }
-      drawStone(px(b.x) + ox, py(b.y) + oy, b.size, b.color);
+      drawStone(px(b.x) + ox, py(b.y) + oy, b.size, b.color, 1, 1, b.chess || null);
     }
     for (const b of fa.sim.bodies) {
       if (b.fallen) continue;
@@ -773,7 +871,7 @@ function drawFlickFrame(now) {
         const s = arr[i];
         const gx = s.fromX + (s.toC - s.fromX) * t;
         const gy = s.fromY + (s.toR - s.fromY) * t;
-        drawStone(px(gx) + offs[i][0] * layout.scale, py(gy) + offs[i][1] * layout.scale, s.size, s.color);
+        drawStone(px(gx) + offs[i][0] * layout.scale, py(gy) + offs[i][1] * layout.scale, s.size, s.color, 1, 1, s.chess || null);
       }
     }
     drawFallAnims(fa, now);
@@ -825,7 +923,7 @@ function drawPushedStack(x, y, stones) {
   const n = stones.length;
   const offs = stackOffsets(n);
   for (let i = 0; i < n; i++) {
-    drawStone(x + offs[i][0] * layout.scale, y + offs[i][1] * layout.scale, stones[i].size, stones[i].color);
+    drawStone(x + offs[i][0] * layout.scale, y + offs[i][1] * layout.scale, stones[i].size, stones[i].color, 1, 1, stones[i].chess || null);
   }
 }
 function animateResize(before, res, r, c, fromSize, toSize, layerIdx) {
@@ -874,8 +972,8 @@ function animateResize(before, res, r, c, fromSize, toSize, layerIdx) {
         for (let i = 0; i < n; i++) {
           if (hasToppledAbove && i > idx) continue;
           const sx = cx + offs[i][0] * layout.scale, sy = cy + offs[i][1] * layout.scale;
-          if (i === idx) drawStoneRad(sx, sy, rad, cell[i].color);
-          else drawStone(sx, sy, cell[i].size, cell[i].color);
+          if (i === idx) drawStoneRad(sx, sy, rad, cell[i].color, 1, cell[i].chess || null);
+          else drawStone(sx, sy, cell[i].size, cell[i].color, 1, 1, cell[i].chess || null);
         }
         /* 받침돌이 소로 작아져 굴러떨어지는 위층 돌들 */
         for (const tp of toppled) {
@@ -886,12 +984,12 @@ function animateResize(before, res, r, c, fromSize, toSize, layerIdx) {
             let dx = 0, dy = 0;
             if (m === dl) dx = -1; else if (m === dr) dx = 1; else if (m === dt) dy = -1; else dy = 1;
             const ex = c + dx * e * 2.2, ey = r + dy * e * 2.2;
-            drawStone(px(ex), py(ey), tp.size, tp.color, Math.max(0, 1 - e * 0.95), 1 - 0.55 * e);
+            drawStone(px(ex), py(ey), tp.size, tp.color, Math.max(0, 1 - e * 0.95), 1 - 0.55 * e, tp.chess || null);
           } else {
             const [tr, tc] = tp.to;
             const gx = c + (tc - c) * e;
             const gy = r + (tr - r) * e - Math.sin(e * Math.PI) * 0.28;
-            drawStone(px(gx), py(gy), tp.size, tp.color);
+            drawStone(px(gx), py(gy), tp.size, tp.color, 1, 1, tp.chess || null);
           }
         }
         /* 밀려나는 돌들 */
@@ -903,7 +1001,7 @@ function animateResize(before, res, r, c, fromSize, toSize, layerIdx) {
             const gx = ev.fc + (dc / len) * extra;
             const gy = ev.fr + (dr / len) * extra;
             for (const st of ev.stones) {
-              drawStone(px(gx), py(gy), st.size, st.color, Math.max(0, 1 - e * 0.95), 1 - 0.55 * e);
+              drawStone(px(gx), py(gy), st.size, st.color, Math.max(0, 1 - e * 0.95), 1 - 0.55 * e, st.chess || null);
             }
           } else {
             const fx = px(ev.fc), fy = py(ev.fr);
@@ -956,14 +1054,16 @@ function toastTurnBlocked() {
 }
 
 const MODE_INFO = {
-  place: "<b>빈 교차점</b>, 또는 <b>1층 돌 위(내 돌·상대 돌 모두)</b>에 얹기(돌돌 O). <b>소(S)</b> 위엔 얹기 불가 · <b>중(M)</b> 최대 2층 · <b>대(L)</b> 포함 칸 최대 3층! 대돌 주변 8칸(대각선 포함, 빗금)은 못 놓아요.",
-  flick: "내 돌을 <b>뒤로 당겼다 놓으면 알까기</b>! 1턴을 쓰고, 부딪힌 돌은 날아가요. 멈추면 ‘이유는 모르겠지만’ 움직인 돌만 빈 칸(1층)으로 자동 정렬 (안 건드린 스택 유지)!",
-  resize: "내 돌을 탭해 고르고 <b>소/중/대</b> 선택(1턴). 깔려 있는 내 돌도 층을 골라 크기 변경 가능! 대는 엄청 무겁고 주변 8칸(대각선 포함) 돌을 1칸씩 연쇄로 밀쳐내요. 소는 가볍고 멀리 날아가요. 받침돌을 소로 줄이면 위 돌이 굴러떨어져요!",
+  place: "<b>빈 교차점</b>, 또는 <b>1층 돌 위(내 돌·상대 돌 모두)</b>에 얹기(돌돌 O). <b>소(S)</b> 위엔 얹기 불가 · <b>중(M)</b> 최대 2층 · <b>대(L)</b> 포함 칸 최대 3층! 대돌 주변 8칸(대각선 포함, 빗금)은 못 놓아요. <b>내 체스 기물을 탭하면 이동</b>할 수 있어요(1턴, 초록 점=이동·빨간 링=통째로 잡기)! 체스 기물 위엔 못 얹어요.",
+  flick: "내 돌을 <b>뒤로 당겼다 놓으면 알까기</b>! 1턴을 쓰고, 부딪힌 돌은 날아가요. 멈추면 ‘이유는 모르겠지만’ 움직인 돌만 가장 가까운 <b>빈 칸(1층) 또는 1층 돌 위(2층)</b>로 자동 정렬 (안 건드린 스택 유지, 소(S)·체스 위엔 못 얹고 중 2층·대 3층 한도 유지)! <b>체스 기물은 알까기 발사 불가 (단, 맞아서 튕겨 나가긴 함!)</b>",
+  resize: "내 돌을 탭해 고르고 <b>소/중/대</b> 선택(1턴). 깔려 있는 내 돌도 층을 골라 크기 변경 가능! 대는 엄청 무겁고 주변 8칸(대각선 포함) 돌을 1칸씩 연쇄로 밀쳐내요. 소는 가볍고 멀리 날아가요. 받침돌을 소로 줄이면 위 돌이 굴러떨어져요! <b>체스 기물은 크기 조절 못 해!</b>",
+  transform: "내 <b>일반 꼭대기 돌</b>을 탭하면 1턴으로 <b>체스 기물 6종(킹·퀸·룩·비숍·나이트·폰) 중 랜덤</b> 변신! 내 <b>체스 기물</b>을 탭하면 1턴으로 <b>일반 돌(M)로 되돌아와</b> 몇 번이든 다시 뽑을 수 있어요. 이동은 놓기 모드에서 기물을 탭(1턴 · 폰은 상하좌우 1칸 이동·대각선 4방향 1칸 잡기), 상대 돌 칸으로 가면 스택을 <b>통째로 잡기</b>!",
 };
 const MODE_WARN = {
-  place: "대돌 주변 8칸(대각선 포함, 빗금)은 주인도 못 놓아요! 소 돌 위에는 못 얹어요!",
-  flick: "돌을 너무 세게 튕기면 보드 밖으로 떨어져 증발해요!",
-  resize: "대로 키우면 주변 8칸(대각선 포함) 돌이 밀려나고, 내 돌도 그 주변 8칸이 막혀요!",
+  place: "대돌 주변 8칸(대각선 포함, 빗금)은 주인도 못 놓아요! 소 돌·체스 기물 위에는 못 얹어요!",
+  flick: "돌을 너무 세게 튕기면 보드 밖으로 떨어져 증발해요! 체스 기물은 발사 불가(맞아서 날아가긴 해요)",
+  resize: "대로 키우면 주변 8칸(대각선 포함) 돌이 밀려나고, 내 돌도 그 주변 8칸이 막혀요! 체스 기물은 크기 조절 불가",
+  transform: "변신·되돌리기 모두 1턴 소모! 체스 기물은 알까기 발사·크기 조절 불가, 위에 얹기 불가(맞아서 날아가긴 해요)",
 };
 
 /* 차례 배너 문구: '나 차례 · 내 차례!' 처럼 차례가 두 번 겹치지 않게 */
@@ -1013,11 +1113,11 @@ function updateUI() {
   const selCell = G.selected ? G.board[G.selected.r][G.selected.c] : null;
   const selIdx = selCell ? (G.selected.layer == null ? selCell.length - 1 : G.selected.layer) : -1;
   const selStone = selCell ? selCell[selIdx] || null : null;
-  const mineLayers = selCell ? myLayerIndices(selCell, myColor()) : [];
-  const canResize = G.uiMode === "resize" && canAct() && !!selStone && selStone.color === myColor();
+  const mineLayers = selCell ? myResizableLayers(selCell, myColor()) : [];
+  const canResize = G.uiMode === "resize" && canAct() && !!selStone && selStone.color === myColor() && !selStone.chess;
   document.querySelectorAll(".size-btn").forEach((b) => {
     b.disabled = !canResize;
-    b.classList.toggle("current", !!selStone && selStone.size === b.dataset.size);
+    b.classList.toggle("current", !!selStone && !selStone.chess && selStone.size === b.dataset.size);
   });
   /* 층 선택 버튼 (내 돌이 2개 이상 쌓인 칸에서만 표시) */
   const layerRow = $("layer-row");
@@ -1033,9 +1133,12 @@ function updateUI() {
     });
   }
   let hint = "";
-  if (G.uiMode === "place") hint = "빈 칸 또는 1층 돌 위(내 돌·상대 돌)를 탭!";
-  else if (G.uiMode === "flick") hint = "내 돌을 뒤로 당겼다 놓으면 알까기!";
-  else if (!selStone) hint = "크기를 바꿀 내 돌을 탭하세요 (1턴)";
+  if (G.uiMode === "place") {
+    if (G.chessSel) hint = "기물 이동: 초록 점(이동)·빨간 링(잡기)을 탭! (다시 탭하면 취소)";
+    else hint = "빈 칸 또는 1층 돌 위를 탭! 내 체스 기물은 탭해 이동(1턴)";
+  } else if (G.uiMode === "flick") hint = "내 돌을 뒤로 당겼다 놓으면 알까기! 체스 기물은 발사 불가";
+  else if (G.uiMode === "transform") hint = "변신할 내 일반 돌 · 되돌릴 내 체스 기물을 탭! (1턴)";
+  else if (!selStone) hint = "크기를 바꿀 내 돌을 탭하세요 (1턴) · 체스 기물은 불가";
   else hint = `${selStone.color === "B" ? "흑" : "백"} 돌(${SIZES[selStone.size].label}) · ${selIdx + 1}층 → 새 크기를 고르세요`;
   $("size-hint").textContent = hint;
 
@@ -1051,7 +1154,7 @@ function updateUI() {
     if (G.status === "waiting") statusLine = "친구가 입장하면 자동으로 시작돼요";
     else statusLine = `방 코드 ${G.online ? G.online.code : ""} · ${G.round}라운드`;
   } else if (G.mode === "local") statusLine = "같은 폰에서 번갈아 둬요 · 무르기는 사이드 버튼";
-  else statusLine = `당신은 ${G.aiHuman === "B" ? "흑" : "백"}! AI는 ${aiColor() === "B" ? "흑" : "백"}으로 두며 얹기·알까기·크기 조절도 해요`;
+  else statusLine = `당신은 ${G.aiHuman === "B" ? "흑" : "백"}! AI는 ${aiColor() === "B" ? "흑" : "백"}으로 두며 얹기·알까기·크기 조절·체스 변신도 해요`;
   $("status-line").textContent = statusLine;
 
   /* 온라인 박스 */
@@ -1167,6 +1270,7 @@ function pushHistory() {
 
 function clearSelection() {
   G.selected = null;
+  G.chessSel = null;
 }
 
 /* 지금 고른 층의 돌 (layer 생략 시 꼭대기) */
@@ -1186,13 +1290,21 @@ function myLayerIndices(cell, color) {
   return out;
 }
 
+/* 크기 조절 대상이 될 수 있는 내 돌 층 (체스 기물은 크기 조절 불가) */
+function myResizableLayers(cell, color) {
+  const out = [];
+  if (!cell) return out;
+  for (let i = 0; i < cell.length; i++) if (cell[i].color === color && !cell[i].chess) out.push(i);
+  return out;
+}
+
 function finishLocalMove(board, mover, lastMove) {
   const w = checkWin(board);
   G.board = board;
   G.lastMove = lastMove;
   G.winner = w.winner;
   G.winLines = w.lines;
-  G.selected = null;
+  clearSelection();
   G.animating = false;
   if (w.winner) {
     G.status = "finished";
@@ -1211,6 +1323,34 @@ function finishLocalMove(board, mover, lastMove) {
 async function handleTapPlace(r, c) {
   if (!canAct()) { toastTurnBlocked(); return; }
   const color = myColor();
+  /* 체스 기물 선택 중: 합법 이동 칸이면 이동, 다른 내 기물이면 선택 변경, 그 외엔 선택 해제 */
+  if (G.chessSel) {
+    const sel = G.chessSel;
+    const moves = chessSelectionMoves();
+    const mv = moves.find((m) => m.r === r && m.c === c);
+    if (mv) { await performChessMove(sel.r, sel.c, r, c); return; }
+    const tt = topStone(G.board[r][c]);
+    if (tt && tt.chess && tt.color === color && !(r === sel.r && c === sel.c)) {
+      G.chessSel = { r, c };
+      Sound.place();
+      updateUI();
+      requestDraw();
+      return;
+    }
+    G.chessSel = null;
+    updateUI();
+    requestDraw();
+    return;
+  }
+  /* 내 체스 기물을 탭하면 이동 선택 */
+  const cellTop = topStone(G.board[r][c]);
+  if (cellTop && cellTop.chess && cellTop.color === color) {
+    G.chessSel = { r, c };
+    Sound.place();
+    updateUI();
+    requestDraw();
+    return;
+  }
   const chk = canPlace(G.board, r, c, color);
   if (!chk.ok) {
     showToast(chk.code === "blocked" ? blockedToastMessage() : chk.message, 1500, true);
@@ -1237,8 +1377,10 @@ async function handleTapResize(r, c) {
   const cell = G.board[r][c];
   if (!cell || !cell.length) { showToast("그 자리에 돌이 없어요. 내 돌을 탭하세요!", 1300, true); Sound.invalid(); return; }
   const my = myColor();
-  const mine = myLayerIndices(cell, my);
-  if (!mine.length) { showToast("내 돌이 있는 칸을 골라 주세요!", 1300, true); Sound.invalid(); return; }
+  const allMine = myLayerIndices(cell, my);
+  if (!allMine.length) { showToast("내 돌이 있는 칸을 골라 주세요!", 1300, true); Sound.invalid(); return; }
+  const mine = myResizableLayers(cell, my);
+  if (!mine.length) { showToast("체스 기물은 크기 조절 못 해!", 1400, true); Sound.invalid(); return; }
   const topMine = mine[mine.length - 1];
   if (mine.length === 1) {
     /* 내 돌이 하나면 깔려 있어도 그 층을 바로 선택 */
@@ -1298,6 +1440,60 @@ async function performFlick(r, c, vx, vy) {
   finishLocalMove(fin.board, color, { type: "flick", r, c, color, vx: fin.vx, vy: fin.vy, eliminated: fin.eliminated });
 }
 
+/* ------------------------------ 체스 변신 / 이동 ------------------------------ */
+function transformToastText(res) {
+  if (res && res.action === "revert") return "일반 돌로 되돌아왔다!";
+  return `체스 ${chessName(res ? res.piece : "")}(으)로 변신!`;
+}
+function chessMoveToastText(lm) {
+  const nm = chessName(lm && lm.piece);
+  if (lm && lm.capture && lm.wholeStack) return `통째로 잡았다! ${nm}의 기습!`;
+  return `${nm}이(가) 상대 돌을 잡았다!`;
+}
+
+/* 변신 모드: 내 일반 꼭대기 돌 → 체스 랜덤 / 내 체스 기물 → 일반 돌(M) 되돌리기 (둘 다 1턴) */
+async function handleTapTransform(r, c) {
+  if (!canAct()) { toastTurnBlocked(); return; }
+  const color = myColor();
+  const cell = G.board[r][c];
+  const top = topStone(cell);
+  if (!top) { showToast("그 자리에 돌이 없어요!", 1300, true); Sound.invalid(); return; }
+  if (top.color !== color) { showToast("내 돌만 변신할 수 있어요!", 1300, true); Sound.invalid(); return; }
+  if (G.mode === "online") {
+    clearSelection();
+    await onlineSendMove({ type: "transform", r, c });
+    return;
+  }
+  const res = applyTransform(G.board, r, c, color);
+  if (!res.ok) { showToast(res.message, 1400, true); Sound.invalid(); return; }
+  pushHistory();
+  clearSelection();
+  if (res.action === "revert") Sound.place(); else Sound.snap();
+  showToast(transformToastText(res), 1500);
+  finishLocalMove(res.board, color, { type: "transform", r, c, color, action: res.action, piece: res.piece, prevPiece: res.prevPiece, layer: res.layer });
+}
+
+/* 체스 기물 이동 (1턴): 놓기 모드에서 내 기물을 선택한 뒤 초록 점/빨간 링 칸을 탭 */
+async function performChessMove(r, c, tr, tc) {
+  if (!canAct()) { toastTurnBlocked(); return; }
+  const color = myColor();
+  const v = validateChessMove(G.board, r, c, tr, tc, color);
+  if (!v.ok) { showToast(v.message, 1400, true); Sound.invalid(); return; }
+  if (G.mode === "online") {
+    clearSelection();
+    await onlineSendMove({ type: "chess_move", r, c, toR: tr, toC: tc });
+    return;
+  }
+  pushHistory();
+  const res = applyChessMove(G.board, r, c, tr, tc, color);
+  if (!res.ok) { showToast(res.message, 1400, true); Sound.invalid(); return; }
+  clearSelection();
+  if (res.capture) Sound.clack(0);
+  Sound.place();
+  if (res.capture) showToast(chessMoveToastText({ piece: res.piece, capture: res.capture, wholeStack: res.wholeStack }), 1700);
+  finishLocalMove(res.board, color, { type: "chess_move", r, c, toR: tr, toC: tc, color, piece: res.piece, capture: res.capture, wholeStack: res.wholeStack, capturedCount: res.capturedCount, leftBehind: res.leftBehind });
+}
+
 function undoMove() {
   if (G.mode === "online" || G.animating) return;
   if (!G.history.length) return;
@@ -1354,6 +1550,8 @@ const AI_RESIZE_CAP = 20; /* 한 수당 applyResize 최대 실행 */
 const AI_RESIZE_L_CAP = 12;
 const AI_RESIZE_S_CAP = 8;
 const AI_NOISE = 1.2; /* 동점 흔들림 */
+const AI_CHESS_MOVE_CAP = 36; /* 한 수당 체스 이동 후보 최대 */
+const AI_TRANSFORM_CAP = 4; /* 한 수당 체스 변신 후보 최대 */
 
 /* eval/승리 칸 탐색용 공유 스크래치 버퍼 (한 번에 한 보드만 로드해 사용) */
 const AI_CELLS = N * N;
@@ -1361,16 +1559,18 @@ const aiInfo = (() => {
   const top = new Uint8Array(AI_CELLS); /* 0 없음 · 1 B · 2 W */
   const len = new Uint8Array(AI_CELLS); /* 칸 층수 */
   const topS = new Uint8Array(AI_CELLS); /* 꼭대기가 소(S) → 더 못 얹음 */
+  const topChess = new Uint8Array(AI_CELLS); /* 꼭대기가 체스 기물 → 더 못 얹음 */
   const hasL = new Uint8Array(AI_CELLS); /* 어느 층이든 대(L) 포함 */
   const blocked = new Uint8Array(AI_CELLS); /* 대 돌 주변 8칸 막힘 */
-  return { top, len, topS, hasL, blocked };
+  return { top, len, topS, topChess, hasL, blocked };
 })();
 
 function aiLoadInfo(board) {
-  const { top, len, topS, hasL, blocked } = aiInfo;
+  const { top, len, topS, topChess, hasL, blocked } = aiInfo;
   top.fill(0);
   len.fill(0);
   topS.fill(0);
+  topChess.fill(0);
   hasL.fill(0);
   blocked.fill(0);
   for (let r = 0; r < N; r++) {
@@ -1382,6 +1582,7 @@ function aiLoadInfo(board) {
       top[i] = t.color === "B" ? 1 : 2;
       len[i] = cell.length;
       if (t.size === "S") topS[i] = 1;
+      if (t.chess) topChess[i] = 1;
       for (let k = 0; k < cell.length; k++) {
         if (cell[k].size === "L") { hasL[i] = 1; break; }
       }
@@ -1422,13 +1623,13 @@ function aiWouldWinAt(info, r, c, colId) {
 
 /* color 가 다음 수에 '놓기'로 즉시 이길 수 있는 모든 칸 (합법 배치 = 덮어쓰기 포함) */
 function aiWinningCells(info, color) {
-  const { top, len, topS, hasL, blocked } = info;
+  const { top, len, topS, topChess, hasL, blocked } = info;
   const colId = color === "B" ? 1 : 2;
   const out = [];
   for (let r = 0; r < N; r++) {
     for (let c = 0; c < N; c++) {
       const i = r * N + c;
-      if (blocked[i] || topS[i] || top[i] === colId) continue;
+      if (blocked[i] || topS[i] || topChess[i] || top[i] === colId) continue;
       const maxH = hasL[i] ? 3 : 2;
       if (len[i] >= maxH) continue;
       if (aiWouldWinAt(info, r, c, colId)) out.push({ r, c });
@@ -1438,13 +1639,13 @@ function aiWinningCells(info, color) {
 }
 
 function aiEvalInfo(info, me, opp) {
-  const { top, len, topS, hasL, blocked } = info;
+  const { top, len, topS, topChess, hasL, blocked } = info;
   const meId = me === "B" ? 1 : 2;
   const oppId = opp === "B" ? 1 : 2;
   let sm = 0, so = 0;
   /* 그 색이 그 칸에 이어 놓을 수 있는 열린 끝인지 */
   const endOpen = (i, colId) => {
-    if (blocked[i] || topS[i] || top[i] === colId) return false;
+    if (blocked[i] || topS[i] || topChess[i] || top[i] === colId) return false;
     return len[i] < (hasL[i] ? 3 : 2);
   };
   for (let d = 0; d < 4; d++) {
@@ -1515,6 +1716,7 @@ function aiResizeCandidates(board, ai, human, oppWins) {
       for (let idx = 0; idx < clen; idx++) {
         const s = cell[idx];
         if (s.color !== ai) continue;
+        if (s.chess) continue; /* 체스 기물은 크기 조절 불가 */
         const isTop = idx === clen - 1;
         let oppAbove = false;
         for (let k = idx + 1; k < clen; k++) if (cell[k].color === human) { oppAbove = true; break; }
@@ -1553,9 +1755,15 @@ function aiResizeCandidates(board, ai, human, oppWins) {
 }
 
 /* 알까기 후보: 상대 위협 돌(즉시 승리 라인·2+ 런·내 5목 가로막는 돌)을 직접 겨냥한다. */
-function aiFlickCandidates(board, ai, human, oppWins) {
+function aiFlickCandidates(board, ai, human, oppWins, oppChessWins) {
   const heat = new Map();
   const addHeat = (r, c, h) => { const k = r * N + c; heat.set(k, (heat.get(k) || 0) + h); };
+  if (oppChessWins) {
+    for (const w of oppChessWins) {
+      addHeat(w.r, w.c, 900); /* 상대 체스 기물 레이 위협 */
+      addHeat(w.toR, w.toC, 300);
+    }
+  }
   /* (1) 상대 즉시 승리 라인에 참여한 상대 돌 */
   for (const w of oppWins) {
     for (const [dr, dc] of AI_DIRS) {
@@ -1613,14 +1821,18 @@ function aiFlickCandidates(board, ai, human, oppWins) {
   }
   if (!heat.size) return [];
   const sources = [];
-  for (let r = 0; r < N; r++) for (let c = 0; c < N; c++) if (topColor(board, r, c) === ai) sources.push({ r, c });
+  for (let r = 0; r < N; r++) for (let c = 0; c < N; c++) {
+    const st = topStone(board[r][c]);
+    if (st && st.color === ai && !st.chess) sources.push({ r, c }); /* 체스 기물은 알까기 발사 불가 */
+  }
   if (!sources.length) return [];
   const targets = Array.from(heat.entries())
     .map(([k, h]) => ({ r: Math.floor(k / N), c: k % N, h }))
     .sort((a, b) => b.h - a.h || a.r - b.r || a.c - b.c);
   const out = [];
   const seen = new Set();
-  const cap = oppWins.length ? AI_FLICK_CAP_THREAT : AI_FLICK_CAP;
+  const hasChessThreat = !!(oppChessWins && oppChessWins.length);
+  const cap = oppWins.length || hasChessThreat ? AI_FLICK_CAP_THREAT : AI_FLICK_CAP;
   for (const t of targets) {
     const srcs = sources
       .map((s) => ({ r: s.r, c: s.c, d: Math.hypot(t.c - s.c, t.r - s.r) }))
@@ -1643,7 +1855,140 @@ function aiFlickCandidates(board, ai, human, oppWins) {
 function aiStripMove(c) {
   if (c.type === "place") return { type: "place", r: c.r, c: c.c };
   if (c.type === "flick") return { type: "flick", r: c.r, c: c.c, vx: c.vx, vy: c.vy };
+  if (c.type === "chess_move") return { type: "chess_move", r: c.r, c: c.c, toR: c.toR, toC: c.toC };
+  if (c.type === "transform") return { type: "transform", r: c.r, c: c.c };
   return { type: "resize", r: c.r, c: c.c, size: c.size, layer: c.layer };
+}
+
+/* 체스 기물 이동이 내 색 colId 의 5목을 완성하는지 (출발 칸을 비우고 도착 칸에 기물이 올라선 보드 기준) */
+function aiWouldWinByMove(board, fromR, fromC, toR, toC, colId) {
+  const at = (r, c) => {
+    if (r < 0 || r >= N || c < 0 || c >= N) return 0;
+    if (r === fromR && c === fromC) {
+      const cell = board[r][c];
+      if (cell && cell.length >= 2) {
+        const s = cell[cell.length - 2];
+        return s.color === "B" ? 1 : 2;
+      }
+      return 0;
+    }
+    if (r === toR && c === toC) return colId;
+    const t = topStone(board[r][c]);
+    return t ? (t.color === "B" ? 1 : 2) : 0;
+  };
+  for (let d = 0; d < 4; d++) {
+    const dr = AI_DIRS[d][0], dc = AI_DIRS[d][1];
+    let n = 1;
+    for (let s = 1; s <= 4; s++) {
+      if (at(toR + dr * s, toC + dc * s) !== colId) break;
+      n++;
+    }
+    for (let s = 1; s <= 4 && n < 5; s++) {
+      if (at(toR - dr * s, toC - dc * s) !== colId) break;
+      n++;
+    }
+    if (n >= 5) return true;
+  }
+  return false;
+}
+
+/* 그 색의 체스 기물 중 다음 수에 이동으로 바로 5목을 완성하는 수 (없으면 빈 배열) */
+function aiChessImmediateWins(board, color) {
+  const colId = color === "B" ? 1 : 2;
+  const out = [];
+  for (let r = 0; r < N; r++) {
+    for (let c = 0; c < N; c++) {
+      const t = topStone(board[r][c]);
+      if (!t || !t.chess || t.color !== color) continue;
+      for (const m of chessLegalMoves(board, r, c, color)) {
+        if (aiWouldWinByMove(board, r, c, m.r, m.c, colId)) {
+          out.push({ r, c, toR: m.r, toC: m.c });
+          break;
+        }
+      }
+    }
+  }
+  return out;
+}
+
+/* AI 체스 이동 후보: 잡기(스택 통째로·상대 위협·기물)에 가산점, 그 외는 평가로 */
+function aiChessMoveCandidates(board, ai, human, oppWins, oppChessWins) {
+  const threatSet = new Set(oppWins.map((w) => w.r * N + w.c));
+  const chessThreatSrc = new Set(oppChessWins.map((w) => w.r * N + w.c));
+  const out = [];
+  for (let r = 0; r < N; r++) {
+    for (let c = 0; c < N; c++) {
+      const t = topStone(board[r][c]);
+      if (!t || !t.chess || t.color !== ai) continue;
+      for (const m of chessLegalMoves(board, r, c, ai)) {
+        let bonus = 0;
+        if (m.capture) {
+          const cap = board[m.r][m.c];
+          const n = cap ? cap.length : 0;
+          /* 큰 스택 통째로 잡기 우선 — 1층 190 · 2층 340 · 3층 490 수준 */
+          bonus += 40 + n * 150;
+          if (cap && cap.some((s) => s.size === "L")) bonus += 60;
+          if (cap && cap.some((s) => s.chess)) bonus += 70;
+          if (threatSet.has(m.r * N + m.c)) bonus += 80;
+          if (chessThreatSrc.has(m.r * N + m.c)) bonus += 240;
+        }
+        out.push({ type: "chess_move", r, c, toR: m.r, toC: m.c, bonus });
+      }
+    }
+  }
+  out.sort((a, b) => b.bonus - a.bonus || a.r - b.r || a.c - b.c);
+  return out.slice(0, AI_CHESS_MOVE_CAP);
+}
+
+/* AI 체스 변신 후보: 내 일반 꼭대기 돌 → 6종 랜덤 기대값.
+   — 되돌리기는 후보에 넣지 않는다 (무의미한 변신↔되돌리기 반복 방지).
+   — 기대 잡기 가치가 유의미한 칸만 본다. */
+function aiTransformCandidates(board, ai, human) {
+  const colId = ai === "B" ? 1 : 2;
+  const seeds = [];
+  for (let r = 0; r < N; r++) {
+    for (let c = 0; c < N; c++) {
+      const cell = board[r][c];
+      const t = topStone(cell);
+      if (!t || t.chess || t.color !== ai) continue;
+      let heat = 0;
+      for (let rr = Math.max(0, r - 6); rr <= Math.min(N - 1, r + 6); rr++) {
+        for (let cc = Math.max(0, c - 6); cc <= Math.min(N - 1, c + 6); cc++) {
+          if (topColor(board, rr, cc) === human) heat += 1;
+        }
+      }
+      if (heat > 0) seeds.push({ r, c, heat });
+    }
+  }
+  seeds.sort((a, b) => b.heat - a.heat || a.r - b.r || a.c - b.c);
+  const out = [];
+  for (const sd of seeds.slice(0, 8)) {
+    let sum = 0, winPieces = 0;
+    for (const piece of CHESS_PIECES) {
+      const nb = cloneBoard(board);
+      const cl = nb[sd.r][sd.c];
+      cl[cl.length - 1] = { color: ai, size: "M", chess: piece };
+      let best = 0;
+      for (const m of chessLegalMoves(nb, sd.r, sd.c, ai)) {
+        if (aiWouldWinByMove(nb, sd.r, sd.c, m.r, m.c, colId)) { best = Math.max(best, 70); break; }
+        if (m.capture) {
+          const cap = nb[m.r][m.c];
+          const cnt = cap ? cap.length : 0;
+          let val = 12 + cnt * 12;
+          if (cap && cap.some((s) => s.chess)) val += 14;
+          if (cap && cap.some((s) => s.size === "L")) val += 8;
+          best = Math.max(best, val);
+        }
+      }
+      if (best >= 70) winPieces += 1;
+      sum += best;
+    }
+    const exp = sum / CHESS_PIECES.length;
+    /* 기대값이 잡기 1돌 수준(≈16) 이상일 때만 후보로 — 평범한 칸 변신 남발 방지 */
+    if (exp >= 16) out.push({ type: "transform", r: sd.r, c: sd.c, bonus: exp * 30 + winPieces * 60 });
+  }
+  out.sort((a, b) => b.bonus - a.bonus || a.r - b.r || a.c - b.c);
+  return out.slice(0, AI_TRANSFORM_CAP);
 }
 
 function pickAIMove(board, ai, human) {
@@ -1652,13 +1997,14 @@ function pickAIMove(board, ai, human) {
   for (let r = 0; r < N; r++) {
     for (let c = 0; c < N; c++) {
       const i = r * N + c;
-      if (info.blocked[i] || info.topS[i]) continue;
+      if (info.blocked[i] || info.topS[i] || info.topChess[i]) continue;
       const maxH = info.hasL[i] ? 3 : 2;
       if (info.len[i] >= maxH) continue;
       legal.push({ r, c });
     }
   }
   const oppWins = aiWinningCells(info, human);
+  const oppChessWins = aiChessImmediateWins(board, human);
 
   const best = { win: null, safe: null, unsafe: null };
   const evalMove = (nb, mv, bonus) => {
@@ -1670,7 +2016,8 @@ function pickAIMove(board, ai, human) {
       return;
     }
     const ni = aiLoadInfo(nb);
-    const threats = aiWinningCells(ni, human).length;
+    /* 상대 즉시 승리 위협: 놓기(덮어쓰기 포함) + 체스 기물 이동 5목 */
+    const threats = aiWinningCells(ni, human).length + (aiChessImmediateWins(nb, human).length ? 1 : 0);
     const cand = Object.assign({}, mv, { score: aiEvalInfo(ni, ai, human) + bonus + Math.random() * AI_NOISE });
     if (threats === 0) {
       if (!best.safe || cand.score > best.safe.score) best.safe = cand;
@@ -1692,6 +2039,14 @@ function pickAIMove(board, ai, human) {
     evalMove(nb, { type: "place", r, c }, bonus);
   }
   if (best.win) return aiStripMove(best.win);
+
+  /* 1b) 체스 기물 이동: 즉시 승리·잡기(칸 스택 통째로) · 위협 기물 제거 */
+  for (const cm of aiChessMoveCandidates(board, ai, human, oppWins, oppChessWins)) {
+    const res = applyChessMove(board, cm.r, cm.c, cm.toR, cm.toC, ai);
+    if (!res.ok) continue;
+    evalMove(res.board, { type: "chess_move", r: cm.r, c: cm.c, toR: cm.toR, toC: cm.toC }, cm.bonus);
+    if (best.win) return aiStripMove(best.win);
+  }
 
   /* 2) 크기 조절: 대 확장 · 받침돌 소 축소(토플) */
   let resSims = 0;
@@ -1715,8 +2070,8 @@ function pickAIMove(board, ai, human) {
 
   /* 3) 알까기: 상대 위협 돌을 겨냥한 소수 시뮬레이션 (가짜 가산점 없음) */
   let flickSims = 0;
-  const flickCap = oppWins.length ? AI_FLICK_CAP_THREAT : AI_FLICK_CAP;
-  for (const f of aiFlickCandidates(board, ai, human, oppWins)) {
+  const flickCap = oppWins.length || oppChessWins.length ? AI_FLICK_CAP_THREAT : AI_FLICK_CAP;
+  for (const f of aiFlickCandidates(board, ai, human, oppWins, oppChessWins)) {
     if (flickSims >= flickCap) break;
     const sim = new FlickSim(board, { r: f.r, c: f.c }, f.vx, f.vy);
     if (sim.error) continue;
@@ -1728,6 +2083,15 @@ function pickAIMove(board, ai, human) {
     let bonus = 0;
     for (const fl of sim.falls || []) bonus += fl.color === human ? 22 : -22;
     evalMove(nb, { type: "flick", r: f.r, c: f.c, vx: f.vx, vy: f.vy }, bonus);
+  }
+
+  /* 4) 체스 변신: 기대 잡기 가치가 있는 내 일반 꼭대기 돌만 (되돌리기·무의미한 반복 없음) */
+  for (const tc of aiTransformCandidates(board, ai, human)) {
+    const nb = cloneBoard(board);
+    const cl = nb[tc.r][tc.c];
+    cl[cl.length - 1] = { color: ai, size: "M", chess: "N" };
+    evalMove(nb, { type: "transform", r: tc.r, c: tc.c }, tc.bonus);
+    if (best.win) break;
   }
 
   const chosen = best.win || best.safe || best.unsafe;
@@ -1778,6 +2142,21 @@ async function runAIMove(token) {
     if (mv.size === "L") showToast("AI가 돌을 거대하게 키웠다!", 1600);
     if (res.fellCount > 0) showToast(`밀려난 돌 ${res.fellCount}개 낙하!`, 1600);
     if (res.toppled && res.toppled.length) { showToast("받침돌이 너무 작아져서 위 돌이 떨어졌어!", 1800); Sound.fall(); }
+  } else if (mv.type === "chess_move") {
+    const res = applyChessMove(before, mv.r, mv.c, mv.toR, mv.toC, ac);
+    if (!res.ok) { G.turn = G.aiHuman; updateUI(); return; }
+    clearSelection();
+    if (res.capture) Sound.clack(0);
+    Sound.place();
+    finishLocalMove(res.board, ac, { type: "chess_move", r: mv.r, c: mv.c, toR: mv.toR, toC: mv.toC, color: ac, piece: res.piece, capture: res.capture, wholeStack: res.wholeStack, capturedCount: res.capturedCount, leftBehind: res.leftBehind });
+    if (res.capture) showToast(`AI: ${chessMoveToastText({ piece: res.piece, capture: true, wholeStack: res.wholeStack })}`, 1700);
+  } else if (mv.type === "transform") {
+    const res = applyTransform(before, mv.r, mv.c, ac);
+    if (!res.ok) { G.turn = G.aiHuman; updateUI(); return; }
+    clearSelection();
+    Sound.snap();
+    finishLocalMove(res.board, ac, { type: "transform", r: mv.r, c: mv.c, color: ac, action: res.action, piece: res.piece, prevPiece: res.prevPiece, layer: res.layer });
+    showToast(`AI: ${transformToastText(res)}`, 1600);
   }
 }
 
@@ -1812,6 +2191,7 @@ function enterGame(mode, state, note) {
   flickAnim = null;
   G.uiMode = "place";
   G.selected = null;
+  G.chessSel = null;
   ptr.flick = null;
   ptr.aim = null;
   ptr.down = false;
@@ -2177,6 +2557,13 @@ async function applyServerState(state, animate) {
     } else if (lm.type === "flick") {
       Sound.whoosh();
       await animateFlick(prevBoard, { r: lm.r, c: lm.c }, lm.vx, lm.vy, state.board);
+    } else if (lm.type === "transform") {
+      if (lm.action === "revert") Sound.place(); else Sound.snap();
+      showToast(transformToastText(lm), 1500);
+    } else if (lm.type === "chess_move") {
+      if (lm.capture) Sound.clack(0);
+      Sound.place();
+      if (lm.capture) showToast(chessMoveToastText(lm), 1700);
     } else if (lm.type === "rematch") {
       showToast(`새 판 시작! ${state.round}라운드 — 색이 바뀌어요!`, 2400);
     }
@@ -2333,9 +2720,9 @@ function onPointerDown(e) {
     if (!canAct()) { toastTurnBlocked(); return; }
     const cell = nearestStoneAt(p.gx, p.gy);
     if (!cell) return;
-    const t = topStone(G.board[cell.r][cell.c]);
-    if (t.color !== myColor()) {
-      showToast("내 돌만 알까기 할 수 있어요!", 1300, true);
+    const src = validateFlickSource(G.board, cell.r, cell.c, myColor());
+    if (!src.ok) {
+      showToast(src.message, 1300, true);
       Sound.invalid();
       return;
     }
@@ -2392,6 +2779,7 @@ function onPointerUp(e) {
   if (!inBounds(r, c)) return;
   if (G.uiMode === "place") handleTapPlace(r, c);
   else if (G.uiMode === "resize") handleTapResize(r, c);
+  else if (G.uiMode === "transform") handleTapTransform(r, c);
 }
 function updateAimFromVals() {
   const dx = ptr.startGx - ptr.curGx;
@@ -2417,6 +2805,7 @@ function setUiMode(mode) {
   if (G.status !== "playing") return;
   G.uiMode = mode;
   G.selected = null;
+  G.chessSel = null;
   ptr.flick = null;
   ptr.aim = null;
   updateUI();
@@ -2432,7 +2821,7 @@ function onSizeButton(size) {
 function onLayerButton(layer) {
   if (!G.selected || !canAct()) return;
   const cell = G.board[G.selected.r] && G.board[G.selected.r][G.selected.c];
-  if (!cell || !myLayerIndices(cell, myColor()).includes(layer)) return;
+  if (!cell || !myResizableLayers(cell, myColor()).includes(layer)) return;
   G.selected = { r: G.selected.r, c: G.selected.c, layer };
   Sound.place();
   updateUI();
@@ -2542,6 +2931,8 @@ window.__omok = {
   aiColor,
   emptyBoard, cloneBoard, applyPlace, SIZES, N, PLACE_SIZE, WORKER_URL,
   maxStackHeight,
+  CHESS_PIECES, chessName, randomChessPiece, validateTransform, applyTransform,
+  validateChessMove, applyChessMove, chessLegalMoves,
   showToast,
   setUiMode,
 };
