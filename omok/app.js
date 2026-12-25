@@ -1635,7 +1635,8 @@ function openTransformModal(r, c, v) {
 /* 변신 모드 탭: 내 꼭대기 돌이면 바로 실행하지 않고 확인 모달만 띄운다 (턴 소모·전송 없음) */
 async function handleTapTransform(r, c) {
   if (!canAct()) { toastTurnBlocked(); return; }
-  if (transformBusy || isTransformModalOpen()) return;
+  if (transformBusy) return; /* 확인 실행(온라인 전송) 중에만 잠깐 무시 — 요청은 fetchJson 12초 제한으로 반드시 끝난다 */
+  if (isTransformModalOpen()) return;
   const v = validateTransform(G.board, r, c, myColor());
   if (!v.ok) { showToast(v.message, 1300, true); Sound.invalid(); return; }
   openTransformModal(r, c, v);
@@ -2463,12 +2464,24 @@ async function runAIMove(token) {
    온라인
    ===================================================================== */
 async function fetchJson(url, opts = {}) {
-  const res = await fetch(url, opts);
-  let data = null;
-  try { data = await res.json(); } catch (_) {}
-  if (!data || typeof data !== "object") data = { ok: false, error: "bad_response", message: "서버 응답이 이상해요." };
-  data._status = res.status;
-  return data;
+  /* v11: 서버가 응답 없이 멈춰도 G.animating·transformBusy 잠금이 영원히 안 풀리지 않게 12초 제한 */
+  const o = Object.assign({}, opts);
+  let ctrl = null, timer = 0;
+  if (typeof AbortController !== "undefined" && !o.signal) {
+    ctrl = new AbortController();
+    o.signal = ctrl.signal;
+    timer = setTimeout(() => { try { ctrl.abort(); } catch (_) {} }, 12000);
+  }
+  try {
+    const res = await fetch(url, o);
+    let data = null;
+    try { data = await res.json(); } catch (_) {}
+    if (!data || typeof data !== "object") data = { ok: false, error: "bad_response", message: "서버 응답이 이상해요." };
+    data._status = res.status;
+    return data;
+  } finally {
+    clearTimeout(timer);
+  }
 }
 function apiCall(path, body, method = "POST") {
   const headers = { "Content-Type": "application/json" };
@@ -2495,6 +2508,9 @@ function enterGame(mode, state, note) {
   ptr.aim = null;
   ptr.chessSwitch = false;
   ptr.down = false;
+  transformBusy = false;
+  resizeBusy = false;
+  ghostClickUntil = 0;
   closeTransformModal();
   closeResizeModal();
   hideResultModal();
@@ -2553,6 +2569,10 @@ function goHome() {
   G.animating = false;
   tween = null;
   flickAnim = null;
+  ptr.down = false;
+  transformBusy = false;
+  resizeBusy = false;
+  ghostClickUntil = 0;
   closeTransformModal();
   closeResizeModal();
   hideResultModal();
@@ -2839,6 +2859,7 @@ async function onlineSendMove(move) {
 async function applyServerState(state, animate) {
   if (!state || !G.online) return;
   const prevSeq = G.online.seq;
+  const prevRound = G.round;
   const prevBoard = G.board;
   const lm = state.lastMove;
   const newSeq = state.seq;
@@ -2889,6 +2910,8 @@ async function applyServerState(state, animate) {
   G.names = state.names || G.names || { B: "", W: "" };
   clearSelection();
   G.animating = false;
+  /* v11: 판이 끝났거나 새 라운드가 시작되면 이전 변신·크기 요청 잠금이 남지 않게 정리 */
+  if (G.status === "finished" || (state.round && state.round !== prevRound)) { transformBusy = false; resizeBusy = false; }
   /* v10: 변신 확인 모달이 열려 있는데 판이 바뀌어 대상이 달라졌으면 닫는다 */
   if (transformPending) {
     const pv = canAct() ? validateTransform(G.board, transformPending.r, transformPending.c, myColor()) : { ok: false };
@@ -2981,7 +3004,26 @@ async function requestRematch() {
 /* =====================================================================
    입력 (캔버스 포인터)
    ===================================================================== */
-const ptr = { down: false, id: null, startX: 0, startY: 0, startGx: 0, startGy: 0, curGx: 0, curGy: 0, flick: null, aim: null, chessSwitch: false };
+const ptr = { down: false, id: null, type: "mouse", startX: 0, startY: 0, startGx: 0, startGy: 0, curGx: 0, curGy: 0, flick: null, aim: null, chessSwitch: false };
+
+/* v11: 터치 탭으로 모달이 열리면 브라우저가 같은 탭에 이어 합성 click(고스트 클릭)을 보낸다.
+   그 click 이 방금 뜬 모달 배경(=닫기)이나 버튼(=취소·변신!)을 눌러 버려서 확인창이 열리자마자 사라지는
+   '무반응' 버그가 있었다. 모달을 연 터치 pointerup 뒤, 새 pointerdown 없이 오는 click 한 번을 막는다. */
+let ghostClickUntil = 0;
+function armGhostClickGuard() { ghostClickUntil = performance.now() + 600; }
+
+/* v11: 애니메이션·요청이 예외·중단으로 멈춰 G.animating 잠금이 남았을 때 자동 해제 (온라인 요청 타임아웃 12초보다 길게) */
+let animLockSince = 0;
+function healStuckAnimating() {
+  if (!G.animating) { animLockSince = 0; return; }
+  if (!animLockSince) { animLockSince = performance.now(); return; }
+  if (performance.now() - animLockSince > 14000 && !tween && !flickAnim) {
+    G.animating = false;
+    animLockSince = 0;
+    updateUI();
+    requestDraw();
+  }
+}
 
 function boardPoint(e) {
   const rect = boardCanvas.getBoundingClientRect();
@@ -3002,6 +3044,48 @@ function nearestStoneAt(gx, gy) {
   }
   return best;
 }
+
+/* v11: 눈에 보이는 꼭대기 돌 기준 히트테스트 — 스택 오프셋(2·3층)과 돌 크기를 반영하고,
+   손가락 굵기를 감안해 slack(칸 단위)만큼 넉넉히 잡는다. 가장 가까운 돌(반지름으로 정규화)을 고른다. */
+function visualTopStoneAt(gx, gy, slack = 0.16, color = null) {
+  let best = null;
+  for (let r = 0; r < N; r++) {
+    for (let c = 0; c < N; c++) {
+      const cell = G.board[r][c];
+      const t = topStone(cell);
+      if (!t) continue;
+      if (color && t.color !== color) continue;
+      let ox = 0, oy = 0;
+      if (cell.length >= 2) {
+        const o = stackOffsets(cell.length)[cell.length - 1];
+        ox = o[0]; oy = o[1];
+      }
+      const rad = SIZES[t.size].radius + slack;
+      const d = Math.hypot(gx - (c + ox), gy - (r + oy));
+      if (d <= rad) {
+        const score = d / rad;
+        if (!best || score < best.score) best = { r, c, score };
+      }
+    }
+  }
+  return best;
+}
+/* v11: 변신 모드 탭 대상 — 손가락 아래에 내 꼭대기 돌이 보이면 그 돌(가장자리·대 돌·스택 오프셋 포함).
+   없으면 가장 가까운 교차점(반올림)을 그대로 넘겨 validateTransform 토스트가 뜨게 한다. */
+function transformTapTarget(gx, gy) {
+  const mine = visualTopStoneAt(gx, gy, 0.16, myColor());
+  if (mine) return { r: mine.r, c: mine.c };
+  const r = Math.round(gy), c = Math.round(gx);
+  return inBounds(r, c) ? { r, c } : null;
+}
+/* v11: 크기 조절 모드 탭 대상 — 반올림한 칸이 비었거나 보드 밖이면 가까운 돌(스택·대 돌 포함)로 구제 */
+function stoneTapTarget(gx, gy) {
+  const r0 = Math.round(gy), c0 = Math.round(gx);
+  if (inBounds(r0, c0) && topStone(G.board[r0][c0])) return { r: r0, c: c0 };
+  const hit = visualTopStoneAt(gx, gy, 0.16);
+  if (hit) return { r: hit.r, c: hit.c };
+  return inBounds(r0, c0) ? { r: r0, c: c0 } : null;
+}
 function cellToClient(r, c) {
   const rect = boardCanvas.getBoundingClientRect();
   return { x: rect.left + px(c), y: rect.top + py(r) };
@@ -3018,10 +3102,13 @@ function updateAim() {
 function onPointerDown(e) {
   Sound.ensure();
   if (e.pointerType === "mouse" && e.button !== 0) return;
+  if (e.isPrimary === false) return; /* v11: 두 번째 손가락·손바닥이 닿아도 첫 포인터의 탭을 가로채지 않는다 */
+  healStuckAnimating();
   if (e.cancelable) e.preventDefault();
   const p = boardPoint(e);
   ptr.down = true;
   ptr.id = e.pointerId;
+  ptr.type = e.pointerType || "mouse";
   ptr.startX = e.clientX;
   ptr.startY = e.clientY;
   ptr.startGx = p.gx;
@@ -3098,12 +3185,30 @@ function onPointerUp(e) {
     return;
   }
   requestDraw();
-  if (moved > 16) return;
-  const r = Math.round(p.gy), c = Math.round(p.gx);
+  /* v11: 마우스는 16px 그대로, 터치·펜은 손가락이 굴러가는 흔들림을 감안해 32px까지 탭으로 인정 */
+  const tapSlop = ptr.type === "mouse" ? 16 : 32;
+  if (moved > tapSlop) return;
+  /* v11: 터치 탭 위치는 누른 순간(pointerdown) 기준 — 조금 굴러도 처음 겨냥한 자리로 판정 */
+  const touch = ptr.type !== "mouse";
+  const gx = touch ? ptr.startGx : p.gx;
+  const gy = touch ? ptr.startGy : p.gy;
+  if (G.uiMode === "transform") {
+    const tgt = transformTapTarget(gx, gy);
+    if (!tgt) { showToast("보드 밖이에요!", 1300, true); Sound.invalid(); return; }
+    handleTapTransform(tgt.r, tgt.c);
+    if (touch && isTransformModalOpen()) armGhostClickGuard();
+    return;
+  }
+  if (G.uiMode === "resize") {
+    const tgt = stoneTapTarget(gx, gy);
+    if (!tgt) return;
+    handleTapResize(tgt.r, tgt.c);
+    if (touch && isResizeModalOpen()) armGhostClickGuard();
+    return;
+  }
+  const r = Math.round(gy), c = Math.round(gx);
   if (!inBounds(r, c)) return;
   if (G.uiMode === "place") handleTapPlace(r, c);
-  else if (G.uiMode === "resize") handleTapResize(r, c);
-  else if (G.uiMode === "transform") handleTapTransform(r, c);
 }
 function updateAimFromVals() {
   const dx = ptr.startGx - ptr.curGx;
@@ -3219,7 +3324,15 @@ function wireEvents() {
   boardCanvas.addEventListener("pointerleave", onPointerLeave);
   boardCanvas.addEventListener("contextmenu", (e) => e.preventDefault());
 
-  document.addEventListener("pointerdown", () => Sound.ensure(), { capture: true, passive: true });
+  document.addEventListener("pointerdown", () => { ghostClickUntil = 0; Sound.ensure(); }, { capture: true, passive: true });
+  /* v11: 모달을 연 터치 탭 뒤에 따라오는 합성 click(고스트 클릭) 한 번을 삼킨다 — 새 pointerdown이 선행한 진짜 클릭은 통과 */
+  document.addEventListener("click", (e) => {
+    if (!ghostClickUntil) return;
+    if (performance.now() >= ghostClickUntil) { ghostClickUntil = 0; return; }
+    ghostClickUntil = 0;
+    e.preventDefault();
+    e.stopPropagation();
+  }, true);
   document.addEventListener("visibilitychange", () => {
     if (!document.hidden && G.online && G.screen === "game") { G.online.lastPoll = 0; }
   });
