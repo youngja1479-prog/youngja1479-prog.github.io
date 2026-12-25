@@ -1381,28 +1381,169 @@ async function handleTapPlace(r, c) {
   finishLocalMove(after, color, { type: "place", r, c, color, stack, layer: chk.layer || 1 });
 }
 
+/* v10-2: 알까기·크기 조절 모드에서 내 체스 기물을 누르면 놓기(체스 이동) 모드로 자동 전환하고 기물을 선택 */
+function switchToChessMove(r, c, msg) {
+  G.uiMode = "place";
+  G.selected = null;
+  G.chessSel = { r, c };
+  ptr.flick = null;
+  ptr.aim = null;
+  Sound.place();
+  showToast(msg, 1500);
+  updateUI();
+  requestDraw();
+}
+
 async function handleTapResize(r, c) {
   if (!canAct()) { toastTurnBlocked(); return; }
+  if (resizeBusy || isResizeModalOpen()) return;
   const cell = G.board[r][c];
   if (!cell || !cell.length) { showToast("그 자리에 돌이 없어요. 내 돌을 탭하세요!", 1300, true); Sound.invalid(); return; }
   const my = myColor();
   const allMine = myLayerIndices(cell, my);
   if (!allMine.length) { showToast("내 돌이 있는 칸을 골라 주세요!", 1300, true); Sound.invalid(); return; }
+  /* v10-2: 내 꼭대기 체스 기물 → 크기 조절 대신 체스 이동 모드로 자동 전환 */
+  const top = topStone(cell);
+  if (top && top.chess && top.color === my) { switchToChessMove(r, c, "체스 기물은 변경 불가 → 체스 이동으로 전환!"); return; }
   const mine = myResizableLayers(cell, my);
   if (!mine.length) { showToast("체스 기물은 크기 조절 못 해!", 1400, true); Sound.invalid(); return; }
   const topMine = mine[mine.length - 1];
+  /* v10-1: 2층·3층 쌓인 칸은 층 선택 + 크기 조절 모달 (1층 단일 돌은 아래 빠른 흐름 유지) */
+  if (cell.length >= 2) {
+    const keep = G.selected && G.selected.r === r && G.selected.c === c && mine.includes(G.selected.layer) ? G.selected.layer : topMine;
+    Sound.place();
+    openResizeModal(r, c, keep);
+    return;
+  }
+  /* 1층 단일 돌: 탭으로 바로 고르고 하단 소/중/대 버튼 */
   if (mine.length === 1) {
-    /* 내 돌이 하나면 깔려 있어도 그 층을 바로 선택 */
     if (G.selected && G.selected.r === r && G.selected.c === c && G.selected.layer === mine[0]) G.selected = null;
     else G.selected = { r, c, layer: mine[0] };
   } else {
-    /* 내 돌이 2개 이상: 기본은 제일 위층, 층 버튼으로 골라 바꿈 */
     const keep = G.selected && G.selected.r === r && G.selected.c === c && mine.includes(G.selected.layer);
     G.selected = { r, c, layer: keep ? G.selected.layer : topMine };
   }
   Sound.place();
   updateUI();
   requestDraw();
+}
+
+/* ------------------------------ v10-1: 크기 조절 층 선택 모달 ------------------------------ */
+let resizePending = null; /* { r, c, layer, color } — 모달에서 고른 칸·층 */
+let resizeBusy = false;   /* 크기 버튼을 누른 뒤 실행이 끝날 때까지 잠금 (연타·중복 전송 방지) */
+function isResizeModalOpen() {
+  const m = $("resize-modal");
+  return !!m && !m.classList.contains("hidden");
+}
+function closeResizeModal() {
+  const m = $("resize-modal");
+  if (m) m.classList.add("hidden");
+  resizePending = null;
+}
+/* 취소 · 배경 탭 · Esc: 아무것도 바꾸지 않고 닫기 (턴 소모 0) */
+function cancelResizeModal() {
+  if (resizeBusy) return;
+  const had = isResizeModalOpen();
+  closeResizeModal();
+  if (had) { G.selected = null; updateUI(); requestDraw(); }
+}
+function renderResizeModal() {
+  if (!resizePending) return;
+  const { r, c } = resizePending;
+  const cell = G.board[r][c];
+  if (!cell || !cell.length) { closeResizeModal(); return; }
+  const my = myColor();
+  const box = $("resize-layers");
+  box.innerHTML = "";
+  for (let i = cell.length - 1; i >= 0; i--) {
+    const st = cell[i];
+    const mine = st.color === my;
+    const selectable = mine && !st.chess;
+    const btn = document.createElement("button");
+    btn.type = "button";
+    btn.className = "resize-layer" + (selectable ? "" : " disabled");
+    btn.dataset.layer = String(i);
+    btn.setAttribute("role", "option");
+    btn.disabled = !selectable;
+    const colorName = st.color === "B" ? "흑" : "백";
+    const cur = st.chess ? `체스 ${chessName(st.chess)} — 변경 불가` : SIZES[st.size].label;
+    const tags = [];
+    if (!mine) tags.push("상대 돌");
+    if (st.chess) tags.push("체스 기물");
+    btn.innerHTML =
+      `<span class="rl-badge">${i + 1}층</span>` +
+      `<span class="stone-dot ${st.color === "B" ? "black" : "white"}"></span>` +
+      `<span class="rl-name">${colorName} 돌</span>` +
+      `<span class="rl-cur${st.chess ? " chess" : ""}">${cur}</span>` +
+      tags.map((t) => `<span class="rl-tag">${t}</span>`).join("");
+    if (selectable) btn.addEventListener("click", () => selectResizeLayer(i));
+    box.appendChild(btn);
+  }
+  updateResizeModalUI();
+}
+function updateResizeModalUI() {
+  if (!resizePending) return;
+  const { r, c, layer } = resizePending;
+  const cell = G.board[r][c];
+  const st = cell && cell[layer];
+  if (!st) return;
+  const colorName = st.color === "B" ? "흑" : "백";
+  $("resize-size-label").textContent = `${layer + 1}층 · ${colorName} 돌(${SIZES[st.size].label})`;
+  document.querySelectorAll(".rsize-btn").forEach((b) => {
+    const cur = !st.chess && b.dataset.size === st.size;
+    b.classList.toggle("current", cur);
+    b.setAttribute("aria-pressed", cur ? "true" : "false");
+    b.disabled = cur || !!st.chess || resizeBusy;
+  });
+  document.querySelectorAll("#resize-layers .resize-layer").forEach((b) => {
+    const isSel = Number(b.dataset.layer) === layer;
+    b.classList.toggle("selected", isSel);
+    b.setAttribute("aria-selected", isSel ? "true" : "false");
+  });
+  G.selected = { r, c, layer }; /* 캔버스에 고른 층 강조 */
+  requestDraw();
+}
+function selectResizeLayer(i) {
+  if (resizeBusy || !resizePending) return;
+  const cell = G.board[resizePending.r][resizePending.c];
+  const st = cell && cell[i];
+  if (!st || st.color !== myColor() || st.chess) return;
+  resizePending.layer = i;
+  Sound.place();
+  updateResizeModalUI();
+  updateUI();
+}
+function openResizeModal(r, c, layer) {
+  resizePending = { r, c, layer, color: myColor() };
+  resizeBusy = false;
+  const cancel = $("btn-resize-cancel");
+  if (cancel) cancel.disabled = false;
+  renderResizeModal();
+  $("resize-modal").classList.remove("hidden");
+  updateUI();
+  requestDraw();
+  const sel = document.querySelector("#resize-layers .resize-layer.selected");
+  if (sel && sel.focus) { try { sel.focus({ preventScroll: true }); } catch (_) { sel.focus(); } }
+}
+/* 소/중/대 버튼: 누르는 즉시 잠그고 모달을 닫은 뒤 그 층(layerIdx)에 바로 적용 */
+async function confirmResizeModal(size) {
+  if (resizeBusy || !resizePending) return;
+  const p = { ...resizePending };
+  resizeBusy = true;
+  $("btn-resize-cancel").disabled = true;
+  document.querySelectorAll(".rsize-btn").forEach((b) => { b.disabled = true; });
+  document.querySelectorAll("#resize-layers .resize-layer").forEach((b) => { b.disabled = true; });
+  closeResizeModal();
+  G.selected = null;
+  try {
+    await performResize(p.r, p.c, size, p.layer);
+  } finally {
+    resizeBusy = false;
+    const cb = $("btn-resize-cancel");
+    if (cb) cb.disabled = false;
+    updateUI();
+    requestDraw();
+  }
 }
 
 async function performResize(r, c, size, layer) {
@@ -1460,14 +1601,72 @@ function chessMoveToastText(lm) {
   return `${nm}이(가) 상대 돌을 잡았다!`;
 }
 
-/* 변신 모드: 내 일반 꼭대기 돌 → 체스 랜덤 / 내 체스 기물 → 일반 돌(M) 되돌리기 (둘 다 1턴) */
+/* ------------------------------ v10: 변신 확인 모달 ------------------------------ */
+let transformPending = null; /* { r, c, color, action, prevPiece } — 확인 대기 중인 변신 */
+let transformBusy = false;    /* 확인 버튼을 누른 뒤 실행이 끝날 때까지 잠금 (연타·중복 전송 방지) */
+function isTransformModalOpen() {
+  const m = $("transform-modal");
+  return !!m && !m.classList.contains("hidden");
+}
+function closeTransformModal() {
+  const m = $("transform-modal");
+  if (m) m.classList.add("hidden");
+  transformPending = null;
+}
+/* 취소 · 배경 탭 · Esc: 아무것도 바꾸지 않고 닫기 (턴 소모 0, 온라인 전송 0, 변신 모드 유지) */
+function cancelTransformModal() {
+  if (transformBusy) return;
+  closeTransformModal();
+}
+function openTransformModal(r, c, v) {
+  const revert = v.action === "revert";
+  transformPending = { r, c, color: myColor(), action: v.action, prevPiece: v.prevPiece || null };
+  $("transform-title").textContent = revert ? "일반 돌로 되돌리시겠습니까?" : "진짜로 변신하시겠습니까?";
+  $("transform-sub").textContent = revert ? `1턴 소모 · 현재 ${chessName(v.prevPiece)} → 일반 돌(M)` : "1턴 소모 · 체스 6종 중 랜덤으로 변신해요!";
+  const ok = $("btn-transform-ok");
+  ok.textContent = revert ? "되돌리기" : "변신!";
+  ok.disabled = false;
+  ok.removeAttribute("aria-busy");
+  $("transform-modal").classList.remove("hidden");
+  const cancel = $("btn-transform-cancel");
+  if (cancel && cancel.focus) { try { cancel.focus({ preventScroll: true }); } catch (_) { cancel.focus(); } }
+}
+
+/* 변신 모드 탭: 내 꼭대기 돌이면 바로 실행하지 않고 확인 모달만 띄운다 (턴 소모·전송 없음) */
 async function handleTapTransform(r, c) {
   if (!canAct()) { toastTurnBlocked(); return; }
+  if (transformBusy || isTransformModalOpen()) return;
+  const v = validateTransform(G.board, r, c, myColor());
+  if (!v.ok) { showToast(v.message, 1300, true); Sound.invalid(); return; }
+  openTransformModal(r, c, v);
+}
+
+/* 확인 모달의 변신! / 되돌리기: 버튼을 누르는 즉시 잠그고 모달을 닫은 뒤 실행 */
+async function confirmTransformModal() {
+  if (transformBusy || !transformPending) return;
+  const p = transformPending;
+  const ok = $("btn-transform-ok");
+  transformBusy = true;
+  ok.disabled = true;
+  ok.setAttribute("aria-busy", "true");
+  closeTransformModal();
+  try {
+    await executeTransform(p);
+  } finally {
+    transformBusy = false;
+    ok.disabled = false;
+    ok.removeAttribute("aria-busy");
+  }
+}
+
+/* 실제 변신 실행 (로컬·AI·온라인 동일): 내 일반 꼭대기 돌 → 체스 랜덤 / 내 체스 기물 → 일반 돌(M) (둘 다 1턴) */
+async function executeTransform(p) {
+  if (!canAct()) { toastTurnBlocked(); return; }
+  const { r, c } = p;
   const color = myColor();
-  const cell = G.board[r][c];
-  const top = topStone(cell);
-  if (!top) { showToast("그 자리에 돌이 없어요!", 1300, true); Sound.invalid(); return; }
-  if (top.color !== color) { showToast("내 돌만 변신할 수 있어요!", 1300, true); Sound.invalid(); return; }
+  const v = validateTransform(G.board, r, c, color);
+  if (!v.ok) { showToast(v.message, 1400, true); Sound.invalid(); return; }
+  if (v.action !== p.action) return; /* 확인창을 연 뒤 판이 바뀌어 대상이 달라졌으면 조용히 취소 */
   if (G.mode === "online") {
     clearSelection();
     await onlineSendMove({ type: "transform", r, c });
@@ -1561,6 +1760,10 @@ const AI_RESIZE_S_CAP = 8;
 const AI_NOISE = 1.2; /* 동점 흔들림 */
 const AI_CHESS_MOVE_CAP = 36; /* 한 수당 체스 이동 후보 최대 */
 const AI_TRANSFORM_CAP = 4; /* 한 수당 체스 변신 후보 최대 */
+/* v10: AI가 실제 대전에서도 체스를 적극적으로 쓰도록 — 전략 변신 기준 */
+const AI_CHESS_WANT = 3; /* AI가 유지하려는 체스 기물 수 (이 미만일 때만 전략 변신) */
+const AI_CHESS_MIN_STONES = 6; /* 중반 진입: 전체 돌 수가 이 이상일 때 (실대전은 대개 9~10돌이면 끝나서 8로는 기회가 없음) */
+const AI_CHESS_CHANCE = 0.30; /* 평온한(전술적 급함 없음) 안전 턴마다 전략 변신을 고르는 확률 */
 
 /* eval/승리 칸 탐색용 공유 스크래치 버퍼 (한 번에 한 보드만 로드해 사용) */
 const AI_CELLS = N * N;
@@ -2000,6 +2203,78 @@ function aiTransformCandidates(board, ai, human) {
   return out.slice(0, AI_TRANSFORM_CAP);
 }
 
+/* 이 색의 '열린 3목'(3+ 연속, 양쪽 끝 모두 그 색이 이어 놓을 수 있는 칸)이 있는지 — 열린 4로 이어지는 전술적 급함 감지.
+   info 는 aiLoadInfo(board) 결과여야 한다. */
+function aiHasOpenThree(info, color) {
+  const { top, len, topS, topChess, hasL, blocked } = info;
+  const colId = color === "B" ? 1 : 2;
+  const ext = (i) => !blocked[i] && !topS[i] && !topChess[i] && top[i] !== colId && len[i] < (hasL[i] ? 3 : 2);
+  for (let r = 0; r < N; r++) {
+    for (let c = 0; c < N; c++) {
+      if (top[r * N + c] !== colId) continue;
+      for (const [dr, dc] of AI_DIRS) {
+        const pr = r - dr, pc = c - dc;
+        if (pr >= 0 && pr < N && pc >= 0 && pc < N && top[pr * N + pc] === colId) continue; /* 런 시작만 */
+        let k = 1, rr = r + dr, cc = c + dc;
+        while (rr >= 0 && rr < N && cc >= 0 && cc < N && top[rr * N + cc] === colId) { k++; rr += dr; cc += dc; }
+        if (k < 3) continue;
+        const e1 = pr >= 0 && pr < N && pc >= 0 && pc < N && ext(pr * N + pc);
+        const e2 = rr >= 0 && rr < N && cc >= 0 && cc < N && ext(rr * N + cc);
+        if (e1 && e2) return true;
+      }
+    }
+  }
+  return false;
+}
+
+/* v10: AI 전략 체스 변신 — 즉시 승리·상대 즉시 위협이 없는 중반에 전략적으로 쓸 내 일반 돌 고르기.
+   - 중반(전체 돌 ≥ AI_CHESS_MIN_STONES) · AI 체스 기물 < AI_CHESS_WANT 일 때만.
+   - 대(L) 돌은 제외 (이미 강함). 체스 기물은 5목 판정에 그대로 1돌이라 내 런 안의 돌도 변신 가능.
+   - 상대 돌/스택에 가까운 돌 · 중앙일수록 높은 점수. */
+function aiStrategicTransformCandidates(board, ai, human) {
+  let stones = 0, aiChess = 0;
+  for (let r = 0; r < N; r++) {
+    for (let c = 0; c < N; c++) {
+      const cell = board[r][c];
+      if (!cell || !cell.length) continue;
+      stones += cell.length;
+      const t = cell[cell.length - 1];
+      if (t.chess && t.color === ai) aiChess += 1;
+    }
+  }
+  if (stones < AI_CHESS_MIN_STONES || aiChess >= AI_CHESS_WANT) return [];
+  const out = [];
+  for (let r = 0; r < N; r++) {
+    for (let c = 0; c < N; c++) {
+      const cell = board[r][c];
+      const t = topStone(cell);
+      if (!t || t.chess || t.color !== ai) continue;
+      if (t.size === "L") continue; /* 대 돌은 이미 강함(밀치기·주변 8칸 막기) — 그대로 둔다 */
+      /* 체스 기물은 5목 판정에 그대로 1돌로 세어지므로, 내 런(3목 등) 안의 돌이어도 줄이 붙지 않고 변신 가능 */
+      let adj = 0, near = 0;
+      for (let rr = 0; rr < N; rr++) {
+        for (let cc = 0; cc < N; cc++) {
+          if (topColor(board, rr, cc) !== human) continue;
+          const d = Math.max(Math.abs(rr - r), Math.abs(cc - c));
+          if (d <= 1) adj += 1;
+          if (d <= 5) near += 1;
+        }
+      }
+      const center = 14 - (Math.abs(r - 7) + Math.abs(c - 7));
+      out.push({ r, c, score: adj * 30 + near * 4 + center * 3 });
+    }
+  }
+  out.sort((a, b) => b.score - a.score || a.r - b.r || a.c - b.c);
+  return out;
+}
+/* 확률 게이트: 평온한 중반 턴마다 ~AI_CHESS_CHANCE 확률로 가장 좋은 전략 돌을 변신 */
+function aiStrategicTransformPick(board, ai, human) {
+  const cands = aiStrategicTransformCandidates(board, ai, human);
+  if (!cands.length) return null;
+  if (Math.random() > AI_CHESS_CHANCE) return null;
+  return { type: "transform", r: cands[0].r, c: cands[0].c };
+}
+
 function pickAIMove(board, ai, human) {
   const info = aiLoadInfo(board);
   const legal = [];
@@ -2014,6 +2289,7 @@ function pickAIMove(board, ai, human) {
   }
   const oppWins = aiWinningCells(info, human);
   const oppChessWins = aiChessImmediateWins(board, human);
+  const oppThreat = oppWins.length > 0 || oppChessWins.length > 0;
 
   const best = { win: null, safe: null, unsafe: null };
   const evalMove = (nb, mv, bonus) => {
@@ -2094,13 +2370,27 @@ function pickAIMove(board, ai, human) {
     evalMove(nb, { type: "flick", r: f.r, c: f.c, vx: f.vx, vy: f.vy }, bonus);
   }
 
-  /* 4) 체스 변신: 기대 잡기 가치가 있는 내 일반 꼭대기 돌만 (되돌리기·무의미한 반복 없음) */
-  for (const tc of aiTransformCandidates(board, ai, human)) {
-    const nb = cloneBoard(board);
-    const cl = nb[tc.r][tc.c];
-    cl[cl.length - 1] = { color: ai, size: "M", chess: "N" };
-    evalMove(nb, { type: "transform", r: tc.r, c: tc.c }, tc.bonus);
-    if (best.win) break;
+  /* 4) 체스 변신: 기대 잡기 가치가 있는 내 일반 꼭대기 돌만 (되돌리기·무의미한 반복 없음)
+        — 상대 즉시 승리 위협이 있으면 변신 금지 (v10) */
+  if (!oppThreat) {
+    for (const tc of aiTransformCandidates(board, ai, human)) {
+      const nb = cloneBoard(board);
+      const cl = nb[tc.r][tc.c];
+      cl[cl.length - 1] = { color: ai, size: "M", chess: "N" };
+      evalMove(nb, { type: "transform", r: tc.r, c: tc.c }, tc.bonus);
+      if (best.win) break;
+    }
+  }
+
+  /* 5) v10: AI 체스 변신 적극 활용 — 즉시 승리·상대 즉시 위협이 없고, 상대에게 열린 3목(열린 4로 이어지는 급한 수비)이 없는
+        안전한 중반(돌 ≥ AI_CHESS_MIN_STONES · 내 체스 기물 < AI_CHESS_WANT)이면 전략적 변신을 ~30% 확률로 선택 */
+  if (!oppThreat && !best.win) {
+    const cur = aiLoadInfo(board); /* evalMove가 공유 버퍼를 덮어썼으므로 현재 판으로 다시 로드 */
+    const oppOpenThree = aiHasOpenThree(cur, human);
+    if (!oppOpenThree) {
+      const st = aiStrategicTransformPick(board, ai, human);
+      if (st) return st;
+    }
   }
 
   const chosen = best.win || best.safe || best.unsafe;
@@ -2203,7 +2493,10 @@ function enterGame(mode, state, note) {
   G.chessSel = null;
   ptr.flick = null;
   ptr.aim = null;
+  ptr.chessSwitch = false;
   ptr.down = false;
+  closeTransformModal();
+  closeResizeModal();
   hideResultModal();
   if (mode === "online" && state) {
     G.board = state.board;
@@ -2260,6 +2553,8 @@ function goHome() {
   G.animating = false;
   tween = null;
   flickAnim = null;
+  closeTransformModal();
+  closeResizeModal();
   hideResultModal();
   try { history.replaceState(null, "", location.pathname); } catch (_) {}
   showScreen("home");
@@ -2594,6 +2889,17 @@ async function applyServerState(state, animate) {
   G.names = state.names || G.names || { B: "", W: "" };
   clearSelection();
   G.animating = false;
+  /* v10: 변신 확인 모달이 열려 있는데 판이 바뀌어 대상이 달라졌으면 닫는다 */
+  if (transformPending) {
+    const pv = canAct() ? validateTransform(G.board, transformPending.r, transformPending.c, myColor()) : { ok: false };
+    if (!pv.ok || pv.action !== transformPending.action) closeTransformModal();
+  }
+  /* v10: 크기 조절 층 선택 모달도 판이 바뀌어 고른 층이 더 이상 내 돌이 아니면 닫는다 */
+  if (resizePending) {
+    const rc = G.board[resizePending.r] && G.board[resizePending.r][resizePending.c];
+    const rv = canAct() ? myResizableLayers(rc, myColor()) : [];
+    if (!rv.includes(resizePending.layer)) closeResizeModal();
+  }
 
   if (shouldAnimate && lm.type === "rematch") hideResultModal();
   updateUI();
@@ -2675,7 +2981,7 @@ async function requestRematch() {
 /* =====================================================================
    입력 (캔버스 포인터)
    ===================================================================== */
-const ptr = { down: false, id: null, startX: 0, startY: 0, startGx: 0, startGy: 0, curGx: 0, curGy: 0, flick: null, aim: null };
+const ptr = { down: false, id: null, startX: 0, startY: 0, startGx: 0, startGy: 0, curGx: 0, curGy: 0, flick: null, aim: null, chessSwitch: false };
 
 function boardPoint(e) {
   const rect = boardCanvas.getBoundingClientRect();
@@ -2724,11 +3030,19 @@ function onPointerDown(e) {
   ptr.curGy = p.gy;
   ptr.flick = null;
   ptr.aim = null;
+  ptr.chessSwitch = false;
   try { boardCanvas.setPointerCapture(e.pointerId); } catch (_) {}
   if (G.uiMode === "flick") {
     if (!canAct()) { toastTurnBlocked(); return; }
     const cell = nearestStoneAt(p.gx, p.gy);
     if (!cell) return;
+    /* v10-2: 내 꼭대기 체스 기물을 누르면 알까기 대신 체스 이동 모드로 자동 전환 */
+    const top = topStone(G.board[cell.r][cell.c]);
+    if (top && top.chess && top.color === myColor()) {
+      ptr.chessSwitch = true;
+      switchToChessMove(cell.r, cell.c, "발사 불가 → 체스 이동으로 전환!");
+      return;
+    }
     const src = validateFlickSource(G.board, cell.r, cell.c, myColor());
     if (!src.ok) {
       showToast(src.message, 1300, true);
@@ -2766,6 +3080,7 @@ function onPointerUp(e) {
   const flick = ptr.flick;
   ptr.flick = null;
   ptr.aim = null;
+  if (ptr.chessSwitch) { ptr.chessSwitch = false; requestDraw(); return; } /* v10-2: 누를 때 이미 체스 이동 모드로 전환됨 — 이어지는 탭 처리 취소 */
 
   if (G.uiMode === "flick" && flick) {
     updateAimFromVals();
@@ -2801,6 +3116,7 @@ function onPointerCancel(e) {
   ptr.down = false;
   ptr.flick = null;
   ptr.aim = null;
+  ptr.chessSwitch = false;
   requestDraw();
 }
 function onPointerLeave(e) {
@@ -2812,6 +3128,8 @@ function onPointerLeave(e) {
    ===================================================================== */
 function setUiMode(mode) {
   if (G.status !== "playing") return;
+  if (isTransformModalOpen()) closeTransformModal();
+  if (isResizeModalOpen()) closeResizeModal();
   G.uiMode = mode;
   G.selected = null;
   G.chessSel = null;
@@ -2880,6 +3198,20 @@ function wireEvents() {
   $("btn-result-close").addEventListener("click", hideResultModal);
   $("btn-result-home").addEventListener("click", goHome);
 
+  /* v10: 변신 확인 모달 — 취소 / 변신!·되돌리기 / 배경 탭 / Esc */
+  $("btn-transform-cancel").addEventListener("click", cancelTransformModal);
+  $("btn-transform-ok").addEventListener("click", confirmTransformModal);
+  $("transform-modal").addEventListener("click", (e) => { if (e.target === $("transform-modal")) cancelTransformModal(); });
+  /* v10: 크기 조절 층 선택 모달 — 취소 / 소·중·대 / 배경 탭 */
+  $("btn-resize-cancel").addEventListener("click", cancelResizeModal);
+  $("resize-modal").addEventListener("click", (e) => { if (e.target === $("resize-modal")) cancelResizeModal(); });
+  document.querySelectorAll(".rsize-btn").forEach((b) => b.addEventListener("click", () => confirmResizeModal(b.dataset.size)));
+  document.addEventListener("keydown", (e) => {
+    if (e.key !== "Escape") return;
+    if (isTransformModalOpen()) { e.preventDefault(); cancelTransformModal(); }
+    else if (isResizeModalOpen()) { e.preventDefault(); cancelResizeModal(); }
+  });
+
   boardCanvas.addEventListener("pointerdown", onPointerDown);
   boardCanvas.addEventListener("pointermove", onPointerMove);
   boardCanvas.addEventListener("pointerup", onPointerUp);
@@ -2944,6 +3276,12 @@ window.__omok = {
   validateChessMove, applyChessMove, chessLegalMoves,
   showToast,
   setUiMode,
+  get transformModal() { return { open: isTransformModalOpen(), busy: transformBusy, pending: transformPending ? { ...transformPending } : null }; },
+  cancelTransformModal,
+  get resizeModal() { return { open: isResizeModalOpen(), busy: resizeBusy, pending: resizePending ? { ...resizePending } : null,
+    layers: Array.from(document.querySelectorAll("#resize-layers .resize-layer")).map((b) => ({ layer: Number(b.dataset.layer), disabled: b.disabled, selected: b.classList.contains("selected"), text: b.textContent })),
+    sizes: Array.from(document.querySelectorAll(".rsize-btn")).map((b) => ({ size: b.dataset.size, disabled: b.disabled, current: b.classList.contains("current"), text: b.textContent })) }; },
+  cancelResizeModal,
 };
 
 init();
