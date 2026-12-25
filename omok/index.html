@@ -9,7 +9,7 @@
 <link rel="manifest" href="./manifest.json">
 <link rel="icon" type="image/png" href="./icons/icon-192.png">
 <link rel="apple-touch-icon" href="./icons/apple-touch-icon.png">
-<link rel="stylesheet" href="./style.css?v=9">
+<link rel="stylesheet" href="./style.css?v=10">
 </head>
 <body>
 <div id="app">
@@ -210,7 +210,35 @@
     </div>
   </div>
 
+  <!-- 변신 확인 모달 (v10) -->
+  <div id="transform-modal" class="modal hidden" role="dialog" aria-modal="true" aria-labelledby="transform-title" aria-describedby="transform-sub">
+    <div class="modal-card confirm-card">
+      <div id="transform-title" class="confirm-title">진짜로 변신하시겠습니까?</div>
+      <div id="transform-sub" class="confirm-sub">1턴 소모 · 체스 6종 중 랜덤으로 변신해요!</div>
+      <div class="confirm-actions">
+        <button id="btn-transform-cancel" class="big-btn confirm-btn" type="button">취소</button>
+        <button id="btn-transform-ok" class="big-btn primary confirm-btn" type="button">변신!</button>
+      </div>
+    </div>
+  </div>
+
+  <!-- 크기 조절 층 선택 모달 (v10) -->
+  <div id="resize-modal" class="modal hidden" role="dialog" aria-modal="true" aria-labelledby="resize-title" aria-describedby="resize-sub">
+    <div class="modal-card resize-card">
+      <div id="resize-title" class="confirm-title">어느 층을 바꿀까요?</div>
+      <div id="resize-sub" class="confirm-sub">층을 고르고 소 · 중 · 대 중 하나를 누르면 1턴!</div>
+      <div id="resize-layers" class="resize-layers" role="listbox" aria-label="층 선택"></div>
+      <div id="resize-size-label" class="resize-size-label">1층 · 흑 돌(중)</div>
+      <div class="resize-size-btns" role="group" aria-label="크기 선택">
+        <button class="rsize-btn" data-size="S" type="button"><span class="rsize-main">소</span><span class="rsize-tag">현재</span></button>
+        <button class="rsize-btn" data-size="M" type="button"><span class="rsize-main">중</span><span class="rsize-tag">현재</span></button>
+        <button class="rsize-btn" data-size="L" type="button"><span class="rsize-main">대</span><span class="rsize-tag">현재</span></button>
+      </div>
+      <button id="btn-resize-cancel" class="big-btn confirm-btn" type="button">취소</button>
+    </div>
+  </div>
+
 </div>
-<script type="module" src="./app.js?v=9"></script>
+<script type="module" src="./app.js?v=10"></script>
 </body>
 </html>
