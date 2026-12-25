@@ -1,6 +1,62 @@
 {
-  "updatedAt": "2026-12-25T01:02:04Z",
+  "updatedAt": "2026-12-25T09:50:01Z",
   "videos": [
+    {
+      "id": "dfiy0nVWN2U",
+      "title": "의도치 않은 훈구쌤의 손가락 욕(?)",
+      "channelId": "UCma37fJBlF718VRgGlx4yGA",
+      "published": "2026-12-25T08:00:30+00:00",
+      "isShort": true
+    },
+    {
+      "id": "OyW___X4Oks",
+      "title": "엘니뇨 편차 문제 30초 컷! 선 4개만 그리세요",
+      "channelId": "UCEZgS-_4GOwLfK_UyPs-OPQ",
+      "published": "2026-12-25T07:00:00+00:00",
+      "isShort": true
+    },
+    {
+      "id": "DqKfIKhXMx4",
+      "title": "예비 고3 주목! 미지쌤의 무물보 OPEN!! | 수학 이미지T [대성마이맥]",
+      "channelId": "UCKziRqbw2AvmAJ5wcYXRaMw",
+      "published": "2026-12-25T06:30:45+00:00",
+      "isShort": false
+    },
+    {
+      "id": "NyOnsFpbx9g",
+      "title": "중학교 과학 복습? 시간 낭비니 하지 마세요!",
+      "channelId": "UCEZgS-_4GOwLfK_UyPs-OPQ",
+      "published": "2026-12-25T04:00:14+00:00",
+      "isShort": true
+    },
+    {
+      "id": "g5XuWZe7bAU",
+      "title": "예비 고1 겨울방학, 통합과학 뭘 해야 할까? 중학 복습 vs 물화 선행 vs 통합과학 전범위 선행 | 이투스 이승후T",
+      "channelId": "UCEZgS-_4GOwLfK_UyPs-OPQ",
+      "published": "2026-12-25T04:00:08+00:00",
+      "isShort": false
+    },
+    {
+      "id": "V54-9K78wf4",
+      "title": "메가스터디 사탐 N제 (윤성훈선생님 강의)",
+      "channelId": "UCm6DJzDbULepAlByJP5Pyvg",
+      "published": "2026-12-25T03:23:13+00:00",
+      "isShort": false
+    },
+    {
+      "id": "KFeDiAOHbzo",
+      "title": "메가스터디 사탐 N제",
+      "channelId": "UCm6DJzDbULepAlByJP5Pyvg",
+      "published": "2026-12-25T03:16:19+00:00",
+      "isShort": true
+    },
+    {
+      "id": "rYqqSzkUFe4",
+      "title": "그 시대의 여자는 어떻게 신하가 됐을까?",
+      "channelId": "UChvD-OcXLp7em-mu4LpWw_A",
+      "published": "2026-12-25T03:00:17+00:00",
+      "isShort": true
+    },
     {
       "id": "Gs7kIu8-RVs",
       "title": "시대인재 어피셜 선생님 어시스트 리뷰👍📖 (76점 목표)",
@@ -282,13 +338,6 @@
       "isShort": false
     },
     {
-      "id": "p931yf3juko",
-      "title": "[메가스터디] 한국사 이다지쌤 - 다지쌤의 2028 한국사 커리큘럼 가이드",
-      "channelId": "UCma37fJBlF718VRgGlx4yGA",
-      "published": "2026-12-23T02:36:07+00:00",
-      "isShort": false
-    },
-    {
       "id": "MMyxSRipRoQ",
       "title": "순서만 바꿔도 3은 뜹니다.",
       "channelId": "UCGwOGZs0aoxMLhtY9q1WGRw",
@@ -387,13 +436,6 @@
       "isShort": false
     },
     {
-      "id": "mCyGmQQd_V8",
-      "title": "리센느 두뇌예뻐  오르새 심찬우 👍🐊📖🎉",
-      "channelId": "UCm6DJzDbULepAlByJP5Pyvg",
-      "published": "2026-12-21T11:44:21+00:00",
-      "isShort": false
-    },
-    {
       "id": "DW9Kv81H__Q",
       "title": "2028 수능 국어, 화법은 이렇게 푸는 겁니다.",
       "channelId": "UC-JSzYAYzGI19jPtanJ3mEQ",
@@ -412,20 +454,6 @@
       "title": "[대성마이맥] 영어 이영수T - 2028 구문 20수 Air OT",
       "channelId": "UCKziRqbw2AvmAJ5wcYXRaMw",
       "published": "2026-12-21T08:00:32+00:00",
-      "isShort": false
-    },
-    {
-      "id": "Tiwt_P7IQ4E",
-      "title": "리센느 플래너 #수능",
-      "channelId": "UCm6DJzDbULepAlByJP5Pyvg",
-      "published": "2026-12-21T07:33:52+00:00",
-      "isShort": true
-    },
-    {
-      "id": "8k1g5C-IxqE",
-      "title": "[대성마이맥] 수학 김성민T - 블랙라벨 OT",
-      "channelId": "UCKziRqbw2AvmAJ5wcYXRaMw",
-      "published": "2026-12-21T06:30:39+00:00",
       "isShort": false
     },
     {
@@ -629,13 +657,6 @@
       "title": "역사는 반복되고 주식 계좌도 반복된다",
       "channelId": "UChvD-OcXLp7em-mu4LpWw_A",
       "published": "2026-12-12T09:00:26+00:00",
-      "isShort": true
-    },
-    {
-      "id": "ampAD9IZlQE",
-      "title": "독서를 가장 손쉽게 읽을 수 있는 방법",
-      "channelId": "UChvD-OcXLp7em-mu4LpWw_A",
-      "published": "2026-12-11T09:00:07+00:00",
       "isShort": true
     },
     {
@@ -951,27 +972,6 @@
       "title": "기출 없는 첫 통합과학, 누구에게 배워야 할까? | 이승후T #shorts",
       "channelId": "UCEZgS-_4GOwLfK_UyPs-OPQ",
       "published": "2026-11-19T11:00:10+00:00",
-      "isShort": true
-    },
-    {
-      "id": "jUGK8Xj36IU",
-      "title": "예비 고1 겨울방학, 먼저 전체 그림을 잡으세요 | 이승후T #shorts",
-      "channelId": "UCEZgS-_4GOwLfK_UyPs-OPQ",
-      "published": "2026-11-18T11:00:31+00:00",
-      "isShort": true
-    },
-    {
-      "id": "6mG-byASTjA",
-      "title": "통합과학이 쉬워진다고? 1등급 경쟁은 따로입니다 | 이승후T #shorts",
-      "channelId": "UCEZgS-_4GOwLfK_UyPs-OPQ",
-      "published": "2026-11-17T11:00:39+00:00",
-      "isShort": true
-    },
-    {
-      "id": "XscZEmXalpE",
-      "title": "통합과학에서 ‘통합’이 뭔데? | 이승후T #shorts",
-      "channelId": "UCEZgS-_4GOwLfK_UyPs-OPQ",
-      "published": "2026-11-14T11:00:13+00:00",
       "isShort": true
     },
     {
