@@ -209,7 +209,10 @@ function showToast(text, ms = 1700, warn = false) {
 /* =====================================================================
    캔버스 렌더링
    ===================================================================== */
-const PAD = 0.85;
+/* 칸 단위 격자 바깥 여백(칸 중심에서 캔버스 가장자리까지).
+   가장자리 칸의 대(L)·2/3층 배지·체스 기물이 잘 붙지 않도록 실측 최소값 0.95 유지
+   (꼭대기 돌이 대인 3층 스택은 배지만 캔버스 안쪽으로 밀어 넣는다). */
+const PAD = 0.95;
 const boardCanvas = $("board");
 const ctx = boardCanvas.getContext("2d");
 const layout = { cssW: 0, cssH: 0, dpr: 1, scale: 0, wood: null };
@@ -284,8 +287,13 @@ function buildWood(cssSize, dpr) {
 function resizeCanvas() {
   const wrap = boardCanvas.parentElement;
   const rect = wrap.getBoundingClientRect();
-  const w = Math.floor(rect.width);
-  const h = Math.floor(rect.height);
+  const cs = getComputedStyle(wrap);
+  /* .board-wrap 테두리(padding) 안쪽 내용 상자의 정사각형에 캔버스를 맞춘다.
+     (예전엔 padding 포함 바깥 폭으로 잡아 캔버스가 오른쪽으로 삐져나왔다) */
+  const padX = (parseFloat(cs.paddingLeft) || 0) + (parseFloat(cs.paddingRight) || 0);
+  const padY = (parseFloat(cs.paddingTop) || 0) + (parseFloat(cs.paddingBottom) || 0);
+  const w = Math.floor(rect.width - padX);
+  const h = Math.floor(rect.height - padY);
   const cssSize = Math.min(w, h);
   if (cssSize < 120) return;
   const dpr = Math.min(window.devicePixelRatio || 1, 2.5);
@@ -452,13 +460,14 @@ function drawCellAt(cell, r, c, alpha = 1) {
   }
   const top = cell[n - 1];
   const tp = offs[n - 1];
-  drawPip(
-    cx + tp[0] * layout.scale + SIZES[top.size].radius * layout.scale * 0.74,
-    cy + tp[1] * layout.scale - SIZES[top.size].radius * layout.scale * 0.74,
-    alpha,
-    String(n),
-    n === 3 ? 1.12 : 1
-  );
+  const pipMul = n === 3 ? 1.12 : 1;
+  const pipRad = Math.max(8, layout.scale * 0.17) * pipMul + 3;
+  let pipX = cx + tp[0] * layout.scale + SIZES[top.size].radius * layout.scale * 0.74;
+  let pipY = cy + tp[1] * layout.scale - SIZES[top.size].radius * layout.scale * 0.74;
+  /* 가장자리 칸에서도 배지가 캔버스 밖으로 잘리지 않게 안쪽으로 붙들어 둔다 */
+  pipX = Math.min(Math.max(pipX, pipRad), layout.cssW - pipRad);
+  pipY = Math.min(Math.max(pipY, pipRad), layout.cssH - pipRad);
+  drawPip(pipX, pipY, alpha, String(n), pipMul);
 }
 
 function drawBoardScene(board, opts = {}) {
