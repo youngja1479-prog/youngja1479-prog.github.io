@@ -1,5 +1,5 @@
 {
-  "updatedAt": "2026-12-26T01:02:56Z",
+  "updatedAt": "2026-12-26T09:22:17Z",
   "channels": [
     {
       "id": "UC-JSzYAYzGI19jPtanJ3mEQ",
@@ -11,13 +11,13 @@
       "id": "UChvD-OcXLp7em-mu4LpWw_A",
       "name": "신영균 국어",
       "file": "UChvD-OcXLp7em-mu4LpWw_A.json",
-      "count": 1797
+      "count": 1798
     },
     {
       "id": "UCwpzqlsnZOOswsRE0xSKhpw",
       "name": "수학강사 강윤구",
       "file": "UCwpzqlsnZOOswsRE0xSKhpw.json",
-      "count": 219
+      "count": 227
     },
     {
       "id": "UCGwOGZs0aoxMLhtY9q1WGRw",
@@ -35,7 +35,7 @@
       "id": "UCEZgS-_4GOwLfK_UyPs-OPQ",
       "name": "통과생과 이승후",
       "file": "UCEZgS-_4GOwLfK_UyPs-OPQ.json",
-      "count": 293
+      "count": 294
     },
     {
       "id": "UCEv0kqq3WYMjCnJ6AMKYCpg",
@@ -47,7 +47,7 @@
       "id": "UCma37fJBlF718VRgGlx4yGA",
       "name": "theMEGASTUDY",
       "file": "UCma37fJBlF718VRgGlx4yGA.json",
-      "count": 15235
+      "count": 15236
     },
     {
       "id": "UCKziRqbw2AvmAJ5wcYXRaMw",
@@ -59,8 +59,8 @@
       "id": "UCm6DJzDbULepAlByJP5Pyvg",
       "name": "악어오름",
       "file": "UCm6DJzDbULepAlByJP5Pyvg.json",
-      "count": 2382
+      "count": 2385
     }
   ],
-  "total": 31270
+  "total": 31284
 }
