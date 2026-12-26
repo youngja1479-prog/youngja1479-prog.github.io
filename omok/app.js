@@ -9,6 +9,7 @@ import {
   validateFlickSource, MAX_FLICK_SPEED, blockedViolations, maxStackHeight,
   CHESS_PIECES, chessName, randomChessPiece, validateTransform, applyTransform,
   validateChessMove, applyChessMove, chessLegalMoves,
+  hasKing, findKing, isKingInCheck, isCheckmate,
 } from "./engine.js";
 
 const qs = new URLSearchParams(location.search);
@@ -118,6 +119,9 @@ const G = {
   online: null, /* {code, token, color, seq, lastReactionAt, lastPoll, timer} */
   aiHuman: "B", /* AI 대전: 사람에게 랜덤 배정된 색 ('B' | 'W') */
   rematchVotes: { B: false, W: false },
+  kingEscape: { B: false, W: false }, /* 체크메이트 회피 1턴을 받은 색 */
+  kingSeen: { B: false, W: false }, /* 이번 판에 킹이 이미 나온 색 (인당 1개) */
+  finishReason: null, /* null | "checkmate" */
   players: { B: true, W: true },
   names: { B: "", W: "" },
   round: 1,
@@ -1064,15 +1068,15 @@ function toastTurnBlocked() {
 
 const MODE_INFO = {
   place: "<b>빈 교차점</b>, 또는 <b>1층 돌 위(내 돌·상대 돌 모두)</b>에 얹기(돌돌 O). <b>소(S)</b> 위엔 얹기 불가 · <b>중(M)</b> 최대 2층 · <b>대(L)</b> 포함 칸 최대 3층! 대돌 주변 8칸(대각선 포함, 빗금)은 못 놓아요. <b>내 체스 기물을 탭하면 이동</b>할 수 있어요(1턴, 초록 점=이동·빨간 링=통째로 잡기)! 체스 기물 위엔 못 얹어요.",
-  flick: "내 돌을 <b>뒤로 당겼다 놓으면 알까기</b>! 1턴을 쓰고, 부딪힌 돌은 날아가요. 멈추면 ‘이유는 모르겠지만’ 움직인 돌만 가장 가까운 <b>빈 칸(1층) 또는 1층 돌 위(2층)</b>로 자동 정렬 (안 건드린 스택 유지, 소(S)·체스 위엔 못 얹고 중 2층·대 3층 한도 유지)! <b>체스 기물은 알까기 발사 불가 (단, 맞아서 튕겨 나가긴 함!)</b>",
+  flick: "내 돌을 <b>뒤로 당겼다 놓으면 알까기</b>! 1턴을 쓰고, 부딪힌 돌은 날아가요. 멈추면 ‘이유는 모르겠지만’ 움직인 돌만 가장 가까운 <b>빈 칸(1층) 또는 1층 돌 위(2층)</b>로 자동 정렬 (안 건드린 스택 유지, 소(S)·체스 위엔 못 얹고 중 2층·대 3층 한도 유지)! <b>체스 기물은 알까기 발사 불가 (단, 맞아서 튕겨 나가긴 함! 킹만은 맞아도 안 움직여요)</b>",
   resize: "내 돌을 탭해 고르고 <b>소/중/대</b> 선택(1턴). 깔려 있는 내 돌도 층을 골라 크기 변경 가능! 대는 엄청 무겁고 주변 8칸(대각선 포함) 돌을 1칸씩 연쇄로 밀쳐내요. 소는 가볍고 멀리 날아가요. 받침돌을 소로 줄이면 위 돌이 굴러떨어져요! <b>체스 기물은 크기 조절 못 해!</b>",
-  transform: "내 <b>일반 꼭대기 돌</b>을 탭하면 1턴으로 <b>체스 기물 6종(킹·퀸·룩·비숍·나이트·폰) 중 랜덤</b> 변신! 내 <b>체스 기물</b>을 탭하면 1턴으로 <b>일반 돌(M)로 되돌아와</b> 몇 번이든 다시 뽑을 수 있어요. 이동은 놓기 모드에서 기물을 탭(1턴 · 폰은 상하좌우 1칸 이동·대각선 4방향 1칸 잡기), 상대 돌 칸으로 가면 스택을 <b>통째로 잡기</b>!",
+  transform: "내 <b>일반 꼭대기 돌</b>을 탭하면 1턴으로 <b>체스 기물 6종(킹·퀸·룩·비숍·나이트·폰) 중 랜덤</b> 변신! <b>킹은 인당 1개</b>만 나와서, 킹이 나온 뒤에는 나머지 5종 중 랜덤이에요. 내 <b>체스 기물</b>을 탭하면 1턴으로 <b>일반 돌(M)로 되돌아와</b>요. 이동은 놓기 모드에서 기물을 탭(1턴 · 폰은 상하좌우 1칸 이동·대각선 4방향 1칸 잡기), 상대 돌 칸으로 가면 스택을 <b>통째로 잡기</b>! 단 <b>킹은 잡을 수 없고</b>, 체크메이트를 당하면 <b>회피할 1턴</b> 안에 체크를 풀지 못하면 패배해요!",
 };
 const MODE_WARN = {
   place: "대돌 주변 8칸(대각선 포함, 빗금)은 주인도 못 놓아요! 소 돌·체스 기물 위에는 못 얹어요!",
-  flick: "돌을 너무 세게 튕기면 보드 밖으로 떨어져 증발해요! 체스 기물은 발사 불가(맞아서 날아가긴 해요)",
+  flick: "돌을 너무 세게 튕기면 보드 밖으로 떨어져 증발해요! 체스 기물은 발사 불가(맞아서 날아가긴 해요). 킹은 맞아도 안 움직여요!",
   resize: "대로 키우면 주변 8칸(대각선 포함) 돌이 밀려나고, 내 돌도 그 주변 8칸이 막혀요! 체스 기물은 크기 조절 불가",
-  transform: "변신·되돌리기 모두 1턴 소모! 체스 기물은 알까기 발사·크기 조절 불가, 위에 얹기 불가(맞아서 날아가긴 해요)",
+  transform: "변신·되돌리기 모두 1턴 소모! 킹은 인당 1개 · 잡기/알까기 불가 · 체크메이트 회피 1턴 안에 못 풀면 패배!",
 };
 
 /* 차례 배너 문구: '나 차례 · 내 차례!' 처럼 차례가 두 번 겹치지 않게 */
@@ -1223,6 +1227,9 @@ function showResultModal(winner) {
   const names = displayNames();
   const title = winner === "D" ? "동시 오목! 무승부!" : `${names[winner]} 승리!`;
   let sub = "";
+  if (G.finishReason === "checkmate" && winner !== "D") {
+    sub = "킹 체크메이트를 회피 1턴 안에 막지 못했어요! 👑";
+  } else
   if (G.mode === "ai") {
     sub = winner === "D" ? "AI랑 비겼다! 한 판 더?" : winner === G.aiHuman ? "AI를 이겼다! 🎉" : "AI 승리... 한 판 더 하자!";
   } else if (G.mode === "online" && G.online) {
@@ -1273,6 +1280,9 @@ function pushHistory() {
     winner: G.winner,
     winLines: G.winLines.map((l) => ({ color: l.color, cells: l.cells.map((p) => ({ r: p.r, c: p.c })) })),
     lastMove: G.lastMove,
+    kingEscape: { ...G.kingEscape },
+    kingSeen: { ...G.kingSeen },
+    finishReason: G.finishReason,
   });
   if (G.history.length > 60) G.history.shift();
 }
@@ -1307,6 +1317,53 @@ function myResizableLayers(cell, color) {
   return out;
 }
 
+/* ------------------------------ 킹 체크메이트 규칙 ------------------------------
+   - 킹은 잡을 수 없고 알까기로도 안 움직인다(engine.js).
+   - 체크메이트(체스 행동만으로 체크 해소 불가)를 당하면 바로 끝나지 않고
+     회피할 1턴을 준다. 회피 턴에는 놓기·알까기·크기 조절·되돌리기까지 전부 가능.
+   - 회피 턴이 끝났는데도 여전히 체크 상태면 패배.
+   - 온라인은 서버(Worker)가 이 저장소 밖이라 클라이언트가 같은 기준으로 판정한다. */
+function otherColor(color) { return color === "B" ? "W" : "B"; }
+
+function updateKingSeen(board) {
+  for (const col of ["B", "W"]) if (hasKing(board, col)) G.kingSeen[col] = true;
+}
+
+/* 변신 기물 뽑기: 이번 판에 킹이 이미 나왔으면 K 제외(나머지 5종 각 1/5) */
+function rollTransformPiece(board, color) {
+  const exclude = G.kingSeen[color] || hasKing(board, color) ? ["K"] : [];
+  return randomChessPiece(exclude);
+}
+
+/* mover 의 수가 끝난 뒤 킹 규칙 판정.
+   반환: { winner, warnings: [체크메이트 경고를 받을 색...] } */
+function evaluateKingRules(board, mover) {
+  updateKingSeen(board);
+  const warnings = [];
+  /* 회피 턴을 받은 사람이 수를 뒀으면, 체크를 풀었는지부터 본다 */
+  if (G.kingEscape[mover]) {
+    G.kingEscape[mover] = false;
+    if (isKingInCheck(board, mover)) return { winner: otherColor(mover), warnings };
+  }
+  for (const col of [otherColor(mover), mover]) {
+    if (isCheckmate(board, col)) {
+      if (!G.kingEscape[col]) warnings.push(col);
+      G.kingEscape[col] = true;
+    } else if (!isKingInCheck(board, col)) {
+      G.kingEscape[col] = false;
+    }
+  }
+  return { winner: null, warnings };
+}
+
+function kingWarningToast(warnings) {
+  if (!warnings || !warnings.length) return;
+  const names = displayNames();
+  const who = warnings.map((col) => names[col] || (col === "B" ? "흑" : "백")).join("·");
+  showToast(`👑 체크메이트! ${who} 킹 위험! 이번 1턴 안에 체크를 풀지 못하면 패배해요!`, 3200, true);
+  Sound.invalid();
+}
+
 function finishLocalMove(board, mover, lastMove) {
   const w = checkWin(board);
   G.board = board;
@@ -1316,17 +1373,29 @@ function finishLocalMove(board, mover, lastMove) {
   clearSelection();
   G.animating = false;
   if (w.winner) {
+    G.finishReason = null;
     G.status = "finished";
     updateUI();
     requestDraw();
     onGameFinished(w.winner);
-  } else {
-    G.turn = mover === "B" ? "W" : "B";
+    return;
+  }
+  const king = evaluateKingRules(board, mover);
+  if (king.winner) {
+    G.winner = king.winner;
+    G.finishReason = "checkmate";
+    G.status = "finished";
     updateUI();
     requestDraw();
-    if (G.mode === "ai" && G.turn === aiColor()) scheduleAI();
-    else if (G.mode === "ai" && G.turn === G.aiHuman) showToast("네 차례예요!", 800);
+    onGameFinished(king.winner);
+    return;
   }
+  G.turn = otherColor(mover);
+  updateUI();
+  requestDraw();
+  if (king.warnings.length) kingWarningToast(king.warnings);
+  if (G.mode === "ai" && G.turn === aiColor()) scheduleAI();
+  else if (G.mode === "ai" && G.turn === G.aiHuman && !king.warnings.length) showToast("네 차례예요!", 800);
 }
 
 async function handleTapPlace(r, c) {
@@ -1622,7 +1691,12 @@ function openTransformModal(r, c, v) {
   const revert = v.action === "revert";
   transformPending = { r, c, color: myColor(), action: v.action, prevPiece: v.prevPiece || null };
   $("transform-title").textContent = revert ? "일반 돌로 되돌리시겠습니까?" : "진짜로 변신하시겠습니까?";
-  $("transform-sub").textContent = revert ? `1턴 소모 · 현재 ${chessName(v.prevPiece)} → 일반 돌(M)` : "1턴 소모 · 체스 6종 중 랜덤으로 변신해요!";
+  const kingUsed = G.kingSeen[myColor()] || hasKing(G.board, myColor());
+  $("transform-sub").textContent = revert
+    ? `1턴 소모 · 현재 ${chessName(v.prevPiece)} → 일반 돌(M)`
+    : kingUsed
+      ? "1턴 소모 · 킹은 이미 나왔어요! 나머지 체스 5종 중 랜덤으로 변신해요!"
+      : "1턴 소모 · 체스 6종 중 랜덤으로 변신해요! (킹은 인당 1개)";
   const ok = $("btn-transform-ok");
   ok.textContent = revert ? "되돌리기" : "변신!";
   ok.disabled = false;
@@ -1673,7 +1747,7 @@ async function executeTransform(p) {
     await onlineSendMove({ type: "transform", r, c });
     return;
   }
-  const res = applyTransform(G.board, r, c, color);
+  const res = applyTransform(G.board, r, c, color, rollTransformPiece(G.board, color));
   if (!res.ok) { showToast(res.message, 1400, true); Sound.invalid(); return; }
   pushHistory();
   clearSelection();
@@ -1721,6 +1795,9 @@ function undoMove() {
   G.winner = restored.winner;
   G.winLines = restored.winLines || [];
   G.lastMove = restored.lastMove;
+  G.kingEscape = restored.kingEscape || { B: false, W: false };
+  G.kingSeen = restored.kingSeen || { B: false, W: false };
+  G.finishReason = restored.finishReason || null;
   G.animating = false;
   clearSelection();
   hideResultModal();
@@ -2277,6 +2354,33 @@ function aiStrategicTransformPick(board, ai, human) {
 }
 
 function pickAIMove(board, ai, human) {
+  /* 체크메이트 회피 턴: 체크를 푸는 수를 최우선으로 찾는다.
+     놓기(경로 차단) → 체스 이동 → 크기 조절 순으로 보고, 없으면 킹을 되돌려서라도 산다. */
+  if (G.kingEscape[ai] && isKingInCheck(board, ai)) {
+    for (let r = 0; r < N; r++) {
+      for (let c = 0; c < N; c++) {
+        if (!canPlace(board, r, c, ai).ok) continue;
+        const nb = applyPlace(board, r, c, ai, PLACE_SIZE);
+        if (!isKingInCheck(nb, ai) && checkWin(nb).winner !== human) return { type: "place", r, c };
+      }
+    }
+    for (let r = 0; r < N; r++) {
+      for (let c = 0; c < N; c++) {
+        const t = topStone(board[r][c]);
+        if (!t || !t.chess || t.color !== ai) continue;
+        for (const m of chessLegalMoves(board, r, c, ai)) {
+          const res = applyChessMove(board, r, c, m.r, m.c, ai);
+          if (res.ok && !isKingInCheck(res.board, ai)) return { type: "chess_move", r, c, toR: m.r, toC: m.c };
+        }
+      }
+    }
+    for (const rc of aiResizeCandidates(board, ai, human, [])) {
+      const res = applyResize(board, rc.r, rc.c, ai, rc.size, rc.layer);
+      if (res.ok && !isKingInCheck(res.board, ai)) return { type: "resize", r: rc.r, c: rc.c, size: rc.size, layer: rc.layer };
+    }
+    const king = findKing(board, ai);
+    if (king) return { type: "transform", r: king.r, c: king.c }; /* 킹 되돌리기 = 체크 해소 */
+  }
   const info = aiLoadInfo(board);
   const legal = [];
   for (let r = 0; r < N; r++) {
@@ -2301,6 +2405,9 @@ function pickAIMove(board, ai, human) {
       if (!best.win || sc > best.win.score) best.win = Object.assign({}, mv, { score: sc });
       return;
     }
+    /* 킹 규칙: 상대 체크메이트를 만들면 큰 가산점, 내 킹이 체크메이트면 큰 감점 */
+    if (isCheckmate(nb, human)) bonus += 60000;
+    if (isCheckmate(nb, ai)) bonus -= 60000;
     const ni = aiLoadInfo(nb);
     /* 상대 즉시 승리 위협: 놓기(덮어쓰기 포함) + 체스 기물 이동 5목 */
     const threats = aiWinningCells(ni, human).length + (aiChessImmediateWins(nb, human).length ? 1 : 0);
@@ -2451,7 +2558,7 @@ async function runAIMove(token) {
     finishLocalMove(res.board, ac, { type: "chess_move", r: mv.r, c: mv.c, toR: mv.toR, toC: mv.toC, color: ac, piece: res.piece, capture: res.capture, wholeStack: res.wholeStack, capturedCount: res.capturedCount, leftBehind: res.leftBehind });
     if (res.capture) showToast(`AI: ${chessMoveToastText({ piece: res.piece, capture: true, wholeStack: res.wholeStack })}`, 1700);
   } else if (mv.type === "transform") {
-    const res = applyTransform(before, mv.r, mv.c, ac);
+    const res = applyTransform(before, mv.r, mv.c, ac, rollTransformPiece(before, ac));
     if (!res.ok) { G.turn = G.aiHuman; updateUI(); return; }
     clearSelection();
     Sound.snap();
@@ -2514,6 +2621,9 @@ function enterGame(mode, state, note) {
   closeTransformModal();
   closeResizeModal();
   hideResultModal();
+  G.kingEscape = { B: false, W: false };
+  G.kingSeen = { B: false, W: false };
+  G.finishReason = null;
   if (mode === "online" && state) {
     G.board = state.board;
     G.turn = state.turn;
@@ -2526,6 +2636,9 @@ function enterGame(mode, state, note) {
     G.names = state.names || { B: "", W: "" };
     G.round = state.round || 1;
     if (state.you && G.online) G.online.color = state.you;
+    updateKingSeen(G.board);
+    /* 중간 입장/재접속: 지금 차례인 쪽이 체크메이트 상태면 그 턴이 회피 턴 */
+    if (G.status === "playing" && isCheckmate(G.board, G.turn)) G.kingEscape[G.turn] = true;
   } else {
     G.board = emptyBoard();
     G.turn = "B";
@@ -2905,6 +3018,30 @@ async function applyServerState(state, animate) {
   G.winLines = state.winLines || [];
   G.lastMove = lm;
   G.round = state.round || G.round;
+  /* 킹 체크메이트 판정 (온라인 서버는 저장소 밖이라 클라이언트 판정).
+     새 수가 도착했을 때만 한 번 판정한다. 서버가 이미 끝낸 판은 서버 결과를 따른다. */
+  let kingWarnings = [];
+  const roundChanged = !!(state.round && state.round !== prevRound);
+  if (roundChanged || (lm && lm.type === "rematch")) {
+    G.kingEscape = { B: false, W: false };
+    G.kingSeen = { B: false, W: false };
+    G.finishReason = null;
+    updateKingSeen(G.board);
+  } else if (G.status === "finished") {
+    G.kingEscape = { B: false, W: false };
+    G.finishReason = null;
+    updateKingSeen(G.board);
+  } else if (newSeq > prevSeq && lm && lm.color) {
+    const king = evaluateKingRules(G.board, lm.color);
+    kingWarnings = king.warnings;
+    if (king.winner) {
+      G.winner = king.winner;
+      G.finishReason = "checkmate";
+      G.status = "finished";
+    }
+  } else {
+    updateKingSeen(G.board);
+  }
   G.rematchVotes = state.rematchVotes || { B: false, W: false };
   G.players = state.players || G.players;
   G.names = state.names || G.names || { B: "", W: "" };
@@ -2927,6 +3064,7 @@ async function applyServerState(state, animate) {
   if (shouldAnimate && lm.type === "rematch") hideResultModal();
   updateUI();
   requestDraw();
+  if (kingWarnings.length && G.status !== "finished") kingWarningToast(kingWarnings);
 
   if (shouldAnimate && G.status === "finished") onGameFinished(G.winner);
   else if (G.status === "finished" && resultShownFor !== "shown") {
