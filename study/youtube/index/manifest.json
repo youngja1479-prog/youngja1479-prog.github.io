@@ -1,11 +1,11 @@
 {
-  "updatedAt": "2026-12-26T09:22:17Z",
+  "updatedAt": "2026-12-26T17:16:06Z",
   "channels": [
     {
       "id": "UC-JSzYAYzGI19jPtanJ3mEQ",
       "name": "이현호(미친국어)",
       "file": "UC-JSzYAYzGI19jPtanJ3mEQ.json",
-      "count": 549
+      "count": 550
     },
     {
       "id": "UChvD-OcXLp7em-mu4LpWw_A",
@@ -62,5 +62,5 @@
       "count": 2385
     }
   ],
-  "total": 31284
+  "total": 31285
 }

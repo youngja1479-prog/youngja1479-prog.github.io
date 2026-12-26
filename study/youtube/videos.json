@@ -1,6 +1,13 @@
 {
-  "updatedAt": "2026-12-26T09:21:37Z",
+  "updatedAt": "2026-12-26T17:15:15Z",
   "videos": [
+    {
+      "id": "hDuF2Pji4yg",
+      "title": "수능국어는 이 강의로 시작하세요 | 순수 독해 이론 OT",
+      "channelId": "UC-JSzYAYzGI19jPtanJ3mEQ",
+      "published": "2026-12-26T11:00:03+00:00",
+      "isShort": false
+    },
     {
       "id": "gxpz0cWWiEU",
       "title": "2027년 신년맞이 노베 헬리게이터 프로젝트 안내",
@@ -847,13 +854,6 @@
       "channelId": "UCul_vrsVKqanG_vsLMkMPHg",
       "published": "2026-12-05T12:08:35+00:00",
       "isShort": false
-    },
-    {
-      "id": "XlIk7OlKkGU",
-      "title": "귀신이 도와준 걸지도...?",
-      "channelId": "UC-JSzYAYzGI19jPtanJ3mEQ",
-      "published": "2026-12-05T09:33:22+00:00",
-      "isShort": true
     },
     {
       "id": "l6TnuG27SSw",
