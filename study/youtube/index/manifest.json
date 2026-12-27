@@ -1,5 +1,5 @@
 {
-  "updatedAt": "2026-12-26T21:20:45Z",
+  "updatedAt": "2026-12-27T12:35:40Z",
   "channels": [
     {
       "id": "UC-JSzYAYzGI19jPtanJ3mEQ",
@@ -23,7 +23,7 @@
       "id": "UCGwOGZs0aoxMLhtY9q1WGRw",
       "name": "이영수",
       "file": "UCGwOGZs0aoxMLhtY9q1WGRw.json",
-      "count": 292
+      "count": 294
     },
     {
       "id": "UCul_vrsVKqanG_vsLMkMPHg",
@@ -35,7 +35,7 @@
       "id": "UCEZgS-_4GOwLfK_UyPs-OPQ",
       "name": "통과생과 이승후",
       "file": "UCEZgS-_4GOwLfK_UyPs-OPQ.json",
-      "count": 294
+      "count": 295
     },
     {
       "id": "UCEv0kqq3WYMjCnJ6AMKYCpg",
@@ -59,8 +59,8 @@
       "id": "UCm6DJzDbULepAlByJP5Pyvg",
       "name": "악어오름",
       "file": "UCm6DJzDbULepAlByJP5Pyvg.json",
-      "count": 2385
+      "count": 2389
     }
   ],
-  "total": 31285
+  "total": 31292
 }
