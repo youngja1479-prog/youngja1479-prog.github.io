@@ -14,6 +14,10 @@
      내 체스 기물 → 일반 돌(M)로 되돌리기 (1턴) · 몇 번이든 반복 가능
      체스 기물: 알까기 발사 불가(맞아서 튕겨 나가긴 함) · 크기 조절 불가 · 위에 얹기 불가
      이동은 1턴, 상대 돌 칸으로 가면 그 칸 스택을 통째로 제거하고 기물이 그 칸에 자리한다.
+   - 킹(K) 규칙: 인당 1개만 나온다(킹이 이미 있으면 변신 후보에서 K 제외 → 나머지 5종 각 1/5).
+     킹은 잡을 수 없고(킹이 든 스택 잡기도 불가), 알까기에 맞아도 움직이지 않는다(무한 질량·낙하 없음).
+     체크메이트(체스 행동만으로는 체크 해소 불가)가 되면 회피할 1턴을 주고,
+     그 턴이 끝날 때까지 체크를 해소하지 못하면 패배한다(턴/패배 판정은 app.js).
    돌 객체: {color:'B'|'W', size:'S'|'M'|'L'} + 체스 기물이면 chess:'K'|'Q'|'R'|'B'|'N'|'P'
    ===================================================================== */
 
@@ -58,17 +62,44 @@ export function isChess(stone) {
 export function chessName(piece) {
   return CHESS_NAMES[piece] || "";
 }
-/* 6종 중 하나를 균등(1/6) 확률로 뽑는다. 서버(Worker)에서는 crypto 로 서버 판정. */
-export function randomChessPiece() {
-  const n = CHESS_PIECES.length;
+/* 후보 중 하나를 균등 확률로 뽑는다. exclude 에 든 기물은 후보에서 뺀다.
+   기본은 6종 각 1/6, 킹이 이미 나와 K를 빼면 나머지 5종 각 1/5.
+   서버(Worker)에서는 crypto 로 서버 판정. */
+export function randomChessPiece(exclude) {
+  const banned = new Set(exclude || []);
+  const pool = CHESS_PIECES.filter((piece) => !banned.has(piece));
+  if (!pool.length) return null;
+  const n = pool.length;
   const c = typeof globalThis !== "undefined" ? globalThis.crypto : null;
   if (c && typeof c.getRandomValues === "function") {
     const buf = new Uint32Array(1);
     const limit = Math.floor(4294967296 / n) * n;
     do { c.getRandomValues(buf); } while (buf[0] >= limit);
-    return CHESS_PIECES[buf[0] % n];
+    return pool[buf[0] % n];
   }
-  return CHESS_PIECES[Math.floor(Math.random() * n)];
+  return pool[Math.floor(Math.random() * n)];
+}
+
+/* 보드에 해당 색 킹이 있는지 (어느 층이든). 킹은 인당 1개만 나온다. */
+export function hasKing(board, color) {
+  for (let r = 0; r < N; r++) {
+    for (let c = 0; c < N; c++) {
+      const cell = board[r][c];
+      if (cell && cell.some((s) => s.color === color && s.chess === "K")) return true;
+    }
+  }
+  return false;
+}
+
+/* 꼭대기에 있는 해당 색 킹의 위치 {r, c} (없으면 null). 체크 판정 대상. */
+export function findKing(board, color) {
+  for (let r = 0; r < N; r++) {
+    for (let c = 0; c < N; c++) {
+      const t = topStone(board[r][c]);
+      if (t && t.color === color && t.chess === "K") return { r, c };
+    }
+  }
+  return null;
 }
 function copyStone(s) {
   const o = { color: s.color, size: s.size };
@@ -307,6 +338,12 @@ export function applyResize(board, r, c, color, newSize, layerIdx) {
     }
     /* 밀려난 돌이 다른 대 돌의 막힌 칸에 걸리면 가장 가까운 빈·안 막힌 칸으로 재배치 */
     relocateBlockedStones(nb, pushed);
+  }
+  /* 킹은 죽일 수 없다 — 크기 조절로 킹이 보드 밖으로 밀려나거나 떨어져 사라지는 수는 불가 */
+  for (const col of ["B", "W"]) {
+    if (hasKing(board, col) && !hasKing(nb, col)) {
+      return { ok: false, code: "king_immortal", message: "킹은 죽일 수 없어요! 체크메이트로 노려보세요!" };
+    }
   }
   return { ok: true, board: nb, pushed, toppled, fellCount, from: target.size, to: newSize, layer: idx };
 }
@@ -593,8 +630,15 @@ export class FlickSim {
       this.srcBody.stacked = false;
     }
     this.srcBody.moved = true; /* 알까기로 튕겨 나간 돌 — 자동 정렬 대상 */
-    this.srcBody.vx = vx;
-    this.srcBody.vy = vy;
+    /* 킹은 알까기로 날릴 수 없다 (발사 자체가 금지지만 시뮬레이션에서도 고정) */
+    if (this.srcBody.chess === "K") {
+      this.srcBody.moved = false;
+      this.srcBody.vx = 0;
+      this.srcBody.vy = 0;
+    } else {
+      this.srcBody.vx = vx;
+      this.srcBody.vy = vy;
+    }
     /* 발사한 돌이 아무것도 못 맞히고 스스로 멈춘 경우까지 시간 제한 내 처리 */
   }
 
@@ -616,7 +660,7 @@ export class FlickSim {
       stacked: false,
       fallen: false,
       moved: false, /* 실제로 움직였거나 부딪힌 돌 = true. false 면 원래 칸·스택 그대로 보존 */
-      chess: s.chess || null, /* 체스 기물도 일반 돌처럼 물리 충돌·낙하·정렬된다 (보존 시 기물 유지) */
+      chess: s.chess || null, /* 체스 기물은 물리 충돌·낙하·정렬된다. 단 킹은 무한 질량이라 맞아도 안 움직이고 안 떨어진다 */
       r0: y,
       c0: x,
     };
@@ -632,6 +676,7 @@ export class FlickSim {
     /* 이동 + 마찰 */
     for (const b of this.bodies) {
       if (b.fallen || b.covered) continue;
+      if (b.chess === "K") { b.vx = 0; b.vy = 0; continue; } /* 킹은 알까기로 날릴 수 없다 */
       if (b.vx !== 0 || b.vy !== 0) {
         b.moved = true;
         b.x += b.vx * dt;
@@ -652,7 +697,7 @@ export class FlickSim {
 
     /* 보드 밖 낙하 */
     for (const b of this.bodies) {
-      if (b.fallen || b.covered) continue;
+      if (b.fallen || b.covered || b.chess === "K") continue; /* 킹은 낙하하지 않는다 */
       if (b.x < -OUT_LIMIT || b.x > N - 1 + OUT_LIMIT || b.y < -OUT_LIMIT || b.y > N - 1 + OUT_LIMIT) {
         b.fallen = true;
         b.vx = 0;
@@ -715,8 +760,9 @@ export class FlickSim {
           continue;
         }
         if (stackPair) continue; /* 같은 스택에서 막 빠져나오는 돌끼리는 초기 겹침을 충돌로 치지 않는다 */
-        a.moved = true;
-        b.moved = true;
+        if (a.chess === "K" && b.chess === "K") continue; /* 킹끼리는 둘 다 안 움직인다 */
+        if (a.chess !== "K") a.moved = true;
+        if (b.chess !== "K") b.moved = true;
         let dist = Math.sqrt(d2);
         let nx, ny;
         if (dist < 1e-6) {
@@ -728,7 +774,9 @@ export class FlickSim {
           ny = dy / dist;
         }
         const overlap = minD - dist;
-        const invA = 1 / a.mass, invB = 1 / b.mass;
+        /* 킹은 무한 질량: 위치 보정·충격량을 전부 상대가 받는다 */
+        const invA = a.chess === "K" ? 0 : 1 / a.mass;
+        const invB = b.chess === "K" ? 0 : 1 / b.mass;
         const invSum = invA + invB;
         /* 위치 겹침 보정 (질량 반비례) */
         const corr = overlap * 0.9;
@@ -905,7 +953,10 @@ export function validateTransform(board, r, c, color) {
   return { ok: true, action: t.chess ? "revert" : "transform", prevPiece: t.chess || null };
 }
 
-/* piece 를 생략/null 로 부르면 6종 중 랜덤(1/6). Worker 서버 판정은 이 경로를 쓴다. */
+/* piece 를 생략/null 로 부르면 랜덤. 기본 6종 각 1/6이지만, 해당 색 킹이 이미
+   보드에 있으면 K를 빼고 나머지 5종 각 1/5로 뽑는다(킹 인당 1개).
+   piece 로 K를 명시해도 킹이 이미 있으면 나머지 5종 중 랜덤으로 바꾼다.
+   Worker 서버 판정은 이 경로를 쓴다. */
 export function applyTransform(board, r, c, color, piece) {
   const v = validateTransform(board, r, c, color);
   if (!v.ok) return v;
@@ -918,7 +969,8 @@ export function applyTransform(board, r, c, color, piece) {
     cell[cell.length - 1] = { color: top.color, size: "M" };
     return { ok: true, action: "revert", board: nb, piece: null, prevPiece, color, r, c, layer };
   }
-  const p = CHESS_PIECES.includes(piece) ? piece : randomChessPiece();
+  const exclude = hasKing(board, color) ? ["K"] : [];
+  const p = CHESS_PIECES.includes(piece) && !exclude.includes(piece) ? piece : randomChessPiece(exclude);
   cell[cell.length - 1] = { color: top.color, size: "M", chess: p };
   return { ok: true, action: "transform", board: nb, piece: p, prevPiece: null, color, r, c, layer };
 }
@@ -981,6 +1033,10 @@ export function validateChessMove(board, r, c, tr, tc, color) {
   const tTop = topStone(tCell);
   if (tTop) {
     if (tTop.color === color) return { ok: false, code: "own", message: "내 돌이 있는 칸으로는 못 가요!" };
+    /* 킹은 잡을 수 없다 — 킹이 든 스택을 통째로 잡는 것도 불가 */
+    if (tCell.some((s) => s.chess === "K")) {
+      return { ok: false, code: "king_immortal", message: "킹은 잡을 수 없어요! 체크메이트로 노려보세요!" };
+    }
     /* 잡기: 막힌 칸이라도 상대 돌이 있는 자기 칸이면 가능 — 잡힌 칸 스택은 통째로 사라진다 */
     return { ok: true, piece, capture: true, wholeStack: tCell.length >= 2, stackSize: tCell.length, color, fromR: r, fromC: c, toR: tr, toC: tc };
   }
@@ -1047,5 +1103,173 @@ export function applyChessMove(board, r, c, tr, tc, color) {
     capturedCount: captured.length,
     wholeStack: captured.length >= 2,
     leftBehind,
+  };
+}
+
+/* =====================================================================
+   킹 체크 / 체크메이트
+   - 체크: 상대 체스 기물이 킹 칸을 잡을 수 있는 위치에 있다.
+     (킹 자체는 잡을 수 없으므로 validateChessMove 가 아니라 공격 가능 여부로 본다.)
+   - 체크메이트: 체크 상태이고, 체스 행동(킹 이동 · 공격 기물 잡기 ·
+     기물 이동으로 경로 차단)만으로는 체크를 해소할 수 없다.
+   - 체크메이트가 되면 바로 끝나지 않고 회피할 1턴을 준다. 회피 턴에는
+     돌 놓기/얹기 · 알까기 · 크기 조절 · 변신/되돌리기 같은 병맛 행동까지
+     전부 쓸 수 있고, 그 턴이 끝날 때까지 체크를 해소하지 못하면 패배한다.
+     (회피 턴 부여와 패배 판정은 app.js 가 한다.)
+   ===================================================================== */
+
+/* (r,c)의 체스 기물이 (tr,tc) 칸을 공격하는지 — 목적지 돌의 종류와 무관하게
+   이동 규칙과 경로만 본다. 폰은 대각선 1칸만 공격한다. */
+function chessAttacksSquare(board, r, c, tr, tc) {
+  const t = topStone(board[r][c]);
+  if (!t || !t.chess) return false;
+  if (r === tr && c === tc) return false;
+  const piece = t.chess;
+  const dr = tr - r, dc = tc - c;
+  const adr = Math.abs(dr), adc = Math.abs(dc);
+  if (piece === "K") return Math.max(adr, adc) === 1;
+  if (piece === "N") return (adr === 1 && adc === 2) || (adr === 2 && adc === 1);
+  if (piece === "P") return adr === 1 && adc === 1;
+  if (piece === "R" && !(dr === 0 || dc === 0)) return false;
+  if (piece === "B" && adr !== adc) return false;
+  if (piece === "Q" && !(dr === 0 || dc === 0 || adr === adc)) return false;
+  if (piece === "Q" || piece === "R" || piece === "B") {
+    const sr = Math.sign(dr), sc = Math.sign(dc);
+    let rr = r + sr, cc = c + sc;
+    while (rr !== tr || cc !== tc) {
+      if (topStone(board[rr][cc])) return false; /* 경로가 막혀 있으면 공격 불가 */
+      rr += sr;
+      cc += sc;
+    }
+    return true;
+  }
+  return false;
+}
+
+/* color 킹을 공격 중인 상대 기물 목록 [{r, c, piece}] (킹이 없거나 체크가 아니면 빈 배열) */
+export function kingAttackers(board, color) {
+  const king = findKing(board, color);
+  if (!king) return [];
+  const opp = color === "B" ? "W" : "B";
+  const out = [];
+  for (let r = 0; r < N; r++) {
+    for (let c = 0; c < N; c++) {
+      const t = topStone(board[r][c]);
+      if (!t || !t.chess || t.color !== opp) continue;
+      if (chessAttacksSquare(board, r, c, king.r, king.c)) out.push({ r, c, piece: t.chess });
+    }
+  }
+  return out;
+}
+
+export function isKingInCheck(board, color) {
+  return kingAttackers(board, color).length > 0;
+}
+
+/* 체스 행동만으로 체크를 해소할 수 있는지.
+   내 모든 체스 기물의 합법 이동(킹 이동 · 공격자 잡기 · 경로 차단)을 실제로 적용해 본다. */
+export function canResolveCheckByChessMove(board, color) {
+  if (!isKingInCheck(board, color)) return true;
+  for (let r = 0; r < N; r++) {
+    for (let c = 0; c < N; c++) {
+      const t = topStone(board[r][c]);
+      if (!t || !t.chess || t.color !== color) continue;
+      for (const m of chessLegalMoves(board, r, c, color)) {
+        const res = applyChessMove(board, r, c, m.r, m.c, color);
+        if (res.ok && !isKingInCheck(res.board, color)) return true;
+      }
+    }
+  }
+  return false;
+}
+
+/* 체크메이트: 체크 상태이고 체스 행동만으로는 해소 불가.
+   바로 패배가 아니라 회피할 1턴을 먼저 준다(app.js). */
+export function isCheckmate(board, color) {
+  return isKingInCheck(board, color) && !canResolveCheckByChessMove(board, color);
+}
+
+/* 병맛 행동까지 포함해 1턴 안에 체크를 해소할 수단이 있는지 (회피 턴 참고용).
+   체스 이동 · 돌 놓기/얹기(경로 차단) · 크기 조절(밀치기/토플) ·
+   변신/되돌리기(킹 되돌리면 체크 자체가 사라진다) · 알까기(공격자/경로 겨냥)를 검사한다. */
+export function canResolveCheck(board, color) {
+  if (!isKingInCheck(board, color)) return true;
+  if (canResolveCheckByChessMove(board, color)) return true;
+
+  /* 돌 놓기/얹기로 레이 경로 차단 */
+  for (let r = 0; r < N; r++) {
+    for (let c = 0; c < N; c++) {
+      if (!canPlace(board, r, c, color).ok) continue;
+      if (!isKingInCheck(applyPlace(board, r, c, color, PLACE_SIZE), color)) return true;
+    }
+  }
+
+  /* 변신/되돌리기 + 크기 조절 */
+  for (let r = 0; r < N; r++) {
+    for (let c = 0; c < N; c++) {
+      const cell = board[r][c];
+      if (!cell || !cell.length) continue;
+      const top = topStone(cell);
+      if (top.color === color) {
+        const tr = applyTransform(board, r, c, color);
+        if (tr.ok && !isKingInCheck(tr.board, color)) return true;
+      }
+      for (let layer = 0; layer < cell.length; layer++) {
+        if (cell[layer].color !== color || cell[layer].chess) continue;
+        for (const size of SIZE_ORDER) {
+          if (size === cell[layer].size) continue;
+          const res = applyResize(board, r, c, color, size, layer);
+          if (res.ok && !isKingInCheck(res.board, color)) return true;
+        }
+      }
+    }
+  }
+
+  /* 알까기: 공격자 칸과 레이 경로 칸을 겨냥한 소수 시뮬레이션만 검사한다(실용적 근사).
+     여기서 못 찾아도 회피 턴에 실제로 성공하면 app.js 가 체크 해소로 인정한다. */
+  const king = findKing(board, color);
+  const targets = [];
+  for (const a of kingAttackers(board, color)) {
+    targets.push({ r: a.r, c: a.c });
+    if (a.piece === "Q" || a.piece === "R" || a.piece === "B") {
+      const sr = Math.sign(king.r - a.r), sc = Math.sign(king.c - a.c);
+      let rr = a.r + sr, cc = a.c + sc;
+      while (rr !== king.r || cc !== king.c) {
+        targets.push({ r: rr, c: cc });
+        rr += sr;
+        cc += sc;
+      }
+    }
+  }
+  let sims = 0;
+  for (let r = 0; r < N && sims < 240; r++) {
+    for (let c = 0; c < N && sims < 240; c++) {
+      if (!validateFlickSource(board, r, c, color).ok) continue;
+      for (const tg of targets) {
+        const dx = tg.c - c, dy = tg.r - r;
+        const dist = Math.hypot(dx, dy);
+        if (dist < 0.5) continue;
+        for (const speed of [6, 10, 14]) {
+          if (sims >= 240) break;
+          sims += 1;
+          const res = applyFlick(board, { r, c }, (dx / dist) * speed, (dy / dist) * speed);
+          if (res.ok && !isKingInCheck(res.board, color)) return true;
+        }
+      }
+    }
+  }
+  return false;
+}
+
+/* 킹 상태 요약: { king, attackers, inCheck, checkmate } */
+export function kingStatus(board, color) {
+  const king = findKing(board, color);
+  const attackers = kingAttackers(board, color);
+  const inCheck = attackers.length > 0;
+  return {
+    king,
+    attackers,
+    inCheck,
+    checkmate: inCheck && !canResolveCheckByChessMove(board, color),
   };
 }
