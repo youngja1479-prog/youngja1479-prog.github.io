@@ -1,12 +1,257 @@
 {
-  "updatedAt": "2026-12-28T00:31:59Z",
+  "updatedAt": "2026-12-28T10:47:02Z",
   "videos": [
     {
-      "id": "pbo-zqWscl0",
-      "title": "매인 줄이 풀린 채? 도대체 무슨 말?ㅣ실전 문해력",
-      "channelId": "UCma37fJBlF718VRgGlx4yGA",
-      "published": "2026-12-28T00:09:42+00:00",
+      "id": "AIiBBtWCkUM",
+      "title": "점수 안 오르는 친구들 주목!",
+      "channelId": "UCGwOGZs0aoxMLhtY9q1WGRw",
+      "published": "2026-12-28T09:55:02+00:00",
       "isShort": true
+    },
+    {
+      "id": "Bsao3uRMy38",
+      "title": "2027 학년도 수능 정시 접수 변환 표준 점수 확인",
+      "channelId": "UCm6DJzDbULepAlByJP5Pyvg",
+      "published": "2026-12-28T09:15:42+00:00",
+      "isShort": false
+    },
+    {
+      "id": "hG97GI2aSCs",
+      "title": "한정선 고맙다",
+      "channelId": "UCm6DJzDbULepAlByJP5Pyvg",
+      "published": "2026-12-28T09:10:23+00:00",
+      "isShort": true
+    },
+    {
+      "id": "KX9FZZDw8lo",
+      "title": "[대성마이맥] 2028 수능 수학, This is IMAGE",
+      "channelId": "UCKziRqbw2AvmAJ5wcYXRaMw",
+      "published": "2026-12-28T09:00:38+00:00",
+      "isShort": true
+    },
+    {
+      "id": "_OgXbLpooaw",
+      "title": "[대성마이맥] 2028 수능 수학, This is IMAGE",
+      "channelId": "UCKziRqbw2AvmAJ5wcYXRaMw",
+      "published": "2026-12-28T09:00:30+00:00",
+      "isShort": true
+    },
+    {
+      "id": "1n0N0339cuE",
+      "title": "[대성마이맥] 2028 수능 수학, This is IMAGE",
+      "channelId": "UCKziRqbw2AvmAJ5wcYXRaMw",
+      "published": "2026-12-28T09:00:29+00:00",
+      "isShort": true
+    },
+    {
+      "id": "QZib7uJL9iE",
+      "title": "[대성마이맥] 2028 수능 수학, This is IMAGE",
+      "channelId": "UCKziRqbw2AvmAJ5wcYXRaMw",
+      "published": "2026-12-28T09:00:16+00:00",
+      "isShort": false
+    },
+    {
+      "id": "QRlInjO38o8",
+      "title": "[대성마이맥] 2028 수능 수학, This is IMAGE",
+      "channelId": "UCKziRqbw2AvmAJ5wcYXRaMw",
+      "published": "2026-12-28T09:00:07+00:00",
+      "isShort": true
+    },
+    {
+      "id": "2383Tbu1e2A",
+      "title": "딱 보면 압니다.",
+      "channelId": "UC-JSzYAYzGI19jPtanJ3mEQ",
+      "published": "2026-12-28T08:54:51+00:00",
+      "isShort": true
+    },
+    {
+      "id": "DOOqJXs5WoA",
+      "title": "[메가스터디] 국어 김동욱쌤 - 2028 일취월장: 일CLASS OT",
+      "channelId": "UCma37fJBlF718VRgGlx4yGA",
+      "published": "2026-12-28T08:30:06+00:00",
+      "isShort": false
+    },
+    {
+      "id": "KhGz9QyQeMM",
+      "title": "[메가스터디] 수학 김기현쌤 - 2028 기출생각집 4점 OT",
+      "channelId": "UCma37fJBlF718VRgGlx4yGA",
+      "published": "2026-12-28T08:16:33+00:00",
+      "isShort": false
+    },
+    {
+      "id": "lVoLJ0vHZus",
+      "title": "[메가스터디] 통합과학 함석진쌤 - [원소 사건부] 반짝여라, 우리의 크리스마스!",
+      "channelId": "UCma37fJBlF718VRgGlx4yGA",
+      "published": "2026-12-28T08:12:04+00:00",
+      "isShort": false
+    },
+    {
+      "id": "HG1Rwysh0zM",
+      "title": "[메가스터디] 통합과학 강민웅쌤 - 문과생을 위한 2028 수능 통합과학 학습법",
+      "channelId": "UCma37fJBlF718VRgGlx4yGA",
+      "published": "2026-12-28T08:10:04+00:00",
+      "isShort": false
+    },
+    {
+      "id": "ZjmXOkqcQuU",
+      "title": "[메가스터디] 영어 김기철쌤 - 남자가 개를 물었다(?)",
+      "channelId": "UCma37fJBlF718VRgGlx4yGA",
+      "published": "2026-12-28T08:05:09+00:00",
+      "isShort": false
+    },
+    {
+      "id": "64GfICn92Rc",
+      "title": "[대성마이맥] 수학 정병호T - 2028 원솔루션 멀티테크닉 OT",
+      "channelId": "UCKziRqbw2AvmAJ5wcYXRaMw",
+      "published": "2026-12-28T08:00:27+00:00",
+      "isShort": false
+    },
+    {
+      "id": "RYS0N8m18xM",
+      "title": "[메가스터디] 영어 김기철쌤 - 고등학교에서 통하는 영어 아르켜줄게",
+      "channelId": "UCma37fJBlF718VRgGlx4yGA",
+      "published": "2026-12-28T07:53:05+00:00",
+      "isShort": false
+    },
+    {
+      "id": "uDYQFr5DnuI",
+      "title": "[메가스터디] 영어 김동영쌤 - 2028 미라클 김동영 영어 커리큘럼",
+      "channelId": "UCma37fJBlF718VRgGlx4yGA",
+      "published": "2026-12-28T07:51:25+00:00",
+      "isShort": false
+    },
+    {
+      "id": "oI5bYz5oo6o",
+      "title": "[메가스터디] 영어 오렌지쌤 - 오.직.답 | 오렌지가 직접 답합니다 1탄",
+      "channelId": "UCma37fJBlF718VRgGlx4yGA",
+      "published": "2026-12-28T07:48:50+00:00",
+      "isShort": false
+    },
+    {
+      "id": "2MDAY9rSVtM",
+      "title": "[대성마이맥] 과학 신영철T - MASTER 화학 반응의 세계[문제편] OT",
+      "channelId": "UCKziRqbw2AvmAJ5wcYXRaMw",
+      "published": "2026-12-28T07:30:01+00:00",
+      "isShort": false
+    },
+    {
+      "id": "cHGAFjwBEb8",
+      "title": "예비 고1이  통합과학 때문에 물리 화학 선행을 하면 안되는 이유",
+      "channelId": "UCEZgS-_4GOwLfK_UyPs-OPQ",
+      "published": "2026-12-28T07:00:20+00:00",
+      "isShort": true
+    },
+    {
+      "id": "eIkr4X1wAtk",
+      "title": "[대성마이맥] 과학 정성태T - 2028 수능 통합과학 하루 십분 통합과학 OT",
+      "channelId": "UCKziRqbw2AvmAJ5wcYXRaMw",
+      "published": "2026-12-28T06:00:28+00:00",
+      "isShort": false
+    },
+    {
+      "id": "V8QmCrOU_A0",
+      "title": "2026년 고1 9월 17번 경우의수 문제 해설",
+      "channelId": "UCm6DJzDbULepAlByJP5Pyvg",
+      "published": "2026-12-28T05:55:22+00:00",
+      "isShort": false
+    },
+    {
+      "id": "8p0X8owh1ic",
+      "title": "오르새 조교 군단! 수학 만점자 인터뷰 - 조유진 2탄",
+      "channelId": "UCEv0kqq3WYMjCnJ6AMKYCpg",
+      "published": "2026-12-28T05:19:16+00:00",
+      "isShort": true
+    },
+    {
+      "id": "VEaEYUoWjIE",
+      "title": "오르새 조교 군단! 수학 만점자 인터뷰 - 조유진 1탄",
+      "channelId": "UCEv0kqq3WYMjCnJ6AMKYCpg",
+      "published": "2026-12-28T05:19:14+00:00",
+      "isShort": true
+    },
+    {
+      "id": "RBP3bLFcaOE",
+      "title": "오르새 조교 군단! 수학 만점자 인터뷰 - 홍석윤 2탄",
+      "channelId": "UCEv0kqq3WYMjCnJ6AMKYCpg",
+      "published": "2026-12-28T05:18:55+00:00",
+      "isShort": true
+    },
+    {
+      "id": "Se255Ma2Vj4",
+      "title": "오르새 조교 군단! 수학 만점자 인터뷰 - 홍석윤 1탄",
+      "channelId": "UCEv0kqq3WYMjCnJ6AMKYCpg",
+      "published": "2026-12-28T05:18:53+00:00",
+      "isShort": true
+    },
+    {
+      "id": "e5UlKdW-A84",
+      "title": "오르새 조교 군단! 수학 만점자 인터뷰 - 박수환 2탄",
+      "channelId": "UCEv0kqq3WYMjCnJ6AMKYCpg",
+      "published": "2026-12-28T05:18:28+00:00",
+      "isShort": true
+    },
+    {
+      "id": "bXWtPwnBjtU",
+      "title": "오르새 조교 군단! 수학 만점자 인터뷰 - 박수환 1탄",
+      "channelId": "UCEv0kqq3WYMjCnJ6AMKYCpg",
+      "published": "2026-12-28T05:18:26+00:00",
+      "isShort": true
+    },
+    {
+      "id": "l4qaCxOzgoo",
+      "title": "[메가스터디] 수학 민동휘쌤 - 2028 기출완성 동휘보감 OT",
+      "channelId": "UCma37fJBlF718VRgGlx4yGA",
+      "published": "2026-12-28T04:59:19+00:00",
+      "isShort": false
+    },
+    {
+      "id": "HX9MryppQ_Q",
+      "title": "[메가스터디] 논술 김종두쌤 - [논술러] 2. 8월 모평 후, 결국은 논술 원서를 쓰게 된다.",
+      "channelId": "UCma37fJBlF718VRgGlx4yGA",
+      "published": "2026-12-28T02:50:17+00:00",
+      "isShort": false
+    },
+    {
+      "id": "EVFQG3hzc_A",
+      "title": "[메가스터디] 논술 최인호쌤 - 2028 논리 논술 연간 커리큘럼",
+      "channelId": "UCma37fJBlF718VRgGlx4yGA",
+      "published": "2026-12-28T02:46:13+00:00",
+      "isShort": false
+    },
+    {
+      "id": "BEeraE97LT4",
+      "title": "[메가스터디] 국어 정담온쌤 - 화법과 언어 수강 가이드",
+      "channelId": "UCma37fJBlF718VRgGlx4yGA",
+      "published": "2026-12-28T02:43:00+00:00",
+      "isShort": false
+    },
+    {
+      "id": "3g1Js6ZT014",
+      "title": "[메가스터디] 국어 최인호쌤 - 2028 최인호의 논리 국어 커리큘럼",
+      "channelId": "UCma37fJBlF718VRgGlx4yGA",
+      "published": "2026-12-28T02:40:48+00:00",
+      "isShort": false
+    },
+    {
+      "id": "Gmj9fSSfGUA",
+      "title": "[메가스터디] 국어 윤지영쌤 - 2028 [윤:공하다] 2028 수능 국어 커리큘럼",
+      "channelId": "UCma37fJBlF718VRgGlx4yGA",
+      "published": "2026-12-28T02:37:57+00:00",
+      "isShort": false
+    },
+    {
+      "id": "6LsgW2HfN0c",
+      "title": "[메가스터디] 수학 김성은쌤 - 에어팟프로3 끼고 확통 무불개 완강",
+      "channelId": "UCma37fJBlF718VRgGlx4yGA",
+      "published": "2026-12-28T02:35:31+00:00",
+      "isShort": false
+    },
+    {
+      "id": "qmTQWAyt84Y",
+      "title": "[이투스 수학 강윤구 선생님] 공부법 특강 07강",
+      "channelId": "UCEv0kqq3WYMjCnJ6AMKYCpg",
+      "published": "2026-12-28T01:20:55+00:00",
+      "isShort": false
     },
     {
       "id": "0NYjQkcNhoc",
@@ -156,20 +401,6 @@
       "isShort": true
     },
     {
-      "id": "euTb_UE9_tE",
-      "title": "고전소설판 엄친딸, 엄친아의 조건",
-      "channelId": "UCma37fJBlF718VRgGlx4yGA",
-      "published": "2026-12-26T01:00:28+00:00",
-      "isShort": true
-    },
-    {
-      "id": "dfiy0nVWN2U",
-      "title": "의도치 않은 훈구쌤의 손가락 욕(?)",
-      "channelId": "UCma37fJBlF718VRgGlx4yGA",
-      "published": "2026-12-25T08:00:30+00:00",
-      "isShort": true
-    },
-    {
       "id": "OyW___X4Oks",
       "title": "엘니뇨 편차 문제 30초 컷! 선 4개만 그리세요",
       "channelId": "UCEZgS-_4GOwLfK_UyPs-OPQ",
@@ -226,13 +457,6 @@
       "isShort": false
     },
     {
-      "id": "edFgGDZGGr0",
-      "title": "[메가스터디] 국어 강민철쌤 - NEW 강기본 & 러너 OT",
-      "channelId": "UCma37fJBlF718VRgGlx4yGA",
-      "published": "2026-12-24T10:28:17+00:00",
-      "isShort": false
-    },
-    {
       "id": "6HO8HWvjWg8",
       "title": "로켓 답변!",
       "channelId": "UCGwOGZs0aoxMLhtY9q1WGRw",
@@ -268,20 +492,6 @@
       "isShort": false
     },
     {
-      "id": "WmNc_NVMXXg",
-      "title": "[메가스터디] 통합사회 NEXtUS 선생님 - [통합사회] 2028 NEXtUS 개념완성_TRIIINITY OT",
-      "channelId": "UCma37fJBlF718VRgGlx4yGA",
-      "published": "2026-12-24T07:34:02+00:00",
-      "isShort": false
-    },
-    {
-      "id": "otoL1V29ejM",
-      "title": "[메가스터디] 통합과학 배기범쌤 - [통합과학] NEXUS 실전개념 [풀이의 체계를 잇다] OT",
-      "channelId": "UCma37fJBlF718VRgGlx4yGA",
-      "published": "2026-12-24T07:32:45+00:00",
-      "isShort": false
-    },
-    {
       "id": "SMaSTh9NQD0",
       "title": "통합과학 엘니뇨 문제  90%가 어이없게 여기서 틀립니다.",
       "channelId": "UCEZgS-_4GOwLfK_UyPs-OPQ",
@@ -296,38 +506,10 @@
       "isShort": false
     },
     {
-      "id": "g-JNlG_0HzY",
-      "title": "[메가스터디] 수학 장미리쌤 - 수학 2027년 장미리 SET UP 커리큘럼",
-      "channelId": "UCma37fJBlF718VRgGlx4yGA",
-      "published": "2026-12-24T06:19:11+00:00",
-      "isShort": false
-    },
-    {
-      "id": "ItRPySa4HGU",
-      "title": "[메가스터디] 과학 황민준쌤 - [생물의 유전] 모.자.설. (개념완성반) OT",
-      "channelId": "UCma37fJBlF718VRgGlx4yGA",
-      "published": "2026-12-24T06:16:39+00:00",
-      "isShort": false
-    },
-    {
       "id": "u-_WHSnEwjA",
       "title": "전국에서 가장 많이 쓰는 부교재로 겨울방학 내신 1등급 앞서가기 | 영어 아이린T [대성마이맥]",
       "channelId": "UCKziRqbw2AvmAJ5wcYXRaMw",
       "published": "2026-12-24T06:00:33+00:00",
-      "isShort": false
-    },
-    {
-      "id": "ZexU8ewRUHY",
-      "title": "[메가스터디] 영어 김기철쌤 - 2028 학평 해석 끝내기 [고1] OT",
-      "channelId": "UCma37fJBlF718VRgGlx4yGA",
-      "published": "2026-12-24T05:25:53+00:00",
-      "isShort": false
-    },
-    {
-      "id": "uEdb1Fi65wE",
-      "title": "[메가스터디] 영어 김기철쌤 - 2028 [우선순위] 카이로스 VOCA 1050 OT",
-      "channelId": "UCma37fJBlF718VRgGlx4yGA",
-      "published": "2026-12-24T05:23:54+00:00",
       "isShort": false
     },
     {
@@ -345,39 +527,11 @@
       "isShort": false
     },
     {
-      "id": "evP0IYJ6Jbw",
-      "title": "고려대학교 바이오의공학부 붙었으니까 이거 보고 가고 ( 유니스터디)",
-      "channelId": "UCm6DJzDbULepAlByJP5Pyvg",
-      "published": "2026-12-24T03:48:59+00:00",
-      "isShort": false
-    },
-    {
       "id": "MMiFrOzeCFA",
       "title": "공자 뜻이 여러 개였어요?",
       "channelId": "UChvD-OcXLp7em-mu4LpWw_A",
       "published": "2026-12-24T03:00:10+00:00",
       "isShort": true
-    },
-    {
-      "id": "4UBycyi5iao",
-      "title": "[메가스터디] 수학 민동휘쌤 - 2028 개념완성 RUNUP OT",
-      "channelId": "UCma37fJBlF718VRgGlx4yGA",
-      "published": "2026-12-24T01:26:41+00:00",
-      "isShort": false
-    },
-    {
-      "id": "7QnHaNrFOeg",
-      "title": "[메가스터디] 수학 이승효쌤 - 수능수학의 새로운 시대가 온다!",
-      "channelId": "UCma37fJBlF718VRgGlx4yGA",
-      "published": "2026-12-24T01:23:37+00:00",
-      "isShort": false
-    },
-    {
-      "id": "tpzhrYIvgrc",
-      "title": "한완기 교사경 출시👍🐊 (교육청은 필수 선별 ㄱㄱ)",
-      "channelId": "UCm6DJzDbULepAlByJP5Pyvg",
-      "published": "2026-12-23T09:57:29+00:00",
-      "isShort": false
     },
     {
       "id": "9AcrJTQFFbA",
@@ -408,67 +562,11 @@
       "isShort": false
     },
     {
-      "id": "K6wWo_Ce73o",
-      "title": "[대성마이맥] 수학 주예지T - 2028 오픈런 OT",
-      "channelId": "UCKziRqbw2AvmAJ5wcYXRaMw",
-      "published": "2026-12-23T08:00:33+00:00",
-      "isShort": false
-    },
-    {
-      "id": "FlzICGxsiEM",
-      "title": "[메가스터디] 영어 또선생 - 2028 매뉴얼 빈칸 OT",
-      "channelId": "UCma37fJBlF718VRgGlx4yGA",
-      "published": "2026-12-23T07:45:32+00:00",
-      "isShort": false
-    },
-    {
-      "id": "GRW_ovMelDY",
-      "title": "수능 통사는 여름 쌤만 믿고 따라와 | 사회 최여름T [대성마이맥]",
-      "channelId": "UCKziRqbw2AvmAJ5wcYXRaMw",
-      "published": "2026-12-23T07:45:29+00:00",
-      "isShort": false
-    },
-    {
-      "id": "NLsbGIFNc_c",
-      "title": "[대성마이맥] 대학별고사 신한종T - 2028 경찰사관 국어 연간 커리큘럼",
-      "channelId": "UCKziRqbw2AvmAJ5wcYXRaMw",
-      "published": "2026-12-23T07:45:09+00:00",
-      "isShort": false
-    },
-    {
-      "id": "Kbn1KLn9F-E",
-      "title": "[메가스터디] 영어 김지영쌤 - 2028 V 단어 OT",
-      "channelId": "UCma37fJBlF718VRgGlx4yGA",
-      "published": "2026-12-23T07:43:27+00:00",
-      "isShort": false
-    },
-    {
-      "id": "FqWoMXZinqk",
-      "title": "[메가스터디] 영어 김동영쌤 - 동영쌤의 논리 영단어 (2)",
-      "channelId": "UCma37fJBlF718VRgGlx4yGA",
-      "published": "2026-12-23T07:40:28+00:00",
-      "isShort": false
-    },
-    {
-      "id": "9eenS7CPxgM",
-      "title": "[대성마이맥] 영어 아이린T - 올림포스 영어독해 기본 Score Up OT",
-      "channelId": "UCKziRqbw2AvmAJ5wcYXRaMw",
-      "published": "2026-12-23T07:30:23+00:00",
-      "isShort": false
-    },
-    {
       "id": "EJz-EMGBZn4",
       "title": "수능 킬러 문제 풀 때 절대 생각하지 마세요",
       "channelId": "UCEZgS-_4GOwLfK_UyPs-OPQ",
       "published": "2026-12-23T07:00:08+00:00",
       "isShort": true
-    },
-    {
-      "id": "ADoOM6W2Pkg",
-      "title": "이것이 진짜 개념이다 통합사회 교재 비교 리뷰",
-      "channelId": "UCm6DJzDbULepAlByJP5Pyvg",
-      "published": "2026-12-23T04:19:14+00:00",
-      "isShort": false
     },
     {
       "id": "WfLcbNCU72w",
@@ -492,32 +590,11 @@
       "isShort": false
     },
     {
-      "id": "rpOx3ylH_DE",
-      "title": "달라진 국어, 이번 겨울 방학엔 딱 '이대로'만 하세요! | 국어 김젬마T [대성마이맥]",
-      "channelId": "UCKziRqbw2AvmAJ5wcYXRaMw",
-      "published": "2026-12-22T08:00:24+00:00",
-      "isShort": false
-    },
-    {
       "id": "H2k0gqmE-wE",
       "title": "엘니뇨 라니냐  이거 하나로 끝. 가슴 튕기기 GT 시소법",
       "channelId": "UCEZgS-_4GOwLfK_UyPs-OPQ",
       "published": "2026-12-22T07:00:37+00:00",
       "isShort": true
-    },
-    {
-      "id": "HYR6eDKgFG0",
-      "title": "[대성마이맥] 영어 션티T - 2028 매달 KISS OT",
-      "channelId": "UCKziRqbw2AvmAJ5wcYXRaMw",
-      "published": "2026-12-22T07:00:11+00:00",
-      "isShort": false
-    },
-    {
-      "id": "Y-2nIT9fYfw",
-      "title": "[대성마이맥] 일본어 황선아T - 2028 일본어 커리큘럼",
-      "channelId": "UCKziRqbw2AvmAJ5wcYXRaMw",
-      "published": "2026-12-22T06:00:02+00:00",
-      "isShort": false
     },
     {
       "id": "S1CNGh39J50",
@@ -546,13 +623,6 @@
       "channelId": "UC-JSzYAYzGI19jPtanJ3mEQ",
       "published": "2026-12-21T09:56:07+00:00",
       "isShort": true
-    },
-    {
-      "id": "TidYUJ4x9pw",
-      "title": "[대성마이맥] 영어 이영수T - 2028 구문 20수 Air OT",
-      "channelId": "UCKziRqbw2AvmAJ5wcYXRaMw",
-      "published": "2026-12-21T08:00:32+00:00",
-      "isShort": false
     },
     {
       "id": "95kDCSgAPPM",
@@ -590,60 +660,11 @@
       "isShort": false
     },
     {
-      "id": "FOjs-CAKyrc",
-      "title": "[이투스 통합과학 조윤호 선생님] 2028 통합과학 N제 - 갈망 OT",
-      "channelId": "UCEv0kqq3WYMjCnJ6AMKYCpg",
-      "published": "2026-12-21T03:21:28+00:00",
-      "isShort": false
-    },
-    {
-      "id": "9x6WMwwOJ5Y",
-      "title": "[이투스 통합과학 조윤호 선생님] 2028 통합과학 입문 N제 - 갈망 OT",
-      "channelId": "UCEv0kqq3WYMjCnJ6AMKYCpg",
-      "published": "2026-12-21T03:21:25+00:00",
-      "isShort": false
-    },
-    {
-      "id": "xbksxhqcn_E",
-      "title": "[이투스 영어 정연 선생님] 2028 최소한의 문법 OT",
-      "channelId": "UCEv0kqq3WYMjCnJ6AMKYCpg",
-      "published": "2026-12-21T03:04:13+00:00",
-      "isShort": false
-    },
-    {
-      "id": "1UML6UCSPqI",
-      "title": "[이투스 영어 정연 선생님] 2028 논리정연:CODE 1.0 OT",
-      "channelId": "UCEv0kqq3WYMjCnJ6AMKYCpg",
-      "published": "2026-12-21T03:04:09+00:00",
-      "isShort": false
-    },
-    {
-      "id": "fAk3ngcVP_8",
-      "title": "[이투스 영어 정연 선생님] 2028 해석의 정석 OT",
-      "channelId": "UCEv0kqq3WYMjCnJ6AMKYCpg",
-      "published": "2026-12-21T03:04:06+00:00",
-      "isShort": false
-    },
-    {
       "id": "Iqs2LVf1rto",
       "title": "\"간언\"은 간사한 말이 아니야",
       "channelId": "UChvD-OcXLp7em-mu4LpWw_A",
       "published": "2026-12-21T03:00:16+00:00",
       "isShort": true
-    },
-    {
-      "id": "9IHC2N0kUOg",
-      "title": "[이투스 영어 최서아 선생님] 2028 서아쌤의 문법독해 스타트 OT",
-      "channelId": "UCEv0kqq3WYMjCnJ6AMKYCpg",
-      "published": "2026-12-21T02:52:04+00:00",
-      "isShort": false
-    },
-    {
-      "id": "nlKTq78wgDI",
-      "title": "[이투스 영어 최서아 선생님] 2028 서아쌤의 구문독해 OT",
-      "channelId": "UCEv0kqq3WYMjCnJ6AMKYCpg",
-      "published": "2026-12-21T02:52:01+00:00",
-      "isShort": false
     },
     {
       "id": "RRsBhYANBUY",
@@ -849,13 +870,6 @@
       "isShort": true
     },
     {
-      "id": "cvudIcKQwLQ",
-      "title": "새로운 수능, 최고의 선택 | 2028 유망주 OT",
-      "channelId": "UC-JSzYAYzGI19jPtanJ3mEQ",
-      "published": "2026-12-08T09:00:09+00:00",
-      "isShort": false
-    },
-    {
       "id": "25mRVea_DlE",
       "title": "외우기 싫어도 외워질 겁니다.",
       "channelId": "UCGwOGZs0aoxMLhtY9q1WGRw",
@@ -888,13 +902,6 @@
       "title": "'유베 가는 길'에서 봅시다!",
       "channelId": "UCGwOGZs0aoxMLhtY9q1WGRw",
       "published": "2026-12-01T09:00:02+00:00",
-      "isShort": true
-    },
-    {
-      "id": "5XzSPJFScpw",
-      "title": "AI를 활용한다고?",
-      "channelId": "UCGwOGZs0aoxMLhtY9q1WGRw",
-      "published": "2026-11-30T08:34:37+00:00",
       "isShort": true
     },
     {
@@ -952,13 +959,6 @@
       "channelId": "UCEZgS-_4GOwLfK_UyPs-OPQ",
       "published": "2026-11-24T08:00:38+00:00",
       "isShort": true
-    },
-    {
-      "id": "7PevGBm9bqw",
-      "title": "2028 수능 이승후 선생님 이투스 통합과학 커리큘럼",
-      "channelId": "UCEZgS-_4GOwLfK_UyPs-OPQ",
-      "published": "2026-11-22T08:22:13+00:00",
-      "isShort": false
     },
     {
       "id": "lNzqXsGti2U",
