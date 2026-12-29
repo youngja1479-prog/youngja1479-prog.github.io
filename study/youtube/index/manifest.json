@@ -1,5 +1,5 @@
 {
-  "updatedAt": "2026-12-28T21:56:50Z",
+  "updatedAt": "2026-12-29T05:44:33Z",
   "channels": [
     {
       "id": "UC-JSzYAYzGI19jPtanJ3mEQ",
@@ -47,13 +47,13 @@
       "id": "UCma37fJBlF718VRgGlx4yGA",
       "name": "theMEGASTUDY",
       "file": "UCma37fJBlF718VRgGlx4yGA.json",
-      "count": 15252
+      "count": 15254
     },
     {
       "id": "UCKziRqbw2AvmAJ5wcYXRaMw",
       "name": "대성마이맥",
       "file": "UCKziRqbw2AvmAJ5wcYXRaMw.json",
-      "count": 5424
+      "count": 5426
     },
     {
       "id": "UCm6DJzDbULepAlByJP5Pyvg",
@@ -62,5 +62,5 @@
       "count": 2392
     }
   ],
-  "total": 31329
+  "total": 31333
 }
