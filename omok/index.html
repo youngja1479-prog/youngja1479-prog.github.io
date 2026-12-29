@@ -3,13 +3,13 @@
 <head>
 <meta charset="utf-8">
 <meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover">
-<meta name="theme-color" content="#8a5628">
+<meta name="theme-color" content="#f6f1e7">
 <meta name="description" content="병맛오목게임 — 돌을 얹고, 알까기로 튕기고, 돌을 거대하게 키우고, 체스 기물로 변신하는 15×15 병맛 오목. 온라인 1:1 · 같은 폰 2인 · AI 대전.">
 <title>병맛오목게임</title>
 <link rel="manifest" href="./manifest.json">
 <link rel="icon" type="image/png" href="./icons/icon-192.png">
 <link rel="apple-touch-icon" href="./icons/apple-touch-icon.png">
-<link rel="stylesheet" href="./style.css?v=11">
+<link rel="stylesheet" href="./style.css?v=12">
 </head>
 <body>
 <div id="app">
@@ -18,9 +18,9 @@
   <section id="screen-home" class="screen active">
     <div class="home-inner">
       <header class="hero">
-        <div class="hero-kicker">15×15 · 5목 · 규칙은 병맛</div>
-        <h1 class="hero-title">병맛오목게임</h1>
-        <p class="hero-sub">돌을 얹고, 튕겨 날리고, 거대하게 키우는 오목</p>
+        <div class="hero-kicker">15×15 오목인데 규칙이 좀 이상함</div>
+        <h1 class="hero-title">병맛오목</h1>
+        <p class="hero-sub">돌을 얹고, 튕겨 날리고, 거대하게 키우고, 체스 기물로 변신하는 오목</p>
       </header>
 
       <div class="nick-card">
@@ -31,33 +31,28 @@
       <div class="home-card" id="menu-card">
         <h2>누구랑 둘까?</h2>
         <button id="btn-online" class="big-btn primary" type="button">
-          <span class="big-ico">📡</span>
           <span class="big-main">온라인 1:1 대전</span>
-          <span class="big-sub">방 코드 하나로 친구와 바로 연결 · 흑/백 랜덤</span>
+          <span class="big-sub">방 코드로 친구랑 연결 · 흑/백 랜덤</span>
         </button>
         <button id="btn-local" class="big-btn" type="button">
-          <span class="big-ico">👥</span>
           <span class="big-main">같은 폰 2인 대전</span>
-          <span class="big-sub">한 기기에서 번갈아 두기 · 무르기 가능</span>
+          <span class="big-sub">한 기기에서 번갈아 두기</span>
         </button>
         <button id="btn-ai" class="big-btn" type="button">
-          <span class="big-ico">🤖</span>
           <span class="big-main">AI 대전</span>
-          <span class="big-sub">연습용 · AI도 얹고 튕기고 키워요 · 흑/백 랜덤</span>
+          <span class="big-sub">연습용 · AI도 얹고 튕기고 키움</span>
         </button>
       </div>
 
       <div class="home-card hidden" id="online-panel">
         <h2>온라인 1:1</h2>
         <button id="btn-create" class="big-btn primary" type="button">
-          <span class="big-ico">🏠</span>
           <span class="big-main">방 만들기</span>
-          <span class="big-sub">방 코드와 초대 링크를 받아요</span>
+          <span class="big-sub">방 코드랑 초대 링크가 나옴</span>
         </button>
         <button id="btn-match" class="big-btn match-btn" type="button">
-          <span class="big-ico">⚡</span>
           <span class="big-main">자동매치</span>
-          <span class="big-sub">대기 중인 상대와 바로 연결 · 10초 안에 없으면 AI 입장</span>
+          <span class="big-sub">기다리는 사람이랑 바로 연결 · 없으면 AI</span>
         </button>
         <div id="match-wait" class="match-wait hidden" role="status" aria-live="polite">
           <div class="match-spinner" aria-hidden="true"></div>
@@ -77,7 +72,7 @@
       </div>
 
       <details class="rules-card" id="home-rules">
-        <summary>병맛 규칙 한눈에 보기</summary>
+        <summary>규칙 보기</summary>
         <ul class="rules-list">
           <li><b>기본</b> 15×15, <b>꼭대기 돌 색</b> 기준으로 가로·세로·대각선 5개 이상 이으면 승리. 동시에 5목이면 무승부. 새로 놓는 돌은 항상 <b>중간 크기</b>.</li>
           <li><b>① 덮어 얹기</b> 빈 칸 또는 <b>1층 돌 위(내 돌·상대 돌 모두)</b>에 얹기(돌돌 O). <b>소(S) 돌 위엔 얹기 불가</b>, <b>중(M)</b>은 최대 2층, <b>대(L)</b>가 있는 칸은 최대 3층! (돌돌돌 O / 돌돌돌돌 X) 체스 기물 위엔 못 얹어요.</li>
@@ -89,7 +84,7 @@
         </ul>
       </details>
 
-      <footer class="home-foot">PWA 지원 · 홈 화면에 추가해서 앱처럼 설치할 수 있어요</footer>
+      <footer class="home-foot">홈 화면에 추가하면 앱처럼 쓸 수 있음</footer>
     </div>
   </section>
 
@@ -97,7 +92,7 @@
   <section id="screen-game" class="screen">
     <header class="topbar">
       <button id="btn-home" class="icon-btn" type="button" aria-label="홈으로">←</button>
-      <div class="topbar-title">병맛오목게임</div>
+      <div class="topbar-title">병맛오목</div>
       <button id="btn-mute" class="icon-btn" type="button" aria-label="소리 켜기/끄기">🔊</button>
     </header>
 
@@ -113,7 +108,7 @@
           <button class="mode-btn active" data-mode="place" type="button" role="tab">돌 놓기</button>
           <button class="mode-btn" data-mode="flick" type="button" role="tab">알까기</button>
           <button class="mode-btn" data-mode="resize" type="button" role="tab">크기 조절</button>
-          <button class="mode-btn" data-mode="transform" type="button" role="tab">♟ 변신</button>
+          <button class="mode-btn" data-mode="transform" type="button" role="tab">변신</button>
         </div>
 
         <div class="board-wrap">
@@ -153,7 +148,7 @@
       <aside class="side-col">
         <div id="online-box" class="panel online-box hidden">
           <div class="room-row"><span class="room-label">방 코드</span><strong id="room-code" class="room-code">-----</strong></div>
-          <button id="btn-copy-link" class="small-btn" type="button">🔗 초대 링크 복사</button>
+          <button id="btn-copy-link" class="small-btn" type="button">초대 링크 복사</button>
           <div class="react-label">빠른 반응</div>
           <div class="react-row" id="react-row">
             <button data-react="ㅋㅋㅋ" type="button">ㅋㅋㅋ</button>
@@ -165,16 +160,16 @@
         </div>
 
         <div class="panel tips-box">
-          <div class="tips-title">이 모드에서 할 수 있는 것</div>
+          <div class="tips-title">이 모드에서는</div>
           <p id="mode-info" class="mode-info"></p>
           <p id="mode-warning" class="mode-warning hidden"></p>
         </div>
 
         <div class="panel actions-box">
-          <button id="btn-undo" class="big-btn hidden" type="button">↩ 한 수 되돌리기</button>
-          <button id="btn-rematch" class="big-btn primary hidden" type="button">다시 대전!</button>
+          <button id="btn-undo" class="big-btn hidden" type="button">한 수 되돌리기</button>
+          <button id="btn-rematch" class="big-btn primary hidden" type="button">다시 하기</button>
           <p id="rematch-note" class="msg hidden"></p>
-          <button id="btn-rules-modal" class="link-btn" type="button">병맛 규칙 다시 보기</button>
+          <button id="btn-rules-modal" class="link-btn" type="button">규칙 다시 보기</button>
         </div>
       </aside>
     </div>
@@ -196,7 +191,7 @@
   <!-- 규칙 모달 -->
   <div id="rules-modal" class="modal hidden" role="dialog" aria-modal="true" aria-labelledby="rules-title">
     <div class="modal-card rules-modal-card">
-      <h2 id="rules-title">병맛 규칙 다시 보기</h2>
+      <h2 id="rules-title">규칙</h2>
       <ul class="rules-list">
         <li><b>기본</b> 15×15, <b>꼭대기 돌 색</b> 기준 5개 이상 이으면 승리. 동시에 5목이면 무승부. 새 돌은 항상 중간 크기.</li>
         <li><b>① 덮어 얹기</b> 빈 칸 또는 1층 돌 위(내 돌·상대 돌 모두)에 얹기(돌돌 O). 소(S) 돌 위엔 얹기 불가, 중(M)은 최대 2층, 대(L)가 있는 칸은 최대 3층! (돌돌돌 O / 돌돌돌돌 X) 체스 기물 위엔 못 얹어요.</li>
