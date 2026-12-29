@@ -3,7 +3,7 @@
 <head>
 <meta charset="UTF-8">
 <meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover">
-<meta name="description" content="순공 타이머 · 오늘 할 일 · 0~50주차 과목별 계획 · 과목별 순공 리포트 · 사진 PDF">
+<meta name="description" content="순공 타이머 · 오늘 할 일 · 1~47주차 과목별 계획 · 과목별 순공 리포트 · 사진 PDF">
 <meta name="theme-color" content="#fafafa">
 <meta name="apple-mobile-web-app-capable" content="yes">
 <meta name="mobile-web-app-capable" content="yes">
@@ -388,7 +388,7 @@ main { flex: 1; padding: 0 16px calc(40px + var(--safe-b)); }
 .wk-task .wk-edit { flex: 1; min-width: 0; height: 28px; padding: 0 6px; font-size: 16px; }
 @media (max-width: 400px) { .week-top .kicker { letter-spacing: .13em; } }
 
-/* ===== 주차별 계획 (0~50주차) ===== */
+/* ===== 주차별 계획 (1~47주차) ===== */
 .week-tools .wk-nav { flex-shrink: 0; }
 /* 이번 주 컨셉 — 주차마다 한 줄로 적는 테마·목표 */
 .wk-concept {
@@ -594,11 +594,11 @@ body.del-open { overflow: hidden; }
       </p>
     </section>
 
-    <!-- ============ 주차별 계획 (0~50주) ============ -->
+    <!-- ============ 주차별 계획 (1~47주) ============ -->
     <section class="view" id="view-week" role="tabpanel" aria-label="주차별 계획">
       <div class="week-head">
         <div class="week-top">
-          <div class="kicker">51-WEEK PLAN</div>
+          <div class="kicker">47-WEEK PLAN</div>
           <div class="week-top-r">
             <div class="seg wk-mode" id="week-mode" role="group" aria-label="주간 보기 방식">
               <button class="seg-b on" data-week-mode="subject" aria-pressed="true">과목별</button>
@@ -608,8 +608,8 @@ body.del-open { overflow: hidden; }
           </div>
         </div>
         <div class="week-title">
-          <h2 id="week-no">0주차</h2>
-          <span class="card-sub" id="week-range">12.01 ~ 12.06</span>
+          <h2 id="week-no">1주차</h2>
+          <span class="card-sub" id="week-range">12.28 ~ 01.03</span>
           <span class="wk-now-tag" id="week-label" hidden>이번 주</span>
           <span class="wk-exam-tag" id="week-exam" hidden></span>
         </div>
@@ -634,8 +634,8 @@ body.del-open { overflow: hidden; }
       <div class="wk-save" id="week-save"></div>
 
       <p class="foot">
-        0주차 2026-12-01(화) ~ 12-06(일) · 1주차 2026-12-07(월) ~ 12-13(일) · 50주차 2027-11-15 ~ 11-21 · <a href="../">학습 허브</a> · <a href="../outline/">목차 학습</a><br>
-        시험 주 — 16주차 3월 학평 (2027-03-24 수) · 26주차 6모 (2027-06-03 목) · 38주차 8모 (2027-08-25 수) · 50주차 수능 (2027-11-18 목)
+        1주차 2026-12-28(월) ~ 2027-01-03(일) · 47주차 2027-11-15 ~ 11-21 · <a href="../">학습 허브</a> · <a href="../outline/">목차 학습</a><br>
+        시험 주 — 13주차 3월 학평 (2027-03-24 수) · 23주차 6모 (2027-06-03 목) · 35주차 8모 (2027-08-25 수) · 47주차 수능 (2027-11-18 목)
       </p>
     </section>
 
@@ -775,18 +775,20 @@ const SYNC_KEY_PREFIX = 'gkc-planner-vault:';   // 학습노트('gkc-study-vault
 const PBKDF2_ITERS = 150000;
 const DAY = 86400000;
 const SUBJECTS = ['국어', '수학', '영어', '통합사회', '통합과학', '기타'];
-/* 주차별 계획 — 0주차 2026-12-01(화)~12-06(일), 1주차 2026-12-07(월)부터 50주차 2027-11-15~21(2028 수능 11-18 목) */
-const WEEK0_KEY = '2026-12-01';
-const WEEK1_KEY = '2026-12-07';
-const WEEKS_TOTAL = 50;
+/* 주차별 계획 — 1주차 2026-12-28(월)~2027-01-03(일)부터 47주차 2027-11-15~21(2028 수능 11-18 목).
+   2026-12-29에 기준을 바꿨다: 옛 4주차(12-28~)가 새 1주차다. 옛 데이터 이관은 normalize() 참고. */
+const WEEK1_KEY = '2026-12-28';
+const WEEKS_TOTAL = 47;
+/* 옛 주차 번호 → 새 주차 번호 이동량 (옛 4주차 = 새 1주차) */
+const WEEK_SHIFT = -3;
 const WEEK_SUBJECTS = ['국어', '수학', '영어', '통합사회', '통합과학', '한국사', '기타'];
 const CSAT_KEY = '2027-11-18';
-/* 시험이 있는 주차 — 1주차 2026-12-07(월) 기준. 16주차 3월 학평 · 26주차 6모 · 38주차 8모 · 50주차 수능 */
+/* 시험이 있는 주차 — 1주차 2026-12-28(월) 기준. 13주차 3월 학평 · 23주차 6모 · 35주차 8모 · 47주차 수능 */
 const EXAM_WEEKS = {
-  16: { name: '3월 학평', key: '2027-03-24' },
-  26: { name: '6모', key: '2027-06-03' },
-  38: { name: '8모', key: '2027-08-25' },
-  50: { name: '수능', key: CSAT_KEY }
+  13: { name: '3월 학평', key: '2027-03-24' },
+  23: { name: '6모', key: '2027-06-03' },
+  35: { name: '8모', key: '2027-08-25' },
+  47: { name: '수능', key: CSAT_KEY }
 };
 /* 수능 실전 집중 시간(분). 과목을 고르면 그 과목 실전 시간 버튼이 타이머 방식 줄에 함께 뜬다. */
 const REAL_MINUTES = { '국어': 80, '수학': 100, '영어': 70, '통합사회': 40, '통합과학': 40 };
@@ -857,17 +859,19 @@ function fmtMinShort(ms) {
 function blankState() {
   return {
     v: 1,
+    /* 주차 기준일 — 이 값이 WEEK1_KEY와 다르면 옛 주차 번호로 적힌 기록이라 normalize()에서 이관한다. */
+    weekBase: WEEK1_KEY,
     updatedAt: 0,
     tasks: [],
     sessions: [],
     /* 삭제한 할 일 표시 — { [id]: deletedAt }. 옛 기록에는 없을 수 있어 없다면 {} 로 채운다. */
     deletedTasks: {},
-    /* 주차별 계획 — { '0': { '국어': '…' }, '1': { … } } (0~50주차) */
+    /* 주차별 계획 — { '1': { '국어': '…' }, '2': { … } } (1~47주차) */
     weeks: {},
     /* 주차 계획을 고친 시각 — 주차 단위(weekPlanMeta)와 과목 단위(weekItemMeta)를 함께 적어 둔다. */
     weekPlanMeta: {},
     weekItemMeta: {},
-    /* 주차별 컨셉(테마·한 줄 목표) — { '1': '튜토리얼 완성' } (0~50주차) */
+    /* 주차별 컨셉(테마·한 줄 목표) — { '1': '튜토리얼 완성' } (1~47주차) */
     weekConcepts: {},
     /* 주차 컨셉을 고친 시각 — { '1': updatedAt }. 기기끼리 합칠 때 어느 글을 고를지 가른다. */
     weekConceptMeta: {},
@@ -889,11 +893,12 @@ function blankState() {
 /* ---- 루틴 날짜 (단일 · 옛 반복 루틴 호환) ----------------
    2026-12-12부터 루틴은 메인과 똑같이 고른 그 날짜에만 하나 생긴다 — once:true 항목은 date 하루에서만 보인다.
    예전에 기간·요일로 여러 날에 걸쳐 만들어진 루틴(once 없음)은 그대로 두어 지금까지 보이던 날에 계속 보이고,
-   기간(weekFrom·weekTo: 0~50 주차, null이면 제한 없음)과 요일(days: [0=일 … 6=토], null 또는 7일이면 매일)을
+   기간(weekFrom·weekTo: 1~47 주차, null이면 제한 없음)과 요일(days: [0=일 … 6=토], null 또는 7일이면 매일)을
    그대로 읽는다. 옛 루틴에는 셋 다 없어서 ‘전 주차 · 매일’로 동작한다. */
 function routineWeekBound(v) {
   if (v === null || v === undefined || v === '') return null;
   const n = Math.round(Number(v));
+  /* 0은 '1주차 전에 이미 끝난 옛 루틴' 표시로만 쓴다 — 새 루틴 기간으로는 만들지 않는다. */
   if (!isFinite(n) || n < 0 || n > WEEKS_TOTAL) return null;
   return n;
 }
@@ -939,7 +944,7 @@ function sortRoutineList(list) {
     return (Number(a.createdAt) || 0) - (Number(b.createdAt) || 0) || String(a.id).localeCompare(String(b.id));
   });
 }
-function normalizeRoutineFields(o) {
+function normalizeRoutineFields(o, weekShift) {
   if (!o || o.track !== 'routine') return o;
   /* 하루짜리 루틴 표시 — true만 인정하고, 있으면 옛 반복 조건은 의미가 없으니 버린다. */
   if (o.once === true) {
@@ -949,7 +954,12 @@ function normalizeRoutineFields(o) {
   }
   delete o.once;
   let wf = routineWeekBound(o.weekFrom), wt = routineWeekBound(o.weekTo);
-  if (wf != null && wt != null && wf > wt) { const x = wf; wf = wt; wt = x; }
+  /* 옛 주차 번호로 적힌 기간이면 새 번호로 당긴다. 1주차 전에 끝난 루틴은 weekTo=0으로 남겨 되살아나지 않게 한다. */
+  if (weekShift) {
+    if (wf != null) wf = Math.max(1, wf + weekShift);
+    if (wt != null) wt = Math.max(0, wt + weekShift);
+  }
+  if (wf != null && wt != null && wt > 0 && wf > wt) { const x = wf; wf = wt; wt = x; }
   if (wf == null) delete o.weekFrom; else o.weekFrom = wf;
   if (wt == null) delete o.weekTo; else o.weekTo = wt;
   const days = routineDaysList(o.days);
@@ -973,12 +983,13 @@ function routineActiveOn(t, key) {
   const days = routineDaysList(t.days);
   if (days && days.indexOf(new Date(parseKey(k)).getDay()) < 0) return false;
   const wf0 = routineWeekBound(t.weekFrom), wt0 = routineWeekBound(t.weekTo);
+  if (wt0 === 0) return false;   /* 1주차 전에 끝난 옛 루틴 */
   if (wf0 == null && wt0 == null) return true;
   const wf = (wf0 != null && wt0 != null) ? Math.min(wf0, wt0) : wf0;
   const wt = (wf0 != null && wt0 != null) ? Math.max(wf0, wt0) : wt0;
   const n = weekNumberOf(k);
-  /* 0주차 이전·50주차 이후처럼 주차 범위 밖이면 기간을 정한 루틴은 켜지 않는다. */
-  if (n < 0 || n > WEEKS_TOTAL) return false;
+  /* 1주차 이전·47주차 이후처럼 주차 범위 밖이면 기간을 정한 루틴은 켜지 않는다. */
+  if (n < 1 || n > WEEKS_TOTAL) return false;
   if (wf != null && n < wf) return false;
   if (wt != null && n > wt) return false;
   return true;
@@ -993,7 +1004,8 @@ function routineCondText(t) {
   if (!t || t.once === true) return '';
   const wf = routineWeekBound(t.weekFrom), wt = routineWeekBound(t.weekTo);
   const parts = [];
-  if (wf != null && wt != null) parts.push(wf === wt ? wf + '주만' : wf + '~' + wt + '주');
+  if (wt === 0) parts.push('종료');
+  else if (wf != null && wt != null) parts.push(wf === wt ? wf + '주만' : wf + '~' + wt + '주');
   else if (wf != null) parts.push(wf + '주~');
   else if (wt != null) parts.push('~' + wt + '주');
   const days = routineDaysList(t.days);
@@ -1040,6 +1052,16 @@ function normalizeMockExams(rawList, rawDel) {
 function normalize(raw) {
   const s = blankState();
   if (!raw || typeof raw !== 'object') return s;
+  /* 주차 기준 이관 — weekBase가 지금 기준과 다르면 옛 번호(옛 4주차=2026-12-28~)로 적힌 기록이다.
+     주차 번호로 저장된 것(주차 계획·컨셉·메타·옛 루틴 기간)만 WEEK_SHIFT만큼 당기고,
+     새 1주차보다 앞선 옛 0~3주차 계획·컨셉은 버린다. 날짜로 저장된 할 일·순공 기록은 그대로 둔다. */
+  const weekShift = raw.weekBase === WEEK1_KEY ? 0 : WEEK_SHIFT;
+  const shiftWeekKey = (k) => {
+    const n = parseInt(k, 10);
+    if (!isFinite(n)) return null;
+    const m = n + weekShift;
+    return (m >= 1 && m <= WEEKS_TOTAL) ? m : null;
+  };
   if (Array.isArray(raw.tasks)) s.tasks = raw.tasks.filter(t => t && typeof t === 'object').map(t => {
     const o = Object.assign({}, t);
     /* 옛 할 일에는 updatedAt이 없었다 — 마지막으로 손댄 시각을 만들어 병합에 쓴다. */
@@ -1047,7 +1069,7 @@ function normalize(raw) {
       o.updatedAt = Number(o.doneAt) || Number(o.createdAt) || 0;
     }
     /* 루틴 조건(적용 주차·요일) — 옛 루틴에는 없으니 없으면 붙이지 않고, 이상한 값은 버린다. */
-    normalizeRoutineFields(o);
+    normalizeRoutineFields(o, weekShift);
     return o;
   });
   if (raw.deletedTasks && typeof raw.deletedTasks === 'object') {
@@ -1062,8 +1084,8 @@ function normalize(raw) {
   if (raw.weeks && typeof raw.weeks === 'object') {
     const wk = {};
     Object.keys(raw.weeks).forEach(k => {
-      const n = parseInt(k, 10);
-      if (!(n >= 0 && n <= WEEKS_TOTAL)) return;
+      const n = shiftWeekKey(k);
+      if (n == null) return;
       const from = raw.weeks[k];
       if (!from || typeof from !== 'object') return;
       const one = {};
@@ -1082,25 +1104,32 @@ function normalize(raw) {
     }
     return out;
   };
-  s.weekPlanMeta = metaIn(raw, 'weekPlanMeta');
-  s.weekItemMeta = metaIn(raw, 'weekItemMeta');
+  const shiftMeta = (map, itemKeys) => {
+    const out = {};
+    Object.keys(map).forEach(k => {
+      const cut = itemKeys ? k.indexOf('|') : -1;
+      const head = cut >= 0 ? k.slice(0, cut) : k;
+      const n = shiftWeekKey(head);
+      if (n == null) return;
+      out[String(n) + (cut >= 0 ? k.slice(cut) : '')] = map[k];
+    });
+    return out;
+  };
+  s.weekPlanMeta = shiftMeta(metaIn(raw, 'weekPlanMeta'), false);
+  s.weekItemMeta = shiftMeta(metaIn(raw, 'weekItemMeta'), true);
   /* 주차 컨셉 — 옛 기록에는 없는 필드다. 없거나 이상하면 빈 객체로 둔다. */
   if (raw.weekConcepts && typeof raw.weekConcepts === 'object') {
     const wc = {};
     Object.keys(raw.weekConcepts).forEach(k => {
-      const n = parseInt(k, 10);
-      if (!(n >= 0 && n <= WEEKS_TOTAL)) return;
+      const n = shiftWeekKey(k);
+      if (n == null) return;
       const v = raw.weekConcepts[k];
       if (typeof v !== 'string' || !v.trim()) return;
       wc[String(n)] = v.trim().slice(0, 120);
     });
     s.weekConcepts = wc;
   }
-  const wcMeta = metaIn(raw, 'weekConceptMeta');
-  Object.keys(wcMeta).forEach(k => {
-    const n = parseInt(k, 10);
-    if (n >= 0 && n <= WEEKS_TOTAL) s.weekConceptMeta[String(n)] = wcMeta[k];
-  });
+  s.weekConceptMeta = shiftMeta(metaIn(raw, 'weekConceptMeta'), false);
   /* 모의고사 성적 — 다른 앱이 쓰는 기록이라 필드를 깎지 않고 그대로 들고 다닌다. */
   const exIn = normalizeMockExams(raw.mockExams, raw.deletedMockExams);
   s.mockExams = exIn.list;
@@ -1378,18 +1407,17 @@ function pruneTombstones() {
 }
 
 /* ============================================================
-   3-b. 주차별 계획 (0~50주차)
+   3-b. 주차별 계획 (1~47주차)
    ============================================================ */
-/* 지금 열어 둔 주차 (0~50). 오늘이 0주차 전이면 0주차, 범위 안이면 그 주. */
-let weekNo = 0;
+/* 지금 열어 둔 주차 (1~47). 오늘이 1주차 전이면 1주차, 범위 안이면 그 주. */
+let weekNo = 1;
 /* 지금 화면(DOM)에 그려 둔 주차 — 같은 주면 글자를 다시 그리지 않아 입력 중 커서가 튀지 않는다. */
-let renderedWeek = 0;
+let renderedWeek = 1;
 let planSaveTimer = null;
 
-function clampWeek(n) { const v = Math.round(Number(n)); return Math.min(WEEKS_TOTAL, Math.max(0, isFinite(v) ? v : 0)); }
-/* 0주차는 1주차 바로 앞 주(12.01~12.06)라 1주차 앵커에서 따로 계산한다. */
-function weekStartKey(n) { n = clampWeek(n); return n === 0 ? WEEK0_KEY : shiftKey(WEEK1_KEY, (n - 1) * 7); }
-function weekEndKey(n) { n = clampWeek(n); return n === 0 ? shiftKey(WEEK1_KEY, -1) : shiftKey(weekStartKey(n), 6); }
+function clampWeek(n) { const v = Math.round(Number(n)); return Math.min(WEEKS_TOTAL, Math.max(1, isFinite(v) ? v : 1)); }
+function weekStartKey(n) { n = clampWeek(n); return shiftKey(WEEK1_KEY, (n - 1) * 7); }
+function weekEndKey(n) { n = clampWeek(n); return shiftKey(weekStartKey(n), 6); }
 function weekRangeShort(n) { return fmtDot(parseKey(weekStartKey(n))) + ' ~ ' + fmtDot(parseKey(weekEndKey(n))); }
 /* 그 주차에 시험이 있으면 { name, key }, 없으면 null */
 function examOf(n) { return EXAM_WEEKS[clampWeek(n)] || null; }
@@ -1430,7 +1458,7 @@ function paintWeekModeUI() {
   });
 }
 
-/* 그 주차의 날짜들 — 0주차는 화요일(12.01)부터 일요일(12.06)까지 6일. */
+/* 그 주차의 날짜들 — 월요일부터 일요일까지 7일. */
 function weekDayKeys(n) {
   const end = weekEndKey(n), out = [];
   let k = weekStartKey(n);
@@ -1610,7 +1638,7 @@ function setWeekConcept(n, text) {
   /* 지운 때도 시각을 남긴다 — 다른 기기에서 지운 컨셉이 되살아나지 않게. */
   S.weekConceptMeta[k] = Date.now();
 }
-/* textarea의 data-week를 0주차까지 정확히 읽는다 — Number('0') || weekNo 로는 0주차 입력이 지금 주차로 새어 들어간다. */
+/* textarea의 data-week를 정확히 읽는다 — Number(...) || weekNo 로는 잘못된 값이 지금 주차로 새어 들어간다. */
 function planWeekNo(ta) {
   const n = Number(ta && ta.dataset ? ta.dataset.week : NaN);
   return isFinite(n) ? clampWeek(n) : weekNo;
@@ -1622,9 +1650,9 @@ function autoGrow(ta) {
 }
 function buildWeekSelect() {
   const sel = $('#week-select');
-  if (!sel || sel.options.length === WEEKS_TOTAL + 1) return;
+  if (!sel || sel.options.length === WEEKS_TOTAL) return;
   let html = '';
-  for (let n = 0; n <= WEEKS_TOTAL; n++) {
+  for (let n = 1; n <= WEEKS_TOTAL; n++) {
     html += '<option value="' + n + '">' + n + '주차 (' + weekRangeShort(n) + ')' +
       (examOf(n) ? ' · ' + examTagText(n) : '') + '</option>';
   }
@@ -1678,7 +1706,7 @@ function renderWeek(force) {
   paintWeekJumpBtns();
   const prev = $('[data-act="week-prev"]');
   const next = $('[data-act="week-next"]');
-  if (prev) prev.disabled = weekNo <= 0;
+  if (prev) prev.disabled = weekNo <= 1;
   if (next) next.disabled = weekNo >= WEEKS_TOTAL;
   /* 보기 방식에 따라 보이는 판만 바꾸고, 가린 판은 다시 그리지 않는다. */
   const dayMode = weekMode === 'day';
@@ -1788,7 +1816,7 @@ function drawWeekPlan(m) {
   /* -------- 머리 -------- */
   let y = PAD;
   g.fillStyle = INK4; g.font = '600 19px ' + PLAN_MONO;
-  g.fillText('51-WEEK PLAN', PAD, y + 14);
+  g.fillText('47-WEEK PLAN', PAD, y + 14);
   g.textAlign = 'right'; g.fillStyle = INK3; g.font = '500 20px ' + PLAN_MONO;
   g.fillText(ddayText(), right, y + 14);
   g.textAlign = 'left';
@@ -1919,7 +1947,7 @@ function drawWeekPlanDays(m) {
   /* -------- 머리 -------- */
   let y = PAD;
   g.fillStyle = INK4; g.font = '600 19px ' + PLAN_MONO;
-  g.fillText('51-WEEK PLAN · 요일별', PAD, y + 14);
+  g.fillText('47-WEEK PLAN · 요일별', PAD, y + 14);
   g.textAlign = 'right'; g.fillStyle = INK3; g.font = '500 20px ' + PLAN_MONO;
   g.fillText(ddayText(), right, y + 14);
   g.textAlign = 'left';
@@ -3533,7 +3561,7 @@ function initPWA() {
 }
 
 function init() {
-  weekNo = thisWeekNo();          // 0주차 전이면 0주차, 0~50주차 안이면 그 주가 기본으로 열린다
+  weekNo = thisWeekNo();          // 1주차 전이면 1주차, 1~47주차 안이면 그 주가 기본으로 열린다
   initEvents();
   const sel = $('#today-add-subject');
   if (sel) sel.innerHTML = SUBJECTS.map(s => '<option value="' + s + '">' + s + '</option>').join('');
