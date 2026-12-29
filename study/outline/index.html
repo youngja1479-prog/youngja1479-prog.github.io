@@ -5293,6 +5293,300 @@ function resetStrokeSmoothing() {
     cancelAnimationFrame(liveRaf);
     liveRaf = 0;
   }
+  shapeHoldStop();
+}
+
+/* ========== Draw & Hold 도형 스냅 ==========
+   펜을 떼지 않고 그린 획 위에서 잠깐(450ms) 멈추면 지금 획을 반듯한 도형으로 바꾼다.
+   · 직선: 삐뚤하게 그은 선 → 시작~끝 직선. 스냅된 채 끌면 끝점이 따라 움직이고
+     45° 배수(수평·수직·대각선)에서 ±4° 안이면 그 각도로 붙는다.
+   · 원/타원: 닫힌 동그라미 → 가로세로 비가 1에 가까우면(0.78~1) 정원, 아니면 타원.
+     스냅된 채 끌면 중심에서 멀어진/가까워진 비율만큼 크기가 바뀐다.
+   · 삼각형/사각형: 닫힌 획이 뚜렷한 3·4개의 모서리로 단순화되고 각도 조건을 만족할 때만.
+   저장은 기존 획과 똑같은 형식(tool/color/width/points)에 점만 촘촘히 다시 채운다.
+   → 동기화·Undo/Redo·지우개·내보내기가 전부 그대로 동작한다. */
+const SHAPE_HOLD_MS = 450;          /* 멈춰 있는 시간 */
+const SHAPE_HOLD_TOL_PX = 10;       /* 홀드 중 허용하는 손떨림(화면 CSS px) */
+const SHAPE_MIN_LINE = 44;          /* 이보다 짧은 선은 스냅하지 않는다(페이지 px) */
+const SHAPE_MIN_CLOSED = 60;        /* 닫힌 도형 최소 대각선(페이지 px) */
+const SHAPE_ANGLE_SNAP_DEG = 4;     /* 45° 배수에 붙는 각도 여유 */
+const shapeHold = { timer: 0, anchorX: 0, anchorY: 0, active: null };
+
+function shapeHoldStop() {
+  if (shapeHold.timer) { clearTimeout(shapeHold.timer); shapeHold.timer = 0; }
+  shapeHold.active = null;
+}
+
+/** 획이 제자리에 머문 시간을 잰다 — 허용치를 넘어 움직였을 때만 타이머를 다시 시작한다. */
+function armShapeHold(raw, rect) {
+  if (shapeHold.active) return;
+  const cs = state.currentStroke;
+  if (!cs || (cs.tool !== 'pen' && cs.tool !== 'highlighter')) {
+    if (shapeHold.timer) { clearTimeout(shapeHold.timer); shapeHold.timer = 0; }
+    return;
+  }
+  const k = (rect && rect.width) ? CSS_W / rect.width : 1; // 페이지 px / 화면 CSS px
+  const tol = SHAPE_HOLD_TOL_PX * k;
+  if (shapeHold.timer && Math.hypot(raw.x - shapeHold.anchorX, raw.y - shapeHold.anchorY) <= tol) return;
+  shapeHold.anchorX = raw.x; shapeHold.anchorY = raw.y;
+  clearTimeout(shapeHold.timer);
+  shapeHold.timer = setTimeout(fireShapeHold, SHAPE_HOLD_MS);
+}
+
+function fireShapeHold() {
+  shapeHold.timer = 0;
+  const cs = state.currentStroke;
+  if (!state.drawing || !cs || shapeHold.active) return;
+  if (cs.tool !== 'pen' && cs.tool !== 'highlighter') return;
+  const pts = cs.points;
+  if (!pts || pts.length < 2) return;
+  const g = detectSnapShape(pts, cs.tool);
+  if (!g) return;
+  const last = pts[pts.length - 1];
+  const hasC = (g.kind !== 'line');
+  shapeHold.active = {
+    base: g, shape: g,
+    hx: last.x, hy: last.y,
+    d0: hasC ? Math.max(2, Math.hypot(last.x - g.cx, last.y - g.cy)) : 0
+  };
+  cs.points = shapePoints(g);
+  delete cs.pr;           // 도형은 일정한 굵기로 — 예전 획과 같은 형식(pr 없음)
+  liveNeedsRedraw = true;
+  redrawInk();            // 즉시 반듯하게 다시 그린다
+  try { if (navigator.vibrate) navigator.vibrate(10); } catch (_) {}
+}
+
+/** 스냅된 도형을 펜을 뗀 채 끌 때: 선은 끝점, 닫힌 도형은 중심 기준 크기를 조절한다. */
+function shapeHoldMove(e, rect) {
+  const cs = state.currentStroke, act = shapeHold.active;
+  if (!act || !cs) return;
+  const p = canvasPosFromEvent(e, rect);
+  const g = act.base;
+  let next = g;
+  if (g.kind === 'line') {
+    let bx = g.bx + (p.x - act.hx), by = g.by + (p.y - act.hy);
+    let dx = bx - g.ax, dy = by - g.ay;
+    let len = Math.hypot(dx, dy);
+    if (len < 12) {
+      if (len < 1e-6) { dx = 1; dy = 0; len = 1; }
+      dx *= 12 / len; dy *= 12 / len; len = 12;
+      bx = g.ax + dx; by = g.ay + dy;
+    }
+    const ang = Math.atan2(dy, dx) * 180 / Math.PI;
+    const near = Math.round(ang / 45) * 45;
+    if (Math.abs(ang - near) <= SHAPE_ANGLE_SNAP_DEG) {
+      const nr = near * Math.PI / 180;
+      bx = g.ax + Math.cos(nr) * len; by = g.ay + Math.sin(nr) * len;
+    }
+    bx = Math.min(CSS_W, Math.max(0, bx)); by = Math.min(CSS_H, Math.max(0, by));
+    next = { kind: 'line', ax: g.ax, ay: g.ay, bx, by };
+  } else {
+    const k = Math.hypot(p.x - g.cx, p.y - g.cy) / act.d0;
+    if (g.kind === 'circle') {
+      next = { kind: 'circle', cx: g.cx, cy: g.cy, r: Math.min(1600, Math.max(8, g.r * k)) };
+    } else if (g.kind === 'ellipse') {
+      next = { kind: 'ellipse', cx: g.cx, cy: g.cy, rx: Math.min(1600, Math.max(8, g.rx * k)), ry: Math.min(1600, Math.max(8, g.ry * k)) };
+    } else if (g.kind === 'poly') {
+      const kk = Math.min(8, Math.max(0.12, k));
+      next = { kind: 'poly', sub: g.sub, cx: g.cx, cy: g.cy, verts: g.verts.map(v => ({ x: g.cx + (v.x - g.cx) * kk, y: g.cy + (v.y - g.cy) * kk })) };
+    }
+  }
+  act.shape = next;
+  cs.points = shapePoints(next);
+  redrawInk();
+}
+
+/** 도형 기하 → 기존 획과 같은 점 배열(촘촘히 샘플링, p는 형식 호환용 0.5). */
+function shapePoints(g) {
+  const R = v => Math.round(v * 100) / 100;
+  const pt = (x, y) => ({ x: R(x), y: R(y), p: 0.5 });
+  if (g.kind === 'line') {
+    const len = Math.hypot(g.bx - g.ax, g.by - g.ay);
+    const n = Math.max(2, Math.min(400, Math.ceil(len / 4)));
+    const out = [];
+    for (let i = 0; i <= n; i++) { const t = i / n; out.push(pt(g.ax + (g.bx - g.ax) * t, g.ay + (g.by - g.ay) * t)); }
+    return out;
+  }
+  if (g.kind === 'circle' || g.kind === 'ellipse') {
+    const rx = g.kind === 'circle' ? g.r : g.rx, ry = g.kind === 'circle' ? g.r : g.ry;
+    const hh = Math.pow((rx - ry) / (rx + ry), 2);
+    const per = Math.PI * (rx + ry) * (1 + (3 * hh) / (10 + Math.sqrt(4 - 3 * hh)));
+    const n = Math.max(32, Math.min(420, Math.round(per / 4)));
+    const out = [];
+    for (let i = 0; i < n; i++) {
+      const a = (Math.PI * 2 * i) / n;
+      out.push(pt(g.cx + rx * Math.cos(a), g.cy + ry * Math.sin(a)));
+    }
+    out.push(out[0]); // 닫힌 고리
+    return out;
+  }
+  // 다각형: 모서리 점을 두 번 찍어 가운데점 곡선 보정이 모서리를 둥글리지 않게 한다
+  const vs = g.verts, m = vs.length, out = [];
+  for (let i = 0; i < m; i++) {
+    const a = vs[i], b = vs[(i + 1) % m];
+    out.push(pt(a.x, a.y)); out.push(pt(a.x, a.y));
+    const len = Math.hypot(b.x - a.x, b.y - a.y);
+    const n = Math.max(2, Math.min(300, Math.ceil(len / 4)));
+    for (let k = 1; k < n; k++) out.push(pt(a.x + (b.x - a.x) * k / n, a.y + (b.y - a.y) * k / n));
+  }
+  out.push(pt(vs[0].x, vs[0].y)); out.push(pt(vs[0].x, vs[0].y));
+  return out;
+}
+
+/** 현재 획 점들로 스냅할 도형을 고른다. 애매하거나 짧으면 null(원래 획 유지). */
+function detectSnapShape(pts, tool) {
+  const n = pts.length;
+  if (n < 2) return null;
+  let total = 0, x0 = Infinity, y0 = Infinity, x1 = -Infinity, y1 = -Infinity;
+  for (let i = 0; i < n; i++) {
+    const p = pts[i];
+    if (p.x < x0) x0 = p.x; if (p.y < y0) y0 = p.y;
+    if (p.x > x1) x1 = p.x; if (p.y > y1) y1 = p.y;
+    if (i) total += Math.hypot(p.x - pts[i - 1].x, p.y - pts[i - 1].y);
+  }
+  const w = x1 - x0, h = y1 - y0, diag = Math.hypot(w, h);
+  if (tool === 'pen' && diag >= SHAPE_MIN_CLOSED) {
+    const a = pts[0], b = pts[n - 1];
+    const gap = Math.hypot(b.x - a.x, b.y - a.y);
+    if (gap <= Math.max(0.24 * diag, 16) && total >= 1.35 * diag && total <= 6.5 * diag) {
+      const closed = detectClosedSnap(pts, total, x0, y0, x1, y1, diag);
+      if (closed) return closed;
+    }
+  }
+  return detectLineSnap(pts, total);
+}
+
+function detectLineSnap(pts, total) {
+  const a = pts[0], b = pts[pts.length - 1];
+  const chord = Math.hypot(b.x - a.x, b.y - a.y);
+  if (chord < SHAPE_MIN_LINE || total < SHAPE_MIN_LINE) return null;
+  if (chord / total < 0.8) return null;
+  return { kind: 'line', ax: a.x, ay: a.y, bx: b.x, by: b.y };
+}
+
+function detectClosedSnap(pts, total, x0, y0, x1, y1, diag) {
+  const poly = detectPolySnap(pts, total, diag);
+  if (poly) return poly;
+  const cx = (x0 + x1) / 2, cy = (y0 + y1) / 2, rx = (x1 - x0) / 2, ry = (y1 - y0) / 2;
+  if (rx < 10 || ry < 10) return null;
+  // 중심 주위 12칸을 거의 다 돌았는지 + 타원에서 벗어난 정도
+  const bins = new Uint8Array(12);
+  const errs = [];
+  let sum = 0;
+  for (let i = 0; i < pts.length; i++) {
+    const ex = (pts[i].x - cx) / rx, ey = (pts[i].y - cy) / ry;
+    const r = Math.hypot(ex, ey);
+    const e = Math.abs(r - 1); errs.push(e); sum += e;
+    const bi = Math.floor(((Math.atan2(ey, ex) + Math.PI) / (Math.PI * 2)) * 12) % 12;
+    bins[bi] = 1;
+  }
+  let cov = 0; for (let i = 0; i < 12; i++) cov += bins[i];
+  if (cov < 10) return null;
+  const mean = sum / pts.length;
+  errs.sort((a, b) => a - b);
+  const p90 = errs[Math.floor(errs.length * 0.9)];
+  if (mean > 0.12 || p90 > 0.2) return null;
+  const hh = Math.pow((rx - ry) / (rx + ry), 2);
+  const per = Math.PI * (rx + ry) * (1 + (3 * hh) / (10 + Math.sqrt(4 - 3 * hh)));
+  if (total < 0.72 * per || total > 1.32 * per) return null;
+  const aspect = Math.min(rx, ry) / Math.max(rx, ry);
+  if (aspect >= 0.78) return { kind: 'circle', cx, cy, r: (rx + ry) / 2 };
+  return { kind: 'ellipse', cx, cy, rx, ry };
+}
+
+/** 닫힌 획을 꺾이는 점만 남겨 단순화 → 확실한 삼각형·사각형일 때만 도형으로. */
+function detectPolySnap(pts, total, diag) {
+  const n = pts.length;
+  let a = 0, best = -1;
+  for (let i = 0; i < n; i++) {
+    const d = (pts[i].x - pts[0].x) ** 2 + (pts[i].y - pts[0].y) ** 2;
+    if (d > best) { best = d; a = i; }
+  }
+  let b = a; best = -1;
+  for (let i = 0; i < n; i++) {
+    const d = (pts[i].x - pts[a].x) ** 2 + (pts[i].y - pts[a].y) ** 2;
+    if (d > best) { best = d; b = i; }
+  }
+  if (b === a) return null;
+  const chain1 = [], chain2 = [];
+  for (let i = a; ; i = (i + 1) % n) { chain1.push(pts[i]); if (i === b) break; }
+  for (let i = b; ; i = (i + 1) % n) { chain2.push(pts[i]); if (i === a) break; }
+  const eps = Math.max(4, 0.055 * diag);
+  const s1 = rdpSimplify(chain1, eps), s2 = rdpSimplify(chain2, eps);
+  let corners = s1.slice(0, -1).concat(s2.slice(0, -1));
+  const merged = [];
+  for (const c of corners) {
+    if (!merged.length || Math.hypot(c.x - merged[merged.length - 1].x, c.y - merged[merged.length - 1].y) > eps * 0.8) merged.push(c);
+  }
+  if (merged.length > 1 && Math.hypot(merged[0].x - merged[merged.length - 1].x, merged[0].y - merged[merged.length - 1].y) <= eps * 0.8) merged.pop();
+  corners = merged;
+  const m = corners.length;
+  if (m !== 3 && m !== 4) return null;
+  const sides = [], angles = [];
+  let per = 0;
+  for (let i = 0; i < m; i++) {
+    const c = corners[i], pv = corners[(i + m - 1) % m], nx = corners[(i + 1) % m];
+    const s = Math.hypot(nx.x - c.x, nx.y - c.y);
+    sides.push(s); per += s;
+    const ux = pv.x - c.x, uy = pv.y - c.y, vx = nx.x - c.x, vy = nx.y - c.y;
+    const lu = Math.hypot(ux, uy), lv = Math.hypot(vx, vy);
+    if (lu < 1e-6 || lv < 1e-6) return null;
+    angles.push(Math.acos(Math.max(-1, Math.min(1, (ux * vx + uy * vy) / (lu * lv)))) * 180 / Math.PI);
+  }
+  if (per < SHAPE_MIN_CLOSED * 2.4) return null;
+  if (total < per * 0.9 || total > per * 1.55) return null;
+  for (const s of sides) if (s < 14) return null;
+  if (m === 3) {
+    for (const an of angles) if (an < 18 || an > 145) return null;
+    const mx = Math.max(sides[0], sides[1], sides[2]), sum = sides[0] + sides[1] + sides[2];
+    if (mx > 0.47 * sum) return null; // 너무 납작한 삼각형
+    const cx = (corners[0].x + corners[1].x + corners[2].x) / 3, cy = (corners[0].y + corners[1].y + corners[2].y) / 3;
+    return { kind: 'poly', sub: 'triangle', cx, cy, verts: corners.map(c => ({ x: c.x, y: c.y })) };
+  }
+  // 사각형: 네 각이 직각 근처, 마주 보는 변 길이가 비슷해야 한다
+  for (const an of angles) if (an < 64 || an > 116) return null;
+  if (Math.abs(sides[0] - sides[2]) > 0.38 * ((sides[0] + sides[2]) / 2)) return null;
+  if (Math.abs(sides[1] - sides[3]) > 0.38 * ((sides[1] + sides[3]) / 2)) return null;
+  const c0 = corners[0], c1 = corners[1], c2 = corners[2], c3 = corners[3];
+  let ux = (c1.x - c0.x) + (c2.x - c3.x), uy = (c1.y - c0.y) + (c2.y - c3.y);
+  const ul = Math.hypot(ux, uy); if (ul < 1e-6) return null;
+  ux /= ul; uy /= ul;
+  const vx = -uy, vy = ux;
+  const hu = (sides[0] + sides[2]) / 4;
+  const hv = (Math.abs((c0.x - c3.x) * vx + (c0.y - c3.y) * vy) + Math.abs((c1.x - c2.x) * vx + (c1.y - c2.y) * vy)) / 4;
+  if (hu < 8 || hv < 8) return null;
+  const cx = ((c0.x + c2.x) / 2 + (c1.x + c3.x) / 2) / 2;
+  const cy = ((c0.y + c2.y) / 2 + (c1.y + c3.y) / 2) / 2;
+  const verts = [
+    { x: cx - ux * hu - vx * hv, y: cy - uy * hu - vy * hv },
+    { x: cx + ux * hu - vx * hv, y: cy + uy * hu - vy * hv },
+    { x: cx + ux * hu + vx * hv, y: cy + uy * hu + vy * hv },
+    { x: cx - ux * hu + vx * hv, y: cy - uy * hu + vy * hv }
+  ].map(v => ({ x: Math.round(v.x * 100) / 100, y: Math.round(v.y * 100) / 100 }));
+  return { kind: 'poly', sub: 'rectangle', cx, cy, verts };
+}
+
+/** Ramer–Douglas–Peucker — 열린 점 목록을 꺾이는 점만 남긴다. */
+function rdpSimplify(pts, eps) {
+  const n = pts.length;
+  if (n < 3) return pts.slice();
+  const keep = new Uint8Array(n); keep[0] = 1; keep[n - 1] = 1;
+  const stack = [0, n - 1];
+  while (stack.length) {
+    const i1 = stack.pop(), i0 = stack.pop();
+    const a = pts[i0], b = pts[i1];
+    const dx = b.x - a.x, dy = b.y - a.y, l2 = dx * dx + dy * dy;
+    let md = -1, mi = -1;
+    for (let i = i0 + 1; i < i1; i++) {
+      const p = pts[i];
+      const d = l2 > 1e-9 ? Math.abs(dx * (p.y - a.y) - dy * (p.x - a.x)) / Math.sqrt(l2) : Math.hypot(p.x - a.x, p.y - a.y);
+      if (d > md) { md = d; mi = i; }
+    }
+    if (md > eps && mi >= 0) { keep[mi] = 1; stack.push(i0, mi, mi, i1); }
+  }
+  const out = [];
+  for (let i = 0; i < n; i++) if (keep[i]) out.push(pts[i]);
+  return out;
 }
 
 function onPointerDown(e) {
@@ -5371,6 +5665,7 @@ function onPointerDown(e) {
   };
   if (e.pointerType === 'pen' && state.tool === 'pen') state.currentStroke.pr = 1;
   scheduleLiveInk();
+  armShapeHold(raw, strokeRectCache);
   e.preventDefault();
 }
 
@@ -5422,6 +5717,8 @@ function onPointerMove(e) {
   }
 
   const rect = strokeRectCache || (strokeRectCache = stageRect());
+  // 스냅된 도형을 끌어 조절하는 중이면 새 점을 긋지 않고 도형만 바꾼다
+  if (shapeHold.active) { shapeHoldMove(e, rect); e.preventDefault(); return; }
   let events;
   try {
     events = (typeof e.getCoalescedEvents === 'function') ? e.getCoalescedEvents() : null;
@@ -5437,6 +5734,7 @@ function onPointerMove(e) {
   if (appendStrokePoint(canvasPosFromEvent(e, rect))) added = true;
 
   if (added) scheduleLiveInk();
+  if (!shapeHold.active) armShapeHold(lastRawPt || canvasPosFromEvent(e, rect), rect);
   e.preventDefault();
 }
 
@@ -5470,8 +5768,8 @@ function onPointerUp(e) {
   state.pointers.delete(e.pointerId);
   if (state.pointers.size > 0) return;
 
-  // Include final coalesced samples if any
-  if (state.currentStroke && e.type === 'pointerup') {
+  // Include final coalesced samples if any (스냅된 도형은 조절이 끝난 모양 그대로 둔다)
+  if (state.currentStroke && e.type === 'pointerup' && !shapeHold.active) {
     const rect = strokeRectCache || (strokeRectCache = stageRect());
     let events;
     try {
@@ -7401,7 +7699,13 @@ window.__gkcInk = {
   stabilizePoint,
   drawStroke,
   getActivePenId: () => activePenPointerId,
-  isPalmRejectedTouch
+  isPalmRejectedTouch,
+  snap: {
+    holdMs: SHAPE_HOLD_MS,
+    isActive: () => shapeHold.active ? shapeHold.active.shape.kind : null,
+    shape: () => shapeHold.active ? JSON.parse(JSON.stringify(shapeHold.active.shape)) : null,
+    detect: (pts, tool) => detectSnapShape(pts, tool || 'pen')
+  }
 };
 window.__gkcLasso = {
   getState: () => ({ mode: lasso.mode, sel: lasso.sel.slice(), selT: lasso.selT.slice(),
