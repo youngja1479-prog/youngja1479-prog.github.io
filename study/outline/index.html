@@ -1257,6 +1257,10 @@ async function flushSave() {
 const SYNC_PW_KEY = 'gkc-sync-pw';
 const PBKDF2_ITERS = 150000;
 const SYNC_POLL_MS = 5000;
+/* 무료 Workers KV는 하루 put 1,000회뿐(2026-12-30·31 소진). 자동 업로드는 25초 디바운스로 묶고
+   앱을 닫거나 백그라운드로 갈 때만 바로 올린다. 429(한도 초과)면 15분 쉰다. */
+const SYNC_PUSH_DEBOUNCE_MS = 25000;
+const SYNC_RATE_LIMIT_COOLDOWN_MS = 15 * 60 * 1000;
 
 let syncPassword = null;
 let syncVaultId = null;
@@ -1270,6 +1274,8 @@ let syncConflicts = 0;
 let syncRetryCount = 0;      // consecutive transient upload failures (backoff)
 let syncPullFails = 0;       // consecutive transient auto-check failures
 let syncErrFromPush = false; // a real upload error stays visible until an upload works
+let syncRateLimitUntil = 0;  // 429를 받으면 이 시각까지 자동 업로드·재시도를 멈춘다
+let syncRateLimitTimer = null;
 
 function bufToB64(buf) {
   const bytes = buf instanceof Uint8Array ? buf : new Uint8Array(buf);
@@ -1431,6 +1437,8 @@ function updateSyncStatusUI(mode) {
   }
   // "오프라인" only when the device itself says it is offline.
   if (typeof navigator !== 'undefined' && navigator.onLine === false) { setSyncStatus('warn', '오프라인(나중에 올라감)'); return; }
+  // KV 하루 쓰기 한도(429): 자동 업로드를 쉬는 동안 이 기기에 저장 중임을 알린다.
+  if (syncRateLimited()) { setSyncStatus('warn', '서버 한도 초과 · 잠시 후 다시 시도 (이 기기에 저장됨)'); return; }
   // Repeated network failures while online: one steady message, retried with backoff.
   if (syncRetryCount >= 3 || syncPullFails >= 3) { setSyncStatus('warn', '연결이 불안정해요 · 다시 시도 중'); return; }
   // Waiting to upload, uploading, checking: one steady "동기화 중…" (no flapping).
@@ -1444,10 +1452,37 @@ function isTransientSyncError(e) {
   return /timeout|Abort|Failed to fetch|NetworkError|Load failed|network|ERR_|(GET|PUT) (5\d\d|429|408|0)\b/i.test(msg) || !!(e && e.name === 'TypeError');
 }
 function syncBackoffMs(n) { return Math.min(60000, 2000 * Math.pow(2, Math.max(0, n - 1))) + Math.floor(Math.random() * 500); }
+/* ---- KV 하루 쓰기 한도(429) 보호 ----
+   한도를 넘기면 서버가 429를 돌려준다(Worker가 KV 오류를 500으로 감싸 '429 Too Many Requests'를
+   담아 보내는 경우도 같게 본다). 그때는 15분 동안 자동 업로드·재시도를 멈추고 이 기기(IndexedDB)에만
+   저장해 둔다. 수동 '지금 동기화'는 사용자가 직접 다시 시도할 수 있고, 또 429면 쿨다운을 새로 건다. */
+function syncRateLimited() { return syncRateLimitUntil > Date.now(); }
+function isRateLimitError(e) {
+  if (!e) return false;
+  if (e.rateLimited === true || e.status === 429) return true;
+  return /\b429\b|Too Many Requests/i.test(String(e.message || e));
+}
+function markSyncRateLimited(extend) {
+  // 이미 쿨다운 중이면(자동 요청이 또 429를 받아도) 끝나는 시각을 늘리지 않는다. 수동 재시도만 연장.
+  if (syncRateLimited() && !extend) return;
+  syncRateLimitUntil = Date.now() + SYNC_RATE_LIMIT_COOLDOWN_MS;
+  if (syncPushTimer) { clearTimeout(syncPushTimer); syncPushTimer = null; syncPendingPush = true; }
+  if (syncRateLimitTimer) clearTimeout(syncRateLimitTimer);
+  syncRateLimitTimer = setTimeout(() => {
+    syncRateLimitTimer = null;
+    if (Date.now() < syncRateLimitUntil) return;
+    syncRateLimitUntil = 0;
+    updateSyncStatusUI();
+    // 쿨다운이 끝나면 아직 못 올린 변경을 한 번 올려 본다
+    if (syncPassword && syncVaultId && (syncPendingPush || syncPushTimer)) queueSyncPush(1000);
+  }, SYNC_RATE_LIMIT_COOLDOWN_MS + 100);
+}
 /** One pending upload timer; never runs while another sync is in flight (see syncPushNow). */
 function queueSyncPush(ms) {
   syncPendingPush = true;
   clearTimeout(syncPushTimer);
+  syncPushTimer = null;
+  if (syncRateLimited()) return; // 한도 초과 쿨다운 중에는 타이머를 걸지 않는다
   syncPushTimer = setTimeout(() => { syncPushTimer = null; syncPushNow(); }, ms);
 }
 /** fetch + body with a time limit, so a stalled request can't keep sync busy forever. */
@@ -1457,6 +1492,15 @@ async function syncFetchText(url, init, ms) {
   try {
     const res = await fetch(url, ac ? Object.assign({}, init, { signal: ac.signal }) : init);
     const text = await res.text();
+    // 429(Workers KV 하루 쓰기 한도) — status를 보존한 오류로 알리고 쿨다운을 건다.
+    // 기기 연결(/link/)의 429는 별개의 시도 제한이라 기존처럼 응답을 그대로 돌려준다.
+    if (String(url).indexOf('/v1/') >= 0 &&
+        (res.status === 429 || (res.status >= 500 && /\b429\b|Too Many Requests/i.test(text || '')))) {
+      markSyncRateLimited(false);
+      const err = new Error((init && init.method ? init.method : 'GET') + ' 429');
+      err.status = 429; err.rateLimited = true;
+      throw err;
+    }
     return { res, text };
   } catch (e) {
     if (e && e.name === 'AbortError') throw new Error('timeout');
@@ -1587,7 +1631,14 @@ async function putBlobBytes(url, bytes) {
       ? { method: 'PUT', headers: { 'Content-Type': 'application/octet-stream', 'X-Updated-At': String(Date.now()) }, body: bytes, signal: ac.signal }
       : { method: 'PUT', headers: { 'Content-Type': 'application/octet-stream', 'X-Updated-At': String(Date.now()) }, body: bytes });
     if (res.status === 413) throw new Error('BLOB 413');
-    if (!res.ok) throw new Error('BLOB PUT ' + res.status);
+    if (!res.ok) {
+      const bt = (res.status === 429 || res.status >= 500) ? await res.text().catch(() => '') : '';
+      if (res.status === 429 || (res.status >= 500 && /\b429\b|Too Many Requests/i.test(bt))) {
+        markSyncRateLimited(false);
+        const be = new Error('BLOB PUT 429'); be.status = 429; be.rateLimited = true; throw be;
+      }
+      throw new Error('BLOB PUT ' + res.status);
+    }
   } catch (e) {
     if (e && e.name === 'AbortError') throw new Error('timeout');
     throw e;
@@ -1679,10 +1730,18 @@ async function ensureAllImageSrcs() {
 function scheduleSyncPush() {
   if (!syncPassword || !syncVaultId) return;
   if (syncApplyingRemote) return; // don't bounce a just-pulled payload
+  if (syncRateLimited()) { syncPendingPush = true; updateSyncStatusUI(); return; }
   // keep a running backoff instead of hammering a flaky network on every stroke
   if (syncRetryCount > 0 && syncPushTimer) { syncPendingPush = true; updateSyncStatusUI(); return; }
-  queueSyncPush(2000);
+  queueSyncPush(SYNC_PUSH_DEBOUNCE_MS);
   updateSyncStatusUI();
+}
+/** 앱을 닫거나 백그라운드로 갈 때: 대기 중인 업로드가 있으면 25초를 기다리지 않고 지금 올린다. */
+function syncPushOnLeave() {
+  if (!syncPassword || !syncVaultId) return;
+  if (!syncPendingPush && !syncPushTimer) return;
+  if (syncRateLimited() || navigator.onLine === false || syncBusy || state.drawing) { updateSyncStatusUI(); return; }
+  syncPushNow();
 }
 
 function startSyncPolling() {
@@ -1874,12 +1933,19 @@ function mergeLocalRemote(local, remote, remoteAt, localAt) {
   return { data: l.data, fromRemote: l.added, fromLocal: back.added, base: 'local' };
 }
 
-async function syncPushNow() {
+async function syncPushNow(opts) {
+  const manual = !!(opts && opts.manual);
   if (state.drawing) {
     queueSyncPush(2000);
     return { ok: false, reason: 'busy' };
   }
   if (!syncPassword || !syncVaultId) return { ok: false, reason: 'no-auth' };
+  // 429 한도 초과 쿨다운 중: 자동 푸시는 건너뛴다(수동 버튼만 직접 시도)
+  if (!manual && syncRateLimited()) {
+    syncPendingPush = true;
+    updateSyncStatusUI('ratelimit');
+    return { ok: false, reason: 'ratelimit' };
+  }
   // single flight: never upload while another check/upload is running
   if (syncBusy) { queueSyncPush(1500); return { ok: false, reason: 'busy' }; }
   if (!navigator.onLine) {
@@ -1944,11 +2010,16 @@ async function syncPushNow() {
       throw pe;
     }
     syncConflicts = 0;
+    // 수동 재시도가 쿨다운 중에 성공하면 쿨다운을 바로 푼다.
+    if (syncRateLimitUntil || syncRateLimitTimer) {
+      syncRateLimitUntil = 0;
+      if (syncRateLimitTimer) { clearTimeout(syncRateLimitTimer); syncRateLimitTimer = null; }
+    }
     lastQuietPull = newRev ? { env: null, rev: newRev, data: pushRef, updatedAt: pushRevision, vault: syncVaultId } : null;
     // Worker encryption uses a snapshot. A stroke committed while it was busy
     // must get another push, not be marked as already uploaded.
     if (DATA !== pushRef || DATA.updatedAt !== pushRevision) {
-      syncBusy = false; syncRetryCount = 0; queueSyncPush(2000);
+      syncBusy = false; syncRetryCount = 0; queueSyncPush(SYNC_PUSH_DEBOUNCE_MS);
       updateSyncStatusUI();
       return { ok: true, pending: true };
     }
@@ -1961,6 +2032,12 @@ async function syncPushNow() {
     // nothing is lost: local DATA is untouched and stays marked for upload
     syncPendingPush = true;
     syncBusy = false;
+    if (isRateLimitError(e)) {
+      markSyncRateLimited(manual); // 수동 재시도가 또 429면 쿨다운을 새로 건다
+      syncLastError = ''; syncErrFromPush = false;
+      updateSyncStatusUI('ratelimit');
+      return { ok: false, reason: 'ratelimit', error: e };
+    }
     if (navigator.onLine === false) { syncLastError = ''; updateSyncStatusUI('offline'); return { ok: false, reason: 'offline', error: e }; }
     if (isTransientSyncError(e)) {
       syncRetryCount++;
@@ -2113,6 +2190,12 @@ async function syncPullAndMaybeApply(opts) {
     return { ok: true, remote: env, remoteData, remoteAt };
   } catch (e) {
     syncBusy = false;
+    if (isRateLimitError(e)) {
+      markSyncRateLimited(false);
+      syncLastError = '';
+      updateSyncStatusUI('ratelimit');
+      return { ok: false, reason: 'ratelimit', error: e };
+    }
     if (navigator.onLine === false) { updateSyncStatusUI('offline'); return { ok: false, reason: 'offline', error: e }; }
     if (isTransientSyncError(e)) {
       // auto-check blips are retried by the next poll; only a manual check reports them
@@ -2137,10 +2220,15 @@ async function syncNowManual() {
   const remoteAt = pull.remoteAt || 0;
   const localAt = DATA.updatedAt || 0;
   if (syncPendingPush || (dataHasContent(DATA) && localAt > remoteAt)) {
-    await syncPushNow();
-    toast('이 기기 내용을 올렸어요');
+    // 수동 버튼은 한도 초과 쿨다운 중에도 사용자가 직접 다시 시도할 수 있다
+    const r = await syncPushNow({ manual: true });
+    if (r && r.ok) toast('이 기기 내용을 올렸어요');
+    else if (r && r.reason === 'ratelimit') toast('서버 한도에 걸렸어요 · 잠시 후 다시 시도해요');
+    else if (syncLastError) toast(syncLastError);
   } else if (pull.ok) {
     toast('최신 상태예요');
+  } else if (pull.reason === 'ratelimit') {
+    toast('서버 한도에 걸렸어요 · 잠시 후 다시 시도해요');
   } else if (syncLastError) {
     toast(syncLastError);
   }
@@ -7617,15 +7705,16 @@ function wireEvents() {
 
   // Autosave on visibility change + sync pull when visible
   document.addEventListener('visibilitychange', () => {
-    if (document.visibilityState === 'hidden') { flushSave(); viewPosFlush(); }
-    if (document.visibilityState === 'visible') {
+    if (document.visibilityState === 'hidden') {
+      flushSave().then(syncPushOnLeave, syncPushOnLeave);
+      viewPosFlush();
+      stopSyncPolling();
+    } else if (document.visibilityState === 'visible') {
       syncPullAndMaybeApply({ showDecryptError: false });
       startSyncPolling();
-    } else {
-      stopSyncPolling();
     }
   });
-  window.addEventListener('pagehide', () => { flushSave(); viewPosFlush(); });
+  window.addEventListener('pagehide', () => { flushSave().then(syncPushOnLeave, syncPushOnLeave); viewPosFlush(); });
   window.addEventListener('beforeunload', () => { flushSave(); });
   window.addEventListener('online', () => {
     syncLastError = ''; syncErrFromPush = false; syncRetryCount = 0; syncPullFails = 0;
@@ -7661,12 +7750,14 @@ window.__gkcSync = {
   getSyncPassword: () => syncPassword,
   connectWithPassword,
   syncPushNow,
+  syncPushOnLeave,
+  scheduleSyncPush,
   syncPullAndMaybeApply,
   syncNowManual,
   startSyncPolling,
   stopSyncPolling,
   getSyncLastError: () => syncLastError,
-  getSyncState: () => ({ syncBusy, syncPendingPush, syncConflicts, lastRev: lastQuietPull && lastQuietPull.rev }),
+  getSyncState: () => ({ syncBusy, syncPendingPush, syncConflicts, lastRev: lastQuietPull && lastQuietPull.rev, rateLimitUntil: syncRateLimitUntil, rateLimited: syncRateLimited(), pushDebounceMs: SYNC_PUSH_DEBOUNCE_MS }),
   blobUrlFor, encryptImageBlob, decryptImageBlob, blobIdForSrc, fetchBlobSrc, ensureAllImageSrcs,
   imageSummary: () => {
     const imgs = eachPageImage(DATA);

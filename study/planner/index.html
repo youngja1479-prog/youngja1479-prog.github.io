@@ -2737,6 +2737,8 @@ function resetAll(btn) {
    예전에 올려 둔 서버 기록도 그대로 읽는다. */
 const DIRTY_KEY = 'gkc-planner-sync-dirty';
 const SYNC_COOLDOWN = 15000;   // 화면에 돌아올 때 자동 동기화 최소 간격
+const SYNC_PUSH_DEBOUNCE_MS = 10000;               // 자동 업로드 디바운스(무료 KV 하루 put 1,000회 보호)
+const SYNC_RATE_LIMIT_COOLDOWN_MS = 15 * 60 * 1000; // 429(한도 초과) 뒤 자동 동기화를 쉬는 시간
 
 let syncPw = '';
 let syncPushTimer = null;
@@ -2748,6 +2750,8 @@ let lastSyncAt = 0;
 let lastSyncTry = 0;
 let lastKeepaliveAt = 0;
 let syncErrText = '';
+let syncRateLimitUntil = 0;   // 429를 받으면 이 시각까지 자동 동기화를 멈춘다
+let syncRateLimitTimer = null;
 
 function hasSync() { return !!syncPw; }
 
@@ -2758,7 +2762,7 @@ function syncChipPaint() {
   chip.hidden = false;
   let kind = '', text = '';
   if (syncBusy) { kind = 'busy'; text = '동기화 중…'; }
-  else if (syncDirty) { kind = 'dirty'; text = navigator.onLine === false ? '오프라인 대기' : '동기화 대기'; }
+  else if (syncDirty) { kind = 'dirty'; text = syncRateLimited() ? '한도 초과 · 대기' : (navigator.onLine === false ? '오프라인 대기' : '동기화 대기'); }
   else if (syncErrText) { kind = 'err'; text = '오류'; }
   else if (lastSyncAt) { kind = 'ok'; text = '동기화됨 · ' + fmtHM(lastSyncAt); }
   else { kind = 'ok'; text = '동기화 켜짐'; }
@@ -3029,11 +3033,44 @@ function clearDirty(seq) {
   return true;
 }
 
+/* ---- KV 하루 쓰기 한도(429) 보호 ----
+   한도를 넘기면 서버가 429(또는 KV 오류를 감싼 500 + '429 Too Many Requests')를 돌려준다.
+   그때는 15분 동안 자동 동기화를 멈추고 이 기기에만 저장해 둔다. 수동 버튼은 직접 재시도 가능. */
+function syncRateLimited() { return syncRateLimitUntil > Date.now(); }
+function isRateLimitError(e) {
+  if (!e) return false;
+  if (e.rateLimited === true || e.status === 429) return true;
+  return /\b429\b|Too Many Requests/i.test(String(e.message || e));
+}
+async function syncHttpError(method, res, text) {
+  const e = new Error(method + ' ' + res.status);
+  e.status = res.status;
+  if (res.status === 429 || (res.status >= 500 && /\b429\b|Too Many Requests/i.test(text || ''))) {
+    e.status = 429; e.rateLimited = true;
+    markSyncRateLimited(false);
+  }
+  return e;
+}
+function markSyncRateLimited(extend) {
+  // 이미 쿨다운 중이면(자동 요청이 또 429를 받아도) 끝나는 시각을 늘리지 않는다. 수동 재시도만 연장.
+  if (syncRateLimited() && !extend) return;
+  syncRateLimitUntil = Date.now() + SYNC_RATE_LIMIT_COOLDOWN_MS;
+  if (syncPushTimer) { clearTimeout(syncPushTimer); syncPushTimer = null; }
+  if (syncRateLimitTimer) clearTimeout(syncRateLimitTimer);
+  syncRateLimitTimer = setTimeout(() => {
+    syncRateLimitTimer = null;
+    if (Date.now() < syncRateLimitUntil) return;
+    syncRateLimitUntil = 0;
+    syncChipPaint();
+    if (hasSync() && syncDirty) syncNow(false); // 쿨다운이 끝나면 아직 못 올린 변경을 한 번 시도
+  }, SYNC_RATE_LIMIT_COOLDOWN_MS + 100);
+}
+
 /* ---- 서버와 주고받기 ---- */
 async function downloadState() {
   const id = await vaultId(syncPw);
   const res = await fetch(SYNC_URL + '/v1/' + id, { method: 'GET', cache: 'no-store' });
-  if (!res.ok) throw new Error('GET ' + res.status);
+  if (!res.ok) throw await syncHttpError('GET', res, await res.text().catch(() => ''));
   const text = (await res.text()).trim();
   if (!text || text === 'null') return null;
   const env = JSON.parse(text);
@@ -3054,7 +3091,7 @@ async function uploadState(keepalive) {
     method: 'PUT', headers: { 'Content-Type': 'application/json' },
     body: JSON.stringify(env), keepalive: !!keepalive
   });
-  if (!res.ok) throw new Error('PUT ' + res.status);
+  if (!res.ok) throw await syncHttpError('PUT', res, await res.text().catch(() => ''));
   lastSyncAt = Date.now();
   return true;
 }
@@ -3063,7 +3100,9 @@ function scheduleSyncPush() {
   if (!hasSync() || applyingRemote) return;
   markDirty();
   clearTimeout(syncPushTimer);
-  syncPushTimer = setTimeout(() => { syncPushTimer = null; pushSync(false); }, 4000);
+  syncPushTimer = null;
+  if (syncRateLimited()) return; // 한도 초과 쿨다운 중에는 타이머를 걸지 않는다
+  syncPushTimer = setTimeout(() => { syncPushTimer = null; pushSync(false); }, SYNC_PUSH_DEBOUNCE_MS);
 }
 
 /* 올리기만 — 닫히는 순간(keepalive)·미전송 재전송에 쓴다.
@@ -3075,6 +3114,7 @@ async function pushSync(manual, opts) {
   if (!opts.keepalive) return syncNow(!!manual);
   if (!hasSync()) { if (manual) toast('먼저 동기화를 켜 주세요'); return false; }
   if (syncBusy) return false;
+  if (syncRateLimited()) { syncChipPaint(); return false; } // 한도 초과 쿨다운 중엔 즉시 올리지 않는다
   opts = opts || {};
   syncBusy = true; lastSyncTry = Date.now();
   syncEnabledUI();
@@ -3082,12 +3122,20 @@ async function pushSync(manual, opts) {
   try {
     setSyncStatus('', '올리는 중…');
     await uploadState(opts.keepalive);
+    syncRateLimitUntil = 0;
+    if (syncRateLimitTimer) { clearTimeout(syncRateLimitTimer); syncRateLimitTimer = null; }
     clearDirty(seq);
     setSyncStatus('ok', '올렸어요 · ' + fmtHM(lastSyncAt));
     if (manual) toast('플래너 데이터를 올렸어요');
     return true;
   } catch (e) {
     if (!opts.keepalive) markDirty();
+    if (isRateLimitError(e)) {
+      markSyncRateLimited(false);
+      setSyncStatus('', '서버 한도 초과 · 15분 뒤 다시 시도해요 (이 기기에 저장됨)');
+      syncChipPaint();
+      return false;
+    }
     setSyncStatus('err', '올리기 실패 — ' + (e && e.message ? e.message : '네트워크 오류'));
     if (manual) toast('올리지 못했어요');
     return false;
@@ -3101,6 +3149,7 @@ async function pushSync(manual, opts) {
 async function syncNow(manual) {
   if (!hasSync()) { if (manual) toast('먼저 동기화를 켜 주세요'); return false; }
   if (syncBusy) return false;
+  if (!manual && syncRateLimited()) { syncChipPaint(); return false; } // 쿨다운 중 자동 동기화는 건너뛴다
   syncBusy = true; lastSyncTry = Date.now();
   syncEnabledUI();
   const seq = changeSeq;
@@ -3135,6 +3184,11 @@ async function syncNow(manual) {
       lastSyncAt = Date.now();
     }
     clearDirty(seq);
+    if (uploaded) {
+      // 수동 재시도가 쿨다운 중에 성공하면 쿨다운을 바로 푼다.
+      syncRateLimitUntil = 0;
+      if (syncRateLimitTimer) { clearTimeout(syncRateLimitTimer); syncRateLimitTimer = null; }
+    }
     let msg;
     if (!remote) msg = '이 기기 기록을 서버에 처음 올렸어요 · ' + fmtHM(lastSyncAt);
     else if (merged.localChanged && uploaded) msg = '양쪽 기기 기록을 합쳤어요 · ' + fmtHM(lastSyncAt);
@@ -3151,6 +3205,12 @@ async function syncNow(manual) {
       /* 비밀번호가 다르면 서버 기록을 건드리지 않는다 — 이 기기 기록도 그대로. */
       setSyncStatus('err', '비밀번호가 달라 서버 기록을 읽지 못했어요. 서버 기록은 덮어쓰지 않았어요.');
       if (manual) toast('비밀번호를 확인해 주세요 (서버 기록은 그대로예요)');
+    } else if (isRateLimitError(e)) {
+      markSyncRateLimited(manual);
+      markDirty();
+      setSyncStatus('', '서버 한도 초과 · 15분 뒤 자동으로 다시 시도해요 (이 기기에 저장됨)');
+      syncChipPaint();
+      if (manual) toast('서버 한도에 걸렸어요 · 잠시 후 다시 시도해요');
     } else {
       markDirty();
       setSyncStatus('err', '동기화 실패 — ' + msg);
@@ -3198,6 +3258,8 @@ function syncOff() {
   persistDirty(false);
   clearTimeout(syncPushTimer);
   syncPushTimer = null;
+  syncRateLimitUntil = 0;
+  if (syncRateLimitTimer) { clearTimeout(syncRateLimitTimer); syncRateLimitTimer = null; }
   lastSyncAt = 0;
   try { localStorage.removeItem(SYNC_PW_KEY); } catch (e) {}
   // Study Notes도 연결을 끊으면 입력칸에 비밀번호를 남기지 않는다 — 껐을 때는 칸도 비운다.
@@ -3214,6 +3276,7 @@ function initSyncAuto() {
   const pushNow = () => {
     if (!hasSync()) return;
     if (!syncDirty && !syncPushTimer) return;
+    if (syncRateLimited()) { syncChipPaint(); return; } // 한도 초과 쿨다운 중엔 즉시 올리지 않는다
     if (Date.now() - lastKeepaliveAt < 1000) return;
     lastKeepaliveAt = Date.now();
     clearTimeout(syncPushTimer);
@@ -3626,7 +3689,7 @@ function init() {
     thisWeekNo: thisWeekNo,
     weekNumberOf: weekNumberOf,
     today: todayKey,
-    get syncState() { return { on: hasSync(), busy: syncBusy, dirty: syncDirty, last: lastSyncAt, err: syncErrText }; },
+    get syncState() { return { on: hasSync(), busy: syncBusy, dirty: syncDirty, last: lastSyncAt, err: syncErrText, rateLimited: syncRateLimited(), rateLimitUntil: syncRateLimitUntil, pushDebounceMs: SYNC_PUSH_DEBOUNCE_MS }; },
     syncNow: syncNow
   };
 }
