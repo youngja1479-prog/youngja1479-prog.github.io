@@ -19,7 +19,8 @@ function device(mf) {
     console, Math, JSON, Promise, Map, Set, Array, Object, Error, TypeError, Uint8Array, TextEncoder, TextDecoder, Blob, Response,
     CompressionStream, DecompressionStream, btoa, atob, URL, String, Number, Boolean, AbortController,
     crypto: require('node:crypto').webcrypto, Date,
-    setTimeout: (f, ms) => { if (ms >= 1000 && ms <= 61000 && ms !== 2000 && ms !== 20000) delays.push(ms); return setTimeout(f, Math.min(ms || 0, 25)); },
+    // 25000 = 자동 업로드 디바운스(SYNC_PUSH_DEBOUNCE_MS), 2000 = 그리기 중 재시도 — backoff가 아님
+    setTimeout: (f, ms) => { if (ms >= 1000 && ms <= 61000 && ms !== 2000 && ms !== 20000 && ms !== 25000) delays.push(ms); return setTimeout(f, Math.min(ms || 0, 25)); },
     clearTimeout, setInterval: () => 0, clearInterval() {},
     navigator: { onLine: true }, document: { visibilityState: 'visible' },
     localStorage: { getItem: k => store[k] ?? null, setItem: (k, v) => { store[k] = String(v); }, removeItem: k => { delete store[k]; } },
