@@ -169,7 +169,55 @@ const sleep = ms => new Promise(r => setTimeout(r, ms));
     const ratio = pxAfter / Math.max(1, pxBefore);
     assert.ok(ratio > 0.85 && ratio < 1.15, `ink looks the same after reload (${pxBefore} → ${pxAfter})`);
 
+    // 8) 획 중간 끊김 방지 — 'ㅏ'처럼 꺾이는 지점에서 buttons=0 이 스쳐도,
+    //    pointerleave/lostpointercapture 가 끼어들어도 한 획으로 이어지고 끝점이 정확하다
+    const cont = await page.evaluate(async () => {
+      document.querySelector('.tool-btn[data-tool="pen"]').click();
+      const st = document.getElementById('page-stage'), cv = [...st.querySelectorAll('canvas')].pop();
+      const rr = st.getBoundingClientRect(), k = rr.width / 800;
+      const mk = (type, x, y, opt = {}) => new PointerEvent(type, { pointerId: 13, pointerType: 'pen', isPrimary: true,
+        pressure: opt.pressure != null ? opt.pressure : 0.5, button: 0,
+        buttons: opt.buttons != null ? opt.buttons : (type === 'pointerup' ? 0 : 1),
+        bubbles: true, clientX: rr.left + x * k, clientY: rr.top + y * k });
+      const before = __gkcSync.getData().notebooks[0].mokchas[0].sebus[0].pages[0].strokes.length;
+      cv.dispatchEvent(mk('pointerdown', 200, 100));
+      for (let y = 120; y <= 220; y += 20) cv.dispatchEvent(mk('pointermove', 200, y));
+      cv.dispatchEvent(mk('pointermove', 200, 240, { buttons: 0, pressure: 0.3 })); // 필압만 남은 샘플
+      cv.dispatchEvent(mk('pointermove', 205, 245, { buttons: 0, pressure: 0 }));   // buttons·필압 0 스침
+      cv.dispatchEvent(mk('pointerleave', 205, 245));
+      cv.dispatchEvent(mk('lostpointercapture', 205, 245));
+      for (let x = 220; x <= 280; x += 20) cv.dispatchEvent(mk('pointermove', x, 240)); // 가로획 이어 긋기
+      cv.dispatchEvent(mk('pointerup', 300, 240, { pressure: 0 }));
+      await new Promise(r => setTimeout(r, 60));
+      const ss = __gkcSync.getData().notebooks[0].mokchas[0].sebus[0].pages[0].strokes;
+      const pts = ss[ss.length - 1].points;
+      return { added: ss.length - before, first: pts[0], last: pts[pts.length - 1], n: pts.length,
+               hasCorner: pts.some(p => Math.abs(p.x - 200) < 6 && p.y > 225) };
+    });
+    assert.equal(cont.added, 1, `stroke stays one piece through buttons=0/leave/capture-loss (added ${cont.added})`);
+    assert.ok(cont.hasCorner, 'corner points kept');
+    assert.ok(Math.abs(cont.last.x - 300) < 1 && Math.abs(cont.last.y - 240) < 1,
+      `final point is the exact pen tip: (${cont.last.x}, ${cont.last.y})`);
+
+    // 9) 빠른 획 시작점 보존 — 첫 샘플 간격이 60px를 넘어도 시작점을 지우지 않는다
+    const fastStart = await page.evaluate(async () => {
+      const st = document.getElementById('page-stage'), cv = [...st.querySelectorAll('canvas')].pop();
+      const rr = st.getBoundingClientRect(), k = rr.width / 800;
+      const mk = (type, x, y) => new PointerEvent(type, { pointerId: 15, pointerType: 'pen', isPrimary: true, pressure: 0.5,
+        button: 0, buttons: type === 'pointerup' ? 0 : 1, bubbles: true, clientX: rr.left + x * k, clientY: rr.top + y * k });
+      cv.dispatchEvent(mk('pointerdown', 400, 100));
+      cv.dispatchEvent(mk('pointermove', 400, 185)); // 85px 점프 (빠른 세로획)
+      cv.dispatchEvent(mk('pointermove', 400, 260));
+      cv.dispatchEvent(mk('pointerup', 400, 300, ));
+      await new Promise(r => setTimeout(r, 60));
+      const ss = __gkcSync.getData().notebooks[0].mokchas[0].sebus[0].pages[0].strokes;
+      const pts = ss[ss.length - 1].points;
+      return { firstY: pts[0].y, lastY: pts[pts.length - 1].y, n: pts.length };
+    });
+    assert.ok(Math.abs(fastStart.firstY - 100) < 2, `fast stroke keeps its start: firstY=${fastStart.firstY}`);
+    assert.ok(Math.abs(fastStart.lastY - 300) < 1, `fast stroke ends at tip: lastY=${fastStart.lastY}`);
+
     assert.deepEqual(errors, []);
-    console.log(`PASS: 필기감 — 필압 폭(${wLow.toFixed(2)}→${wHigh.toFixed(2)}), 빠른 획 끝 x=${fastEnd.last.toFixed(1)}/700 (${fastEnd.n}점), 느린 떨림 ${spread.toFixed(2)}px, 샘플 보존 ${sampleInfo.points}/${sampleInfo.sent}, 형광펜·지우개·↩·Ctrl+Z, 재로드 그림 일치(${pxBefore}→${pxAfter}), 예전 형식 획 유지, 에러 0`);
+    console.log(`PASS: 필기감 — 필압 폭(${wLow.toFixed(2)}→${wHigh.toFixed(2)}), 빠른 획 끝 x=${fastEnd.last.toFixed(1)}/700 (${fastEnd.n}점), 느린 떨림 ${spread.toFixed(2)}px, 샘플 보존 ${sampleInfo.points}/${sampleInfo.sent}, 형광펜·지우개·↩·Ctrl+Z, 재로드 그림 일치(${pxBefore}→${pxAfter}), 예전 형식 획 유지, 획 끊김 방지(buttons=0·leave·캡처유실에도 한 획, 끝점 정확), 빠른 획 시작점 보존, 에러 0`);
   } finally { await browser.close(); srv.close(); }
 })().catch(e => { console.error(e); process.exit(1); });
